@@ -1,14 +1,15 @@
-/* FuelPro v2 — server edition (phase 1: sales & shifts). PostgreSQL when V2_DB is a postgres:// URL, otherwise a
-   SQLite file. Serves the shared UI and the core's operation table at /api/v2.
-   Sign-in (passkeys + TOTP, ADR-37) comes with the users module; until then one bearer token guards the API and the
-   server listens on 127.0.0.1 only. Never put real station data in a phase-1 server. */
+/* FuelPro v2 — server edition. PostgreSQL when V2_DB is a postgres:// URL, otherwise a SQLite file. Serves the shared UI
+   and the core's operation table at /api/v2.
+   Sign-in (phase 7): e-mail + password (+ an authenticator code when the user turned it on), as v1. The session token
+   travels in an HttpOnly, SameSite=Strict cookie (or an `Authorization: Bearer` header for tools); a write must also
+   carry the `x-fp: 1` header, which a page on another site cannot send. Behind Caddy set TRUST_PROXY=1 (client address
+   from X-Forwarded-For, Secure cookies). HOST defaults to 127.0.0.1. */
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { api, setup, type Ctx } from '@fuelpro/core';
+import { api, auth, setup, type Ctx } from '@fuelpro/core';
 import { openPostgres, openSqlite } from '@fuelpro/db';
 
 const dir = fileURLToPath(new URL('../dist/', import.meta.url));
@@ -24,16 +25,22 @@ export async function openFromEnv(spec = process.env.V2_DB || './v2-data/fuelpro
   return openSqlite(spec);
 }
 
-export function createServer(ctx: Ctx, token: string) {
-  const tok = Buffer.from(token);
-  const authed = (req: http.IncomingMessage) => {
-    const m = /^Bearer (.+)$/.exec(req.headers.authorization || ''); if (!m) return false;
-    const b = Buffer.from(m[1]); return b.length === tok.length && timingSafeEqual(b, tok);
+const COOKIE = 'fp2s';
+export function createServer(ctx: Ctx, opts: { trustProxy?: boolean } = {}) {
+  const trust = opts.trustProxy ?? process.env.TRUST_PROXY === '1';
+  const tokenOf = (req: http.IncomingMessage) => {
+    const m = /^Bearer (.+)$/.exec(req.headers.authorization || ''); if (m) return m[1];
+    const c = /(?:^|;\s*)fp2s=([\w-]+)/.exec(req.headers.cookie || ''); return c ? c[1] : null;
   };
+  const ipOf = (req: http.IncomingMessage) => (trust && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || null;
+  const secure = (req: http.IncomingMessage) => trust && String(req.headers['x-forwarded-proto'] || '') === 'https';
+  const cookie = (req: http.IncomingMessage, token: string | null) => `${COOKIE}=${token || ''}; Path=/api/v2; HttpOnly; SameSite=Strict${secure(req) ? '; Secure' : ''}; Max-Age=${token ? 7 * 24 * 3600 : 0}`;
+  const extraHeaders = new WeakMap<http.ServerResponse, Record<string, string>>();
   const gz = (req: http.IncomingMessage) => /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
   const wantsGz = new WeakMap<http.ServerResponse, boolean>();   // per response: concurrent requests never share it
   const send = (res: http.ServerResponse, status: number, body: unknown) => {
     const s = Buffer.from(JSON.stringify(body));
+    const more = extraHeaders.get(res); if (more) for (const [k, v] of Object.entries(more)) res.setHeader(k, v);
     // answers above 1 KB go compressed when the browser accepts it (lists of sales, reconciliation)
     if (s.length > 1024 && wantsGz.get(res)) {
       res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-encoding': 'gzip', vary: 'accept-encoding', ...SEC });
@@ -62,15 +69,35 @@ export function createServer(ctx: Ctx, token: string) {
     const url = new URL(req.url || '/', 'http://x');
     try {
       if (url.pathname.startsWith('/api/v2/')) {
-        if (!authed(req)) return send(res, 401, { error: { code: 'UNAUTHENTICATED', message: 'Sign in required' } });
         const path = url.pathname.slice('/api/v2'.length), method = req.method || 'GET';
+        if (method !== 'GET' && req.headers['x-fp'] !== '1') return send(res, 403, { error: { code: 'CSRF', message: 'Missing x-fp header' } });
         // the letterhead carries its logo (up to 600 KB as a data: URL); every other request stays under 64 KB
         const body = method === 'GET' ? {} : await readBody(req, path === '/brand' ? 700 * 1024 : 64 * 1024);
-        if (path === '/state') { const o = await setup.firstOwner(ctx); return send(res, 200, { station_id: o ? o.station_id : null }); }
-        if (path === '/first-run' && method === 'POST') return send(res, 200, await setup.firstRun(ctx, body as Record<string, unknown>));
-        const owner = await setup.firstOwner(ctx);
-        if (!owner) return send(res, 409, { error: { code: 'NOT_SET_UP', message: 'Run the first-run setup first' } });
-        const out = await api.call(ctx, owner, method, path, body, Object.fromEntries(url.searchParams));
+        const token = tokenOf(req), ip = ipOf(req), ua = String(req.headers['user-agent'] || '') || null;
+        if (path === '/state') {
+          const setUp = !!(await setup.firstOwner(ctx));
+          let signedIn = false; if (setUp && token) { try { await auth.loadSession(ctx, token); signedIn = true; } catch { /* signed out */ } }
+          return send(res, 200, { set_up: setUp, signed_in: signedIn });
+        }
+        if (path === '/first-run' && method === 'POST') {
+          const b = body as Record<string, unknown>;
+          await setup.firstRun(ctx, b);
+          const l = await auth.login(ctx, { email: b.email, password: b.password }, ip, ua);
+          extraHeaders.set(res, { 'set-cookie': cookie(req, l.token) });
+          return send(res, 200, { user: l.user });
+        }
+        if (path === '/auth/login' && method === 'POST') {
+          const l = await auth.login(ctx, body, ip, ua);
+          extraHeaders.set(res, { 'set-cookie': cookie(req, l.token) });
+          return send(res, 200, { user: l.user });
+        }
+        if (path === '/auth/logout' && method === 'POST') {
+          await auth.logout(ctx, token, ip, ua);
+          extraHeaders.set(res, { 'set-cookie': cookie(req, null) });
+          return send(res, 200, { ok: true });
+        }
+        const user = await auth.loadSession(ctx, token);
+        const out = await api.call(ctx, user, method, path, body, Object.fromEntries(url.searchParams));
         return send(res, 200, out ?? null);
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: { code: 'METHOD', message: 'Method not allowed' } });
@@ -95,9 +122,6 @@ export function createServer(ctx: Ctx, token: string) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const ctx = await openFromEnv();
-  const token = process.env.V2_TOKEN || randomBytes(18).toString('base64url');
   const port = Number(process.env.PORT || 3100), host = process.env.HOST || '127.0.0.1';
-  createServer(ctx, token).listen(port, host, () => {
-    console.log(`FuelPro v2 (${ctx.dialect}) on http://${host}:${port}/#t=${process.env.V2_TOKEN ? '<V2_TOKEN>' : token}`);
-  });
+  createServer(ctx).listen(port, host, () => { console.log(`FuelPro v2 (${ctx.dialect}) on http://${host}:${port}/`); });
 }

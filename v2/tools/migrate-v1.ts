@@ -2,11 +2,13 @@
    (SQLite file or PostgreSQL), keeping every id, then prove the books are the same. The copy and the proof run in ONE
    transaction on the target: any difference rolls everything back and the tool exits with code 2.
 
-   Usage: node tools/migrate-v1.ts --from <v1.db> --to <v2.db | postgres://…> [--json report.json]
+   Usage: node tools/migrate-v1.ts --from <v1.db> --to <v2.db | postgres://…> [--json report.json] [--with-logins]
 
-   Safety: the source is opened read-only. Passwords, sessions, 2FA secrets are never copied (v2 tables have no such
-   columns). Never point --from at the live data/fuelpro.db: work on a backup copy (npm run backup). Moving real data
-   off the laptop or the server needs the owner's explicit OK each time. */
+   Safety: the source is opened read-only. Sessions are never copied. Password hashes, two-factor keys and unused
+   recovery codes are copied ONLY with --with-logins (they are hashes / sealed keys, never readable passwords; a sealed
+   2FA key needs the same APP_SECRET on the new server). Without the flag every user arrives without a password and the
+   owner sets them again (v2 «المستخدمون»). Never point --from at the live data/fuelpro.db: work on a backup copy
+   (npm run backup). Moving real data off the laptop or the server needs the owner's explicit OK each time. */
 import { createRequire } from 'node:module';
 import { writeFileSync, existsSync } from 'node:fs';
 import { sql, type Kysely, type Transaction } from 'kysely';
@@ -15,7 +17,7 @@ import { openPostgres, openSqlite } from '@fuelpro/db';
 
 const require = createRequire(import.meta.url);
 const arg = (k: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
-const from = arg('--from'), to = arg('--to'), jsonOut = arg('--json');
+const from = arg('--from'), to = arg('--to'), jsonOut = arg('--json'), withLogins = process.argv.includes('--with-logins');
 if (!from || !to) { console.error('usage: node tools/migrate-v1.ts --from <v1.db> --to <v2.db | postgres://…>'); process.exit(1); }
 if (/[\\/]data[\\/]fuelpro\.db$/.test(from)) { console.error('refusing to read the live database directly: make a backup copy first (npm run backup)'); process.exit(1); }
 if (!existsSync(from)) { console.error('no such file: ' + from); process.exit(1); }
@@ -25,7 +27,9 @@ const src = new DatabaseSync(from, { readOnly: true });
 
 /** in foreign-key order; only the columns v2 has */
 const TABLES = ['orgs', 'org_brand', 'users', 'stations', 'user_stations', 'fuels', 'tanks', 'pumps', 'customers', 'shifts', 'shift_meters', 'sales',
-  'suppliers', 'deliveries', 'adjustments', 'transfers', 'payments', 'supplier_payments', 'expenses', 'cash_moves', 'stock_moves', 'currencies', 'exchange_rates', 'accounts', 'vouchers', 'voucher_lines', 'journals', 'journal_lines', 'audit'] as const;
+  'suppliers', 'deliveries', 'adjustments', 'transfers', 'payments', 'supplier_payments', 'expenses', 'cash_moves', 'stock_moves', 'currencies', 'exchange_rates', 'accounts', 'vouchers', 'voucher_lines', 'journals', 'journal_lines', 'audit', 'login_events', 'recovery_codes'] as const;
+/** sign-in secrets: copied only with --with-logins */
+const SECRET_COLS: Record<string, string[]> = { users: ['pw_hash', 'totp_secret', 'totp_enabled', 'totp_last_step'] };
 /** v2 columns that v1 may lack in older files; filled with these defaults */
 const DEFAULTS: Record<string, Record<string, unknown>> = {};
 
@@ -72,11 +76,12 @@ async function main() {
   const target = /^postgres(ql)?:\/\//.test(to!) ? await openPostgres(to!) : await openSqlite(to!);
   const db = target.db as Kysely<DB>;
   const t0 = performance.now();
-  const report: Record<string, unknown> = { from: from!.replace(/.*[\\/]/, ''), to: target.dialect, tables: {} as Record<string, number> };
+  const report: Record<string, unknown> = { from: from!.replace(/.*[\\/]/, ''), to: target.dialect, with_logins: withLogins, tables: {} as Record<string, number> };
   if (await db.selectFrom('orgs').select('id').limit(1).executeTakeFirst()) { console.error('the target already holds data: migrate into an empty v2 database'); process.exit(1); }
   try {
     await db.transaction().execute(async (q: Transaction<DB>) => {
       for (const t of TABLES) {
+        if (t === 'recovery_codes' && !withLogins) { (report.tables as Record<string, number>)[t] = 0; continue; }
         const v2cols = (await sql.raw(target.dialect === 'postgres'
           ? `SELECT column_name AS name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = '${t}' ORDER BY ordinal_position`
           : `SELECT name FROM pragma_table_info('${t}')`).execute(q)).rows.map((r) => String((r as { name: string }).name));
@@ -94,6 +99,7 @@ async function main() {
         for (const row of it) {
           const r: Record<string, unknown> = { ...DEFAULTS[t] };
           for (const c of cols) r[c] = row[c];
+          if (!withLogins && SECRET_COLS[t]) for (const c of SECRET_COLS[t]) if (c in r) r[c] = c === 'totp_enabled' || c === 'totp_last_step' ? 0 : null;
           for (const c of missing) if (!(c in r)) r[c] = null;
           if (t === 'journals') r.status = 'draft';
           batch.push(r); if (batch.length >= 400) await flush();

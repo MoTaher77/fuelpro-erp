@@ -1,20 +1,20 @@
 {
   "server": {
-    "ms": 37,
-    "js_kb": 19.7,
-    "js_gzip_kb": 6,
-    "total_kb": 321.2
+    "ms": 28,
+    "js_kb": 26.3,
+    "js_gzip_kb": 7.6,
+    "total_kb": 345.9
   },
   "desktop": {
-    "ms": 172,
-    "js_kb": 329.5,
-    "js_gzip_kb": 72.4,
-    "total_kb": 630.9
+    "ms": 74,
+    "js_kb": 357.4,
+    "js_gzip_kb": 80.8,
+    "total_kb": 677
   },
   "mobile": {
-    "ms": 287,
-    "js_kb": 349.3,
-    "js_gzip_kb": 77.2,
-    "total_kb": 660.4
+    "ms": 69,
+    "js_kb": 377.2,
+    "js_gzip_kb": 85.6,
+    "total_kb": 706.5
   }
 }

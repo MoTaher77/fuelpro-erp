@@ -5,11 +5,15 @@ import { fmtLitres, fmtMinor, parseDec } from './fmt.ts';
 export interface BackendError { status: number; code: string; message: string; extra?: Record<string, unknown> }
 export interface Backend {
   mode: 'server' | 'desktop' | 'phone';
-  /** null until the first-run form has been completed */
-  stationId(): Promise<number | null>;
+  /** set_up: an organisation exists (else the first-run form); signed_in: this device holds a live session */
+  state(): Promise<{ set_up: boolean; signed_in: boolean }>;
+  login(b: { email: string; password: string; code?: string }): Promise<void>;
+  logout(): Promise<void>;
   call<T = unknown>(method: string, path: string, body?: unknown, query?: Record<string, string>): Promise<T>;
+  /** creates the organisation and its owner, then signs the owner in */
   firstRun(b: Record<string, unknown>): Promise<void>;
 }
+export type Me = { user: { id: number; name: string; email: string; role: string; totp: boolean; recovery_left: number }; perms: string[]; stations: Station[] };
 export type Station = { id: number; name: string; currency: string; cur_dec: number; disp_dec: number | null; require_shift: number; timezone?: string };
 type Pump = { id: number; name: string; meter_ml: number; fuel_name: string; price_e4: number; tank_id: number };
 type Customer = { id: number; name: string };
@@ -25,7 +29,11 @@ const MSG: Record<string, string> = {
   DISCOUNT_TOO_LARGE: 'الخصم يجب أن يكون أقل من مبلغ البيع', EXCEEDS_CAPACITY: 'الكمية أكبر من المساحة الفارغة في الخزان',
   STOCK_ALREADY_SOLD: 'بيع جزء من هذه الكمية؛ صحّح الخزان بالجرد', FUEL_MISMATCH: 'الخزانان ليسا لنفس الوقود', CURRENCY_MISMATCH: 'المحطتان بعملتين مختلفتين', FUTURE_DATE: 'التاريخ في المستقبل', OVERPAYMENT: 'المبلغ أكبر من الرصيد المستحق', CASH_INSUFFICIENT: 'الصندوق لا يحوي هذا المبلغ', NO_OPEN_SHIFT: 'افتح وردية أولاً',
   JOURNAL_UNBALANCED: 'القيد غير متوازن', DRAFTS_PENDING: 'رحّل أو احذف المسودات في هذه الفترة أولاً', NOT_A_BOX: 'اختر صندوقاً أو بنكاً', GROUP_ACCOUNT: 'اختر حساباً تفصيلياً لا تجميعياً',
-  USE_STOCK_SCREENS: 'المخزون يتحرك من شاشات المخزون فقط', NOT_DRAFT: 'القيد ليس مسودة', USE_DOCUMENT_VOID: 'ألغِ المستند الأصلي بدل عكس قيده', CODE_TAKEN: 'رمز الحساب مستخدم', CUSTOMER_INACTIVE: 'العميل موقوف', NETWORK: 'تعذّر الاتصال بالخادم', VALIDATION: 'تحقق من الحقول'
+  USE_STOCK_SCREENS: 'المخزون يتحرك من شاشات المخزون فقط', NOT_DRAFT: 'القيد ليس مسودة', USE_DOCUMENT_VOID: 'ألغِ المستند الأصلي بدل عكس قيده', CODE_TAKEN: 'رمز الحساب مستخدم', CUSTOMER_INACTIVE: 'العميل موقوف', NETWORK: 'تعذّر الاتصال بالخادم', VALIDATION: 'تحقق من الحقول',
+  BAD_CREDENTIALS: 'البريد أو كلمة المرور غير صحيحة', TOTP_REQUIRED: 'أدخل الرمز من تطبيق المصادقة', BAD_TOTP: 'رمز التحقق غير صحيح',
+  TOO_MANY_ATTEMPTS: 'محاولات خاطئة كثيرة. حاول بعد 15 دقيقة', WEAK_PASSWORD: 'كلمة المرور قصيرة أو سهلة (10 أحرف على الأقل)', EMAIL_TAKEN: 'هذا البريد مستخدم',
+  UNAUTHENTICATED: 'انتهت الجلسة. سجّل الدخول من جديد', EMAIL_REQUIRED: 'أعطِ المستخدم بريداً حقيقياً وكلمة مرور قبل تفعيله', TOTP_ALREADY_ON: 'التحقق بخطوتين مفعّل',
+  TOTP_NOT_ON: 'التحقق بخطوتين غير مفعّل', TOTP_NOT_STARTED: 'ابدأ الإعداد أولاً', ALREADY_SET_UP: 'هذه القاعدة فيها منشأة بالفعل'
 };
 export const errText = (e: unknown) => { const x = e as BackendError; return MSG[x?.code] || x?.message || 'حدث خطأ غير متوقع'; };
 const MODE: Record<Backend['mode'], string> = { server: 'الخادم', desktop: 'سطح المكتب — بدون إنترنت', phone: 'الهاتف — بدون إنترنت' };
@@ -47,10 +55,38 @@ const newClientId = () => (crypto.randomUUID?.() || Date.now().toString(36) + Ma
 export async function mount(root: HTMLElement, be: Backend): Promise<void> {
   document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl';
   root.replaceChildren(h('div', { class: 'boot' }, 'جارٍ التحميل…'));
-  let sid: number | null;
-  try { sid = await be.stationId(); } catch (e) { root.replaceChildren(h('div', { class: 'boot err' }, errText(e))); return; }
-  if (sid === null) return firstRunView(root, be);
-  return mainView(root, be, sid);
+  let st: { set_up: boolean; signed_in: boolean };
+  try { st = await be.state(); } catch (e) { root.replaceChildren(h('div', { class: 'boot err' }, errText(e))); return; }
+  if (!st.set_up) return firstRunView(root, be);
+  if (!st.signed_in) return loginView(root, be);
+  let me: Me;
+  try { me = await be.call<Me>('GET', '/me'); } catch { return loginView(root, be); }
+  if (!me.stations.length) { root.replaceChildren(h('div', { class: 'boot err' }, 'لا محطة مسندة لحسابك. راجع المالك.'), h('p', { class: 'boot' }, logoutBtn(root, be))); return; }
+  let pick: number | null = null; try { pick = Number(localStorage.getItem('fpv2-station')) || null; } catch { /* private mode */ }
+  const sid = me.stations.find((s) => s.id === pick)?.id ?? me.stations[0].id;
+  return mainView(root, be, sid, me);
+}
+const logoutBtn = (root: HTMLElement, be: Backend) => h('button', { class: 'btn', type: 'button', onclick: async () => { try { await be.logout(); } catch { /* already out */ } await mount(root, be); } }, 'خروج');
+
+/* sign-in: e-mail and password, then the authenticator code when the account asks for one */
+function loginView(root: HTMLElement, be: Backend) {
+  const toast = toastHost();
+  const em = h('input', { id: 'li-email', type: 'email', autocomplete: 'username', required: true, dir: 'ltr' });
+  const pw = h('input', { id: 'li-pw', type: 'password', autocomplete: 'current-password', required: true, dir: 'ltr' });
+  const code = h('input', { id: 'li-code', inputmode: 'numeric', autocomplete: 'one-time-code', dir: 'ltr', placeholder: '123456' }), codeF = field('رمز التحقق أو رمز الاسترداد', code);
+  codeF.hidden = true;
+  const btn = h('button', { class: 'btn primary', type: 'submit' }, 'دخول');
+  const form = h('form', { class: 'card narrow', onsubmit: async (ev: Event) => {
+    ev.preventDefault(); if (btn.disabled) return; btn.disabled = true;
+    try { await be.login({ email: em.value, password: pw.value, ...(codeF.hidden ? {} : { code: code.value }) }); await mount(root, be); }
+    catch (e) {
+      const x = e as BackendError;
+      if (x?.code === 'TOTP_REQUIRED') { codeF.hidden = false; code.focus(); } else toast(errText(e), 'err');
+      btn.disabled = false;
+    }
+  } }, h('h1', {}, 'تسجيل الدخول'), h('p', { class: 'muted' }, 'FuelPro — ' + MODE[be.mode]), field('البريد الإلكتروني', em), field('كلمة المرور', pw), codeF, btn);
+  root.replaceChildren(h('main', { class: 'wrap' }, form));
+  em.focus();
 }
 
 export function toastHost(): (m: string, kind?: 'ok' | 'err') => void {
@@ -67,7 +103,11 @@ function firstRunView(root: HTMLElement, be: Backend) {
     price: h('input', { id: 'fr-pr', inputmode: 'decimal', value: '600' }),
     cap: h('input', { id: 'fr-cap', inputmode: 'decimal', value: '40000' }),
     level: h('input', { id: 'fr-lv', inputmode: 'decimal', value: '10000' }),
-    pumps: h('input', { id: 'fr-pu', inputmode: 'numeric', value: '2' })
+    pumps: h('input', { id: 'fr-pu', inputmode: 'numeric', value: '2' }),
+    owner: h('input', { id: 'fr-owner', maxlength: 120, value: 'المالك' }),
+    email: h('input', { id: 'fr-email', type: 'email', autocomplete: 'username', required: true, dir: 'ltr' }),
+    pw: h('input', { id: 'fr-pw', type: 'password', autocomplete: 'new-password', required: true, dir: 'ltr' }),
+    pw2: h('input', { id: 'fr-pw2', type: 'password', autocomplete: 'new-password', required: true, dir: 'ltr' })
   };
   const btn = h('button', { class: 'btn primary', type: 'submit' }, 'ابدأ');
   const form = h('form', { class: 'card narrow', onsubmit: async (ev: Event) => {
@@ -76,28 +116,37 @@ function firstRunView(root: HTMLElement, be: Backend) {
     const dec = new Intl.NumberFormat('en', { style: 'currency', currency: 'YER' }).resolvedOptions().maximumFractionDigits ?? 0;
     const price = parseDec(f.price.value, dec), cap = parseDec(f.cap.value, 3), lvl = parseDec(f.level.value, 3), pumps = Number(f.pumps.value);
     if (price === null || !price || cap === null || !cap || lvl === null || lvl > cap || !(pumps >= 1 && pumps <= 20)) { toast('تحقق من الأرقام', 'err'); return; }
+    if (f.pw.value !== f.pw2.value) { toast('كلمتا المرور غير متطابقتين', 'err'); return; }
     btn.disabled = true; btn.textContent = 'جارٍ الإعداد…';
     try {
-      await be.firstRun({ station_name: f.station.value, fuel_name: f.fuel.value, price_e4: price * 10_000, capacity_ml: cap, level_ml: lvl, pumps, require_shift: true });
+      await be.firstRun({ station_name: f.station.value, fuel_name: f.fuel.value, price_e4: price * 10_000, capacity_ml: cap, level_ml: lvl, pumps, require_shift: true,
+        owner_name: f.owner.value, email: f.email.value, password: f.pw.value });
       await mount(root, be);
     } catch (e) { toast(errText(e), 'err'); btn.disabled = false; btn.textContent = 'ابدأ'; }
   } },
   h('h1', {}, 'إعداد المحطة'),
   h('p', { class: 'muted' }, 'قاعدة بيانات جديدة على هذا الجهاز (' + MODE[be.mode] + '). يمكنك تعديل الإعداد لاحقاً.'),
   field('اسم المحطة', f.station), field('الوقود', f.fuel), field('سعر اللتر (ريال)', f.price),
-  field('سعة الخزان (لتر)', f.cap), field('الرصيد الافتتاحي (لتر)', f.level), field('عدد المضخات', f.pumps), btn);
+  field('سعة الخزان (لتر)', f.cap), field('الرصيد الافتتاحي (لتر)', f.level), field('عدد المضخات', f.pumps),
+  h('h2', {}, 'حساب المالك'), field('الاسم', f.owner), field('البريد الإلكتروني', f.email), field('كلمة المرور (10 أحرف على الأقل)', f.pw), field('تأكيد كلمة المرور', f.pw2), btn);
   root.replaceChildren(h('main', { class: 'wrap' }, form));
 }
 export function field(label: string, input: HTMLElement, hint?: string) {
   return h('label', { class: 'field', for: input.id }, h('span', {}, label), input, hint ? h('small', { class: 'muted' }, hint) : null);
 }
 
-async function mainView(root: HTMLElement, be: Backend, sid: number) {
+const ROLE: Record<string, string> = { owner: 'المالك', admin: 'مدير النظام', manager: 'مدير محطة', accountant: 'محاسب', supervisor: 'مشرف', cashier: 'كاشير', viewer: 'مطّلع' };
+export const roleName = (r: string) => ROLE[r] || r;
+async function mainView(root: HTMLElement, be: Backend, sid: number, me: Me) {
   const toast = toastHost();
   const st = await be.call<Station>('GET', `/stations/${sid}`);
   const money = (v: number) => fmtMinor(v, st.cur_dec, st.disp_dec);
-  const head = h('header', { class: 'top' }, h('div', { class: 'brand' }, h('b', {}, 'FuelPro'), h('span', {}, st.name)),
-    h('span', { class: 'chip', 'data-mode': be.mode }, MODE[be.mode]));
+  const can = (p: string) => me.perms.includes('*') || me.perms.includes(p);
+  const picker = me.stations.length > 1 ? h('select', { id: 'top-station', 'aria-label': 'المحطة', onchange: (ev: Event) => {
+    try { localStorage.setItem('fpv2-station', (ev.target as HTMLSelectElement).value); } catch { /* private mode */ } void mount(root, be);
+  } }, ...me.stations.map((s) => h('option', { value: s.id, selected: s.id === sid }, s.name))) : h('span', {}, st.name);
+  const head = h('header', { class: 'top' }, h('div', { class: 'brand' }, h('b', {}, 'FuelPro'), picker),
+    h('div', { class: 'row who' }, h('span', { class: 'chip', 'data-mode': be.mode }, MODE[be.mode]), h('span', { class: 'muted' }, `${me.user.name} · ${roleName(me.user.role)}`), logoutBtn(root, be)));
   const tiles = h('section', { class: 'tiles' });
   const shiftBox = h('section', { class: 'card' });
   const saleBox = h('section', { class: 'card' });
@@ -107,20 +156,26 @@ async function mainView(root: HTMLElement, be: Backend, sid: number) {
   const partiesMain = h('main', { class: 'wrap grid', hidden: true });
   const financeMain = h('main', { class: 'wrap grid', hidden: true });
   const reportsMain = h('main', { class: 'wrap grid', hidden: true });
-  const tabs: Array<[string, string]> = [['sales', 'البيع والوردية'], ['stock', 'المخزون والتوريد'], ['parties', 'العملاء والموردون'], ['finance', 'المالية'], ['reports', 'التقارير']];
+  const usersMain = h('main', { class: 'wrap grid', hidden: true });
+  const accountMain = h('main', { class: 'wrap grid', hidden: true });
+  const tabs: Array<[string, string]> = [['sales', 'البيع والوردية'], ['stock', 'المخزون والتوريد'], ['parties', 'العملاء والموردون'], ['finance', 'المالية'], ['reports', 'التقارير'],
+    ...(can('users.manage') ? [['users', 'المستخدمون'] as [string, string]] : []), ['account', 'حسابي']];
   const tabBar = h('nav', { class: 'tabs', role: 'tablist' }, ...tabs.map(([k, label]) => h('button', { type: 'button', role: 'tab', 'data-tab': k, onclick: () => show(k) }, label)));
   const show = async (k: string) => {
     for (const b of tabBar.querySelectorAll('button')) b.setAttribute('aria-selected', String(b.dataset.tab === k));
     salesMain.hidden = k !== 'sales'; stockMain.hidden = k !== 'stock'; partiesMain.hidden = k !== 'parties'; financeMain.hidden = k !== 'finance'; reportsMain.hidden = k !== 'reports';
+    usersMain.hidden = k !== 'users'; accountMain.hidden = k !== 'account';
     try { history.replaceState(null, '', k === 'sales' ? location.pathname : '#' + k); } catch { /* file:// or sandbox */ }
     // the stock screen is a separate file, fetched the first time its tab opens (smaller first screen)
     if (k === 'stock') await (await import('./stock.ts')).stockView(stockMain, be, st, toast);
     else if (k === 'parties') await (await import('./parties.ts')).partiesView(partiesMain, be, st, toast);
     else if (k === 'finance') await (await import('./finance.ts')).financeView(financeMain, be, st, toast);
     else if (k === 'reports') await (await import('./reports.ts')).reportsView(reportsMain, be, st, toast);
+    else if (k === 'users') await (await import('./users.ts')).usersView(usersMain, be, me, toast);
+    else if (k === 'account') await (await import('./users.ts')).accountView(accountMain, be, me, toast, () => mount(root, be));
     else await refresh();
   };
-  root.replaceChildren(head, tabBar, salesMain, stockMain, partiesMain, financeMain, reportsMain);
+  root.replaceChildren(head, tabBar, salesMain, stockMain, partiesMain, financeMain, reportsMain, usersMain, accountMain);
 
   let pumps: Pump[] = [], customers: Customer[] = [], shift: ShiftNow = null;
   async function refresh() {

@@ -209,3 +209,8 @@ public/stmt-pdf.js: optional party/summary/total, extra titled `sections`. books
 - Parity scenario-currency on SQLite/bridge/PostgreSQL (2 seeds); invariants (org isolation of currencies, permissions, revaluation leaves 0, close zeroes P&L). v2 75 tests, v1 98 + 1 skipped. Browser: currency, dollar box, dollar voucher (100 × 530 = 53,000), new rate, revaluation 1,550.
 - Snapshot copy (2 currencies, 587 rates, 728 FC lines): migration 17/17, reports 22/22 on both engines; revaluation entry and a dollar voucher identical when posted on throwaway copies.
 - Engine note: deleting the newest draft lets SQLite reuse its id, PostgreSQL never does (scenario deletes a draft that is not the newest). Resume: owner's choice of phase 7.
+
+## 2026-11-28 — 0.41.0 v2 phase 7 (cloud, branch `claude/wonderful-pascal-jfuqxu`)
+- Ported users & sign-in to v2 (`auth.ts`, `totp.ts`, migration 007) with crypto per run mode (`Ctx.secrets`: v1-format scrypt + APP_SECRET sealing on the server, PBKDF2 on desktop/phone); server cookie sessions with an `x-fp` write header; local editions sign in too; UI login, users, account/2FA.
+- Parity scenario-users on SQLite/bridge/PostgreSQL (2 seeds, throttling per test address); invariants (hashed tokens, idle/max expiry, disabled user, org isolation, one TOTP code = one sign-in under a race). v2 84 tests, v1 98 + 1 skipped. Browser on SQLite and PostgreSQL + local harness.
+- migrate-v1 `--with-logins` (default: no passwords); a v1 password signed in to v2 after the move. First screen 1.32 s. KI-24 closed, ADR-41. Resume: owner's choice of phase 8.
