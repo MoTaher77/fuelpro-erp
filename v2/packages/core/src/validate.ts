@@ -33,3 +33,8 @@ export function obj(v: unknown, name: string): Record<string, unknown> {
   return v as Record<string, unknown>;
 }
 export const bool = (v: unknown) => v === true || v === 1 || v === '1';
+export function email(v: unknown, name = 'email'): string {
+  const s = str(v, name, { max: 254 }).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) throw bad('VALIDATION', 'email is not valid');
+  return s;
+}

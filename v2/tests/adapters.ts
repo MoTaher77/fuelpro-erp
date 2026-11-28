@@ -2,21 +2,23 @@
 import { createRequire } from 'node:module';
 import { randomBytes } from 'node:crypto';
 import type { Ctx, User } from '@fuelpro/core';
-import { setup, sales, shifts, stock, parties, finance, statements, currencies } from '@fuelpro/core';
+import { setup, sales, shifts, stock, parties, finance, statements, currencies, auth } from '@fuelpro/core';
 import type { Api } from './scenario.ts';
 
 const require = createRequire(import.meta.url);
 const ORG = { org_name: 'محطة تجريبية', name: 'Demo Owner', email: 'owner@example.test', currency: 'YER', timezone: 'Asia/Aden' };
+/** the throwaway owner password of every test organisation (random per test process; nothing reads it but the tests) */
+export const OWNER_PW = 'Aa1!' + randomBytes(12).toString('hex');
 
 export function v1Api() {
   const { openDb } = require('../../src/db.js');
-  const S = require('../../src/services.js'), O = require('../../src/ops.js'), B = require('../../src/books.js'), R = require('../../src/reports.js');
+  const S = require('../../src/services.js'), O = require('../../src/ops.js'), B = require('../../src/books.js'), R = require('../../src/reports.js'), A = require('../../src/auth.js');
   const db = openDb(':memory:');
   let user: { id: number; org_id: number; role: string }, sid = 0;
   const api: Api = {
     async register() {
       // a random throwaway password: v1 requires one, nothing reads it again
-      const r = S.registerOrg(db, { ...ORG, password: 'Aa1!' + randomBytes(12).toString('hex'), station: { name: ORG.org_name, currency: ORG.currency, timezone: ORG.timezone } }, '127.0.0.1');
+      const r = S.registerOrg(db, { ...ORG, password: OWNER_PW, station: { name: ORG.org_name, currency: ORG.currency, timezone: ORG.timezone } }, '127.0.0.1');
       user = { id: r.user_id, org_id: r.org_id, role: 'owner' }; sid = r.station_id; return r;
     },
     async updateStation(b) { return S.updateStation(db, user, sid, b); },
@@ -62,7 +64,16 @@ export function v1Api() {
     listCurrencies: () => B.listCurrencies(db, user), saveCurrency: (b) => B.saveCurrency(db, user, b), setRate: (b) => B.setRate(db, user, b),
     revaluation: (q) => B.revaluation(db, user, q), revalue: (b) => B.revaluation(db, user, b, true),
     yearState: (q) => R.yearClose(db, user, q, false), yearClose: (b) => R.yearClose(db, user, b, true), yearReopen: (b) => R.yearReopen(db, user, b),
-    getVoucher: (s, id) => B.getVoucher(db, user, s, id)
+    getVoucher: (s, id) => B.getVoucher(db, user, s, id),
+    // users & sign-in: the actor is the session behind a token, as the server resolves it
+    login: (b, ip, ua) => S.login(db, b, ip, ua), logout: (t, ip, ua) => S.logout(db, t, ip, ua),
+    me: (t) => { const u = A.loadSession(db, t); return { user: { ...u, sid: undefined, recovery_left: u.totp ? S.recoveryLeft(db, u) : 0 }, perms: [...A.PERMS[u.role]], stations: S.listStations(db, u) }; },
+    listUsers: (t) => S.listUsers(db, A.loadSession(db, t)), createUser: (t, b) => S.createUser(db, A.loadSession(db, t), b),
+    updateUser: (t, id, b) => S.updateUser(db, A.loadSession(db, t), id, b), signOutUser: (t, id) => S.signOutUser(db, A.loadSession(db, t), id),
+    loginHistory: (t, q) => S.loginHistory(db, A.loadSession(db, t), q), changePassword: (t, b) => S.changePassword(db, A.loadSession(db, t), b),
+    tfSetup: (t, b) => S.twoFactorSetup(db, A.loadSession(db, t), b), tfEnable: (t, b) => S.twoFactorEnable(db, A.loadSession(db, t), b),
+    tfDisable: (t, b) => S.twoFactorDisable(db, A.loadSession(db, t), b), tfCodes: (t, b) => S.twoFactorNewCodes(db, A.loadSession(db, t), b),
+    createStationAs: (t, b) => S.createStation(db, A.loadSession(db, t), b)
   };
   const stockApi = { register: api.register, call: async (fn: string, ...a: unknown[]) => V1[fn](...a) };
   return { api, stockApi, all, sid: () => sid, close: async () => db.close() };
@@ -71,7 +82,7 @@ export function v1Api() {
 export function v2Api(ctx: Ctx) {
   let user: User, sid = 0;
   const api: Api = {
-    async register() { const r = await setup.createOrg(ctx, ORG); user = { id: r.user_id, org_id: r.org_id, role: 'owner' }; sid = r.station_id; return r; },
+    async register() { const r = await setup.createOrg(ctx, { ...ORG, password: OWNER_PW }); user = { id: r.user_id, org_id: r.org_id, role: 'owner' }; sid = r.station_id; return r; },
     updateStation: (b) => setup.updateStation(ctx, user, sid, b),
     createFuel: (b) => setup.createFuel(ctx, user, sid, b),
     createTank: (b) => setup.createTank(ctx, user, sid, b),
@@ -126,7 +137,20 @@ export function v2Api(ctx: Ctx) {
     setRate: (b: Record<string, unknown>) => currencies.setRate(ctx, user, b), revaluation: (q: Record<string, unknown>) => currencies.revaluation(ctx, user, q),
     revalue: (b: Record<string, unknown>) => currencies.revaluation(ctx, user, b, true), yearState: (q: Record<string, unknown>) => currencies.yearPreview(ctx, user, q),
     yearClose: (b: Record<string, unknown>) => currencies.yearClose(ctx, user, b), yearReopen: (b: Record<string, unknown>) => currencies.yearReopen(ctx, user, b),
-    getVoucher: (s: number, id: number) => finance.getVoucher(ctx, user, s, id)
+    getVoucher: (s: number, id: number) => finance.getVoucher(ctx, user, s, id),
+    login: (b: unknown, ip: string, ua: string) => auth.login(ctx, b, ip, ua), logout: (t: string, ip: string, ua: string) => auth.logout(ctx, t, ip, ua),
+    me: async (t: string) => auth.me(ctx, await auth.loadSession(ctx, t)),
+    listUsers: async (t: string) => auth.listUsers(ctx, await auth.loadSession(ctx, t)),
+    createUser: async (t: string, b: Record<string, unknown>) => auth.createUser(ctx, await auth.loadSession(ctx, t), b),
+    updateUser: async (t: string, id: number, b: Record<string, unknown>) => auth.updateUser(ctx, await auth.loadSession(ctx, t), id, b),
+    signOutUser: async (t: string, id: number) => auth.signOutUser(ctx, await auth.loadSession(ctx, t), id),
+    loginHistory: async (t: string, q: Record<string, unknown>) => auth.loginHistory(ctx, await auth.loadSession(ctx, t), q),
+    changePassword: async (t: string, b: Record<string, unknown>) => auth.changePassword(ctx, await auth.loadSession(ctx, t), b),
+    tfSetup: async (t: string, b: Record<string, unknown>) => auth.twoFactorSetup(ctx, await auth.loadSession(ctx, t), b),
+    tfEnable: async (t: string, b: Record<string, unknown>) => auth.twoFactorEnable(ctx, await auth.loadSession(ctx, t), b),
+    tfDisable: async (t: string, b: Record<string, unknown>) => auth.twoFactorDisable(ctx, await auth.loadSession(ctx, t), b),
+    tfCodes: async (t: string, b: Record<string, unknown>) => auth.twoFactorNewCodes(ctx, await auth.loadSession(ctx, t), b),
+    createStationAs: async (t: string, b: Record<string, unknown>) => setup.createStation(ctx, await auth.loadSession(ctx, t), b)
   };
   const stockApi = { register: api.register, call: async (fn: string, ...a: unknown[]) => V2[fn](...(a as never[])) };
   return { api, stockApi, user: () => user, sid: () => sid };

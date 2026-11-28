@@ -42,13 +42,18 @@ export const DUMP_SQL: Record<string, string> = {
   fc_lines: `SELECT id, journal_id, fc_code, fc_amount, fc_rate_e6 FROM journal_lines WHERE fc_code IS NOT NULL ORDER BY id`,
   fc_vouchers: `SELECT id, fc_code, fc_rate_e6, fc_amount FROM vouchers WHERE fc_code IS NOT NULL ORDER BY id`,
   fc_voucher_lines: `SELECT id, voucher_id, fc_amount FROM voucher_lines WHERE fc_amount IS NOT NULL ORDER BY id`,
+  users: `SELECT id, org_id, email, name, role, active, totp_enabled, CASE WHEN totp_secret IS NULL THEN 0 ELSE 1 END has_key FROM users ORDER BY id`,
+  user_stations: `SELECT user_id, station_id FROM user_stations ORDER BY user_id, station_id`,
+  login_events: `SELECT id, org_id, user_id, kind, reason, ip, device FROM login_events ORDER BY id`,
+  sessions: `SELECT user_id, COUNT(*) n FROM sessions GROUP BY user_id ORDER BY user_id`,
+  recovery_codes: `SELECT user_id, COUNT(*) n, COUNT(used_at) used FROM recovery_codes GROUP BY user_id ORDER BY user_id`,
   counts: `SELECT (SELECT COUNT(*) FROM sales) sales, (SELECT COUNT(*) FROM journals) journals, (SELECT COUNT(*) FROM journal_lines) lines, (SELECT COUNT(*) FROM stock_moves) moves`
 };
 /** numbers as numbers (PostgreSQL may hand back text for SUM), every key in a fixed order */
 export function norm(rows: Array<Record<string, unknown>>) {
   return rows.map((r) => Object.fromEntries(Object.keys(r).sort().map((k) => {
     const v = r[k];
-    return [k, typeof v === 'bigint' ? Number(v) : typeof v === 'string' && /^-?\d+$/.test(v) && ['debit', 'credit', 'balance', 'sales', 'journals', 'lines', 'moves'].includes(k) ? Number(v) : v];
+    return [k, typeof v === 'bigint' ? Number(v) : typeof v === 'string' && /^-?\d+$/.test(v) && ['debit', 'credit', 'balance', 'sales', 'journals', 'lines', 'moves', 'n', 'used'].includes(k) ? Number(v) : v];
   })));
 }
 /** v1/v2 results without timestamps (they differ by design: wall clock) */

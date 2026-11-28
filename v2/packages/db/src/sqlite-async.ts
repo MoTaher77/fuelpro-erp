@@ -1,11 +1,12 @@
 /* Kysely dialect for SQLite engines reached asynchronously: the Tauri desktop bridge (Rust + rusqlite) and the
    Capacitor phone plugin. One connection, one statement at a time (a mutex), so BEGIN…COMMIT always runs on the
    same connection — the local editions keep "one operation = one transaction" exactly like the server. */
+import { webSecrets } from './secrets-web.ts';
 import {
   Kysely, SqliteAdapter, SqliteIntrospector, SqliteQueryCompiler, CompiledQuery,
   type DatabaseConnection, type Dialect, type Driver, type QueryResult, type DatabaseIntrospector, type DialectAdapter, type QueryCompiler
 } from 'kysely';
-import type { Clock, Ctx, DB } from '@fuelpro/core';
+import type { Clock, Ctx, DB, Secrets } from '@fuelpro/core';
 import { systemClock } from '@fuelpro/core';
 import { migrate } from './migrate.ts';
 
@@ -50,9 +51,9 @@ export class BridgeDialect implements Dialect {
   createAdapter(): DialectAdapter { return new SqliteAdapter(); }
   createIntrospector(db: Kysely<any>): DatabaseIntrospector { return new SqliteIntrospector(db); }
 }
-export async function openBridge(bridge: SqliteBridge, opts: { clock?: Clock } = {}): Promise<Ctx & { close(): Promise<void> }> {
+export async function openBridge(bridge: SqliteBridge, opts: { clock?: Clock; secrets?: Secrets } = {}): Promise<Ctx & { close(): Promise<void> }> {
   const db = new Kysely<DB>({ dialect: new BridgeDialect(bridge) });
   await migrate(db, 'sqlite');
   try { await bridge.exec('PRAGMA optimize=0x10002', [], false); } catch { /* statistics are an optimisation only */ }
-  return { db, dialect: 'sqlite', clock: opts.clock || systemClock, close: () => db.destroy() };
+  return { db, dialect: 'sqlite', clock: opts.clock || systemClock, secrets: opts.secrets || webSecrets, close: () => db.destroy() };
 }

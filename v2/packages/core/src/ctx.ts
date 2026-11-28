@@ -7,7 +7,19 @@ import type { DB } from './schema.ts';
 export type Dialect = 'sqlite' | 'postgres';
 export type Q = Kysely<DB> | Transaction<DB>;
 export interface Clock { now(): string; today(tz: string): string }
-export interface Ctx { db: Kysely<DB>; dialect: Dialect; clock: Clock }
+/** Password hashing, tokens and HMAC for sign-in. The server uses Node's crypto (scrypt, the v1 format, so passwords moved
+    from v1 keep working); the desktop and phone editions use WebCrypto (PBKDF2). The core never imports either. */
+export interface Secrets {
+  hashPassword(pw: string): Promise<string>;
+  verifyPassword(pw: string, stored: string): Promise<boolean>;
+  randomBytes(n: number): Uint8Array;
+  sha256Hex(text: string): Promise<string>;
+  hmacSha1(key: Uint8Array, msg: Uint8Array): Promise<Uint8Array>;
+  /** a TOTP key at rest: sealed with the server's APP_SECRET when it has one (v1 format), otherwise plain base32 */
+  seal(key: Uint8Array): Promise<string>;
+  unseal(stored: string): Promise<Uint8Array>;
+}
+export interface Ctx { db: Kysely<DB>; dialect: Dialect; clock: Clock; secrets?: Secrets }
 /** The signed-in user as the core needs it. Authentication itself is a run-mode concern (ADR-37). */
 export interface User { id: number; org_id: number; role: string }
 
