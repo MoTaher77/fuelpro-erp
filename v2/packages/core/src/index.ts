@@ -13,3 +13,4 @@ export * as stock from './stock.ts';
 export * as parties from './parties.ts';
 export * as finance from './finance.ts';
 export * as statements from './statements.ts';
+export * as currencies from './currencies.ts';

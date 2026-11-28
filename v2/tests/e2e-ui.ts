@@ -87,6 +87,22 @@ for (const [name, vp] of [['desktop', { width: 1280, height: 860 }], ['phone', {
     const tbRow = await page.textContent('section:has(h2:has-text("ميزان المراجعة")) tbody tr:last-child');
     if (!/متوازن ✓/.test(tbRow || '')) errors.push('trial balance not balanced: ' + tbRow);
     await page.screenshot({ path: `${out}/8-finance.png`, fullPage: true });
+    // foreign currencies: a currency with its rate, a dollar box, a receipt in dollars, a new rate, then the revaluation
+    await page.fill('#c-code', 'usd'); await page.fill('#c-name', 'دولار أمريكي'); await page.fill('#c-rate', '530'); await page.click('text=حفظ العملة');
+    await page.waitForSelector('.toast:has-text("حُفظت العملة USD")'); await idle(); await page.waitForSelector('#fb-code');
+    await page.fill('#fb-code', '1040'); await page.fill('#fb-name', 'صندوق الدولار'); await page.click('form:has(#fb-code) button[type=submit]');
+    await page.waitForSelector('.toast:has-text("أُضيف صندوق الدولار")'); await idle();
+    await page.selectOption('#v-kind', 'receipt'); await page.selectOption('#v-box', { label: '1040 — صندوق الدولار' });
+    if (await page.isHidden('#v-rate')) errors.push('the rate field stays hidden for a dollar box');
+    await page.selectOption('#v-acct', { label: '3010 — رأس المال والأرصدة الافتتاحية' }); await page.fill('#v-amt', '100'); await page.click('text=حفظ السند');
+    // 100.00 USD × 530 = 53,000 YER
+    try { await page.waitForSelector('.toast:has-text("حُفظ السند بمبلغ 53,000")', { timeout: 8000 }); } catch { errors.push('dollar voucher amount: ' + (await page.textContent('.toasts'))); }
+    await idle(); await page.fill('#r-rate', '545.5'); await page.click('text=حفظ السعر'); await page.waitForSelector('.toast:has-text("حُفظ سعر USD")'); await idle();
+    const diff = await page.textContent('section:has(h2:has-text("تقييم الصناديق")) tbody tr:first-child td:last-child');
+    if ((diff || '').trim() !== '1,550') errors.push('revaluation difference ' + diff);
+    await page.click('text=ترحيل فروق التقييم'); await page.waitForSelector('.toast:has-text("رُحّل قيد التقييم")'); await idle();
+    await page.waitForSelector('section:has(h2:has-text("إقفال السنة المالية"))');
+    await page.screenshot({ path: `${out}/8b-currencies.png`, fullPage: true });
     // reports & printing: every report on screen, then four documents printed to PDF (A4 report, A4 landscape, statement, receipt)
     await page.evaluate(() => {
       window.print = () => { document.body.dataset.printed = String(Number(document.body.dataset.printed || 0) + 1); };

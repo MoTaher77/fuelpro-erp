@@ -2,13 +2,15 @@
    vouchers, manual journals (draft → post, delete a draft, reverse), period lock, trial balance and account ledger.
    Port of v1 src/services.js (expenses), src/ops.js (cash moves, accounts, journals, period lock, trial balance, ledger)
    and src/books.js (accounts with groups and boxes, checkLine, vouchers). Same rules, same postings.
-   Not yet: boxes kept in a foreign currency (needs the currencies & rates module) — refused with FOREIGN_CURRENCY. */
+   Accounts and boxes kept in a foreign currency (phase 6): vouchers on such a box take their amounts in that currency at
+   the rate given or the latest rate on file (currencies.ts). */
 import { sql } from 'kysely';
 import { audit, need, scoped, station } from './access.ts';
 import { addDays, tx, type Ctx, type Q, type User } from './ctx.ts';
 import { bad, conflict, forbidden, notFound } from './errors.ts';
 import { assertOpen, ensureChart, expenseKey, post, reverse } from './ledger.ts';
 import { voidJournalDoc } from './parties.ts';
+import { rateOn, toBase } from './currencies.ts';
 import { ORG_WIDE, can } from './perms.ts';
 import { resolveDate } from './sales.ts';
 import type { Station } from './schema.ts';
@@ -62,9 +64,10 @@ export async function createAccount(ctx: Ctx, user: User, b: Record<string, unkn
   return tx(ctx, async (q) => {
     if (await q.selectFrom('accounts').select('id').where('org_id', '=', user.org_id).where('code', '=', code).executeTakeFirst()) throw conflict('CODE_TAKEN', 'This account code is already used');
     const parent = await validParent(q, user.org_id, b.parent_id ?? null, null);
-    if (b.currency) throw bad('FOREIGN_CURRENCY', 'Accounts in another currency come with the currencies module');
+    const currency = b.currency ? V.str(b.currency, 'currency', { min: 3, max: 3 }).toUpperCase() : null;
+    if (currency && !(await q.selectFrom('currencies').select('code').where('org_id', '=', user.org_id).where('code', '=', currency).executeTakeFirst())) throw notFound('Currency');
     const id = (await q.insertInto('accounts').values({ org_id: user.org_id, code, type, name_ar: V.str(b.name_ar, 'name_ar', { max: 120 }), name_en: V.str(b.name_en || b.name_ar, 'name_en', { max: 120 }),
-      parent_id: parent, is_group: isGroup, box, currency: null, sys: null }).returning('id').executeTakeFirstOrThrow()).id;
+      parent_id: parent, is_group: isGroup, box, currency, sys: null }).returning('id').executeTakeFirstOrThrow()).id;
     await audit(ctx, q, user, null, 'account.create', 'account', id, { code, type, is_group: isGroup, box }); return { id };
   });
 }
@@ -79,8 +82,11 @@ export async function updateAccount(ctx: Ctx, user: User, id: number, b: Record<
       box = b.box ? V.oneOf(b.box, 'box', ['cash', 'bank'] as const) : null;
       if (box && (a.type !== 'asset' || a.is_group)) throw bad('VALIDATION', 'Only an asset account that is not a group can be a cash box or bank');
     }
-    if (b.currency) throw bad('FOREIGN_CURRENCY', 'Accounts in another currency come with the currencies module');
-    if (b.currency !== undefined) await q.updateTable('accounts').set({ currency: null }).where('id', '=', id).execute();
+    if (b.currency !== undefined) {
+      const c = b.currency ? V.str(b.currency, 'currency', { min: 3, max: 3 }).toUpperCase() : null;
+      if (c && !(await q.selectFrom('currencies').select('code').where('org_id', '=', user.org_id).where('code', '=', c).executeTakeFirst())) throw notFound('Currency');
+      await q.updateTable('accounts').set({ currency: c }).where('id', '=', id).execute();
+    }
     await q.updateTable('accounts').set({ name_ar: b.name_ar === undefined ? a.name_ar : V.str(b.name_ar, 'name_ar', { max: 120 }),
       name_en: b.name_en === undefined ? a.name_en : V.str(b.name_en, 'name_en', { max: 120 }), active: b.active === undefined ? a.active : (V.bool(b.active) ? 1 : 0), parent_id: parent, box })
       .where('id', '=', id).execute();
@@ -179,15 +185,23 @@ export async function createVoucher(ctx: Ctx, user: User, sid: number, b: Record
     if (!Array.isArray(b.lines) || !b.lines.length || b.lines.length > 200) throw bad('VALIDATION', 'A voucher needs between 1 and 200 lines');
     const box = await q.selectFrom('accounts').selectAll().where('id', '=', V.int(b.box_account_id, 'box_account_id', { min: 1 })).where('org_id', '=', user.org_id).executeTakeFirst();
     if (!box || !box.active || box.is_group || !(box.box || box.sys === 'cash' || box.sys === 'bank')) throw bad('NOT_A_BOX', 'Choose a cash box or bank account');
-    if (box.currency && box.currency !== st.currency) throw bad('FOREIGN_CURRENCY', 'Boxes in another currency come with the currencies module');
+    /* a box kept in a foreign currency takes its amounts in that currency at the rate given (or the latest rate on file) */
+    const fcCode = box.currency && box.currency !== st.currency ? box.currency : null;
+    let rate: number | null = null, fcDec = 2;
+    if (fcCode) {
+      const cur = await q.selectFrom('currencies').select('decimals').where('org_id', '=', user.org_id).where('code', '=', fcCode).executeTakeFirst(); fcDec = cur ? Number(cur.decimals) : 2;
+      rate = b.fc_rate_e6 ? V.int(b.fc_rate_e6, 'fc_rate_e6', { min: 1, max: 10 ** 13 }) : ((await rateOn(q, user.org_id, fcCode, date)) || 0);
+      if (!rate) throw bad('NO_RATE', 'Enter the exchange rate for ' + fcCode);
+    }
     const lines = [];
     for (const [i, l] of (b.lines as Array<Record<string, unknown>>).entries()) {
       V.obj(l, `lines[${i}]`);
       const r = await checkLine(q, user.org_id, sid, l.account_id, l.party_type, l.party_id, `lines[${i}]`);
       if (r.a.id === box.id) throw bad('VALIDATION', 'A line cannot use the same box');
-      lines.push({ ...r, amount: V.int(l.amount, `lines[${i}].amount`, { min: 1, max: 10 ** 14 }), memo: V.str(l.memo, 'memo', { max: 200, optional: true }) || null });
+      const fc = fcCode ? V.int(l.fc_amount, `lines[${i}].fc_amount`, { min: 1, max: 10 ** 14 }) : null;
+      lines.push({ ...r, fc, amount: fcCode ? toBase(fc!, rate!, st.cur_dec, fcDec) : V.int(l.amount, `lines[${i}].amount`, { min: 1, max: 10 ** 14 }), memo: V.str(l.memo, 'memo', { max: 200, optional: true }) || null });
     }
-    const amount = lines.reduce((s, l) => s + l.amount, 0);
+    const amount = lines.reduce((s, l) => s + l.amount, 0), fcTotal = fcCode ? lines.reduce((s, l) => s + l.fc!, 0) : null;
     if (!refNo) {   // the next number in its own series (receipts and payments count separately)
       const r = await sql<{ m: number | null }>`SELECT MAX(${ctx.dialect === 'postgres' ? sql`substring(ref_no from '^[0-9]+')::bigint` : sql`CAST(ref_no AS INTEGER)`}) m
         FROM vouchers WHERE station_id = ${sid} AND kind = ${kind} AND ${ctx.dialect === 'postgres' ? sql`ref_no ~ '^[0-9]'` : sql`ref_no GLOB '[0-9]*'`}`.execute(q);
@@ -196,12 +210,14 @@ export async function createVoucher(ctx: Ctx, user: User, sid: number, b: Record
     await assertOpen(q, user.org_id, date);
     const shift = box.sys === 'cash' ? await openShift(q, st, false) : null;
     const id = (await q.insertInto('vouchers').values({ station_id: sid, kind, ref_no: refNo, business_date: date, created_at: ctx.clock.now(), box_account_id: box.id, amount, memo,
-      shift_id: shift ? shift.id : null, user_id: user.id, fc_code: null, fc_rate_e6: null, fc_amount: null, voided_at: null, void_reason: null, void_by: null }).returning('id').executeTakeFirstOrThrow()).id;
-    await q.insertInto('voucher_lines').values(lines.map((l) => ({ voucher_id: id, account_id: l.a.id, party_type: l.party_type, party_id: l.party_id, amount: l.amount, memo: l.memo, fc_amount: null }))).execute();
+      shift_id: shift ? shift.id : null, user_id: user.id, fc_code: fcCode, fc_rate_e6: rate, fc_amount: fcTotal, voided_at: null, void_reason: null, void_by: null }).returning('id').executeTakeFirstOrThrow()).id;
+    await q.insertInto('voucher_lines').values(lines.map((l) => ({ voucher_id: id, account_id: l.a.id, party_type: l.party_type, party_id: l.party_id, amount: l.amount, memo: l.memo, fc_amount: l.fc }))).execute();
     const rec = kind === 'receipt';
+    const fcOf = (v: number | null) => fcCode ? { fc_code: fcCode, fc_amount: v, fc_rate_e6: rate } : {};
     await post(ctx, q, { org_id: user.org_id, station_id: sid, date, source: 'voucher', source_id: id, user_id: user.id, periodChecked: true,
       memo: memo || (rec ? 'سند قبض' : 'سند صرف') + (refNo ? ' ' + refNo : ''),
-      lines: [{ a: box.id, dr: rec ? amount : 0, cr: rec ? 0 : amount }, ...lines.map((l) => ({ a: l.a.id, dr: rec ? 0 : l.amount, cr: rec ? l.amount : 0, party_type: l.party_type, party_id: l.party_id, memo: l.memo }))] });
+      lines: [{ a: box.id, dr: rec ? amount : 0, cr: rec ? 0 : amount, ...fcOf(fcTotal) },
+        ...lines.map((l) => ({ a: l.a.id, dr: rec ? 0 : l.amount, cr: rec ? l.amount : 0, party_type: l.party_type, party_id: l.party_id, memo: l.memo, ...fcOf(l.fc) }))] });
     await q.updateTable('journals').set({ doc_type: rec ? 'سند قبض' : 'سند صرف', ref: sql`coalesce(ref, ${refNo})` }).where('source', '=', 'voucher').where('source_id', '=', id).where('org_id', '=', user.org_id).execute();
     await audit(ctx, q, user, sid, 'voucher.' + kind, 'voucher', id, { amount, lines: lines.length });
     return { id, amount };
@@ -349,7 +365,7 @@ export async function lockPeriod(ctx: Ctx, user: User, b: { through: string | nu
 
 /* ------------------------------ trial balance & ledger ------------------------------ */
 const NORMAL_DEBIT = new Set(['asset', 'expense']);
-async function listStations(q: Q, user: User): Promise<Station[]> {
+export async function listStations(q: Q, user: User): Promise<Station[]> {
   if (ORG_WIDE.has(user.role)) return q.selectFrom('stations').selectAll().where('org_id', '=', user.org_id).orderBy('id').execute();
   return q.selectFrom('stations as s').innerJoin('user_stations as us', 'us.station_id', 's.id').selectAll('s').where('s.org_id', '=', user.org_id).where('us.user_id', '=', user.id).orderBy('s.id').execute();
 }

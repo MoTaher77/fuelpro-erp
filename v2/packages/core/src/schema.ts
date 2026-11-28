@@ -98,6 +98,8 @@ export interface VouchersT extends Voidable {
 export interface VoucherLinesT {
   id: Id; voucher_id: number; account_id: number; party_type: string | null; party_id: number | null; amount: number; memo: string | null; fc_amount: number | null;
 }
+export interface CurrenciesT { org_id: number; code: string; name_ar: string; name_en: string; decimals: Def<number>; active: Def<number> }
+export interface ExchangeRatesT { id: Id; org_id: number; code: string; rate_date: string; rate_e6: number; user_id: number | null; created_at: string }
 export interface OrgBrandT {
   org_id: number; name: string | null; activity: string | null; address: string | null; phones: string | null; footer: string | null; logo: string | null; updated_at: string | null;
 }
@@ -109,7 +111,7 @@ export interface DB {
   suppliers: SuppliersT; deliveries: DeliveriesT; adjustments: AdjustmentsT; transfers: TransfersT;
   payments: PaymentsT; supplier_payments: SupplierPaymentsT;
   expenses: ExpensesT; cash_moves: CashMovesT; vouchers: VouchersT; voucher_lines: VoucherLinesT;
-  org_brand: OrgBrandT;
+  org_brand: OrgBrandT; currencies: CurrenciesT; exchange_rates: ExchangeRatesT;
 }
 export type Station = Selectable<StationsT>;
 export type Sale = Selectable<SalesT>;

@@ -1,5 +1,9 @@
 # NEXT-TASK — where to resume
 
+## 2026-11-28 — 0.40.0 v2 phase 6 foreign currencies & year close (branch `claude/wonderful-pascal-jfuqxu`, PR open)
+- Done: `currencies.ts` (currencies, dated rates, revaluation preview/post, year close preview/close/reopen), FC accounts and FC vouchers in `finance.ts`, fc_* on journal lines (post + reverse) in `ledger.ts`, migration 006, finance-tab cards (`ui/src/currency.ts`); parity on 3 engines (75 v2 tests); migrate-v1 29 tables / 17 checks; compare-reports adds revaluation, year-close preview, currencies. Snapshot copy: 22/22 reports equal on both engines. Report `docs/V2-PHASE6.md`.
+- Next (owner to choose): phase 7 = v2 users & sign-in (KI-24, recommended) or fixed assets & payroll. KI-26 still waits for the owner's OK (the finance UI already proposes the station's date).
+
 ## 2026-11-28 — 0.39.0 v2 phase 5 financial reports & printing (branch `claude/wonderful-pascal-jfuqxu`, PR open)
 - Done: `statements.ts` (income statement, balance sheet, cash flow, profit by month, meter sheet, boxes, collections, daily report, letterhead), migration 005 `org_brand`, «التقارير» tab, `print.ts`/`print.css` (v1 print kit ported), statement + receipt printing; parity on 3 engines (66 v2 tests); `tools/compare-reports.ts` 33/33 on the demo year and 18/18 on the snapshot copy, SQLite and PostgreSQL. Report `docs/V2-PHASE5.md`.
 - Open: KI-27 (Android WebView cannot print: native print / share-PDF with the APK test), fixed assets in the cash flow (no register in v2 yet), cash flow on SQLite ~15% below v1 under saturation (cause not found).

@@ -72,7 +72,9 @@ export async function assertOpen(q: Q, orgId: number, date: string): Promise<voi
   if (l && date <= l) throw conflict('PERIOD_LOCKED', `The accounting period is closed through ${l}`, { locked_through: l });
 }
 
-export interface Line { a: string | number; dr?: number; cr?: number; party_type?: string | null; party_id?: number | null; memo?: string | null }
+/** fc_*: the same line in a foreign currency (amount in that currency's minor units, rate base per 1 ×10^6), for boxes kept in it */
+export interface Line { a: string | number; dr?: number; cr?: number; party_type?: string | null; party_id?: number | null; memo?: string | null;
+  fc_code?: string | null; fc_amount?: number | null; fc_rate_e6?: number | null }
 export interface PostArgs {
   org_id: number; station_id: number; date: string; source: string; source_id?: number | null; memo?: string | null;
   user_id?: number | null; lines: Line[]; reversal_of?: number | null; ref?: string | null;
@@ -100,7 +102,8 @@ export async function post(ctx: Ctx, q: Q, p: PostArgs): Promise<number | null> 
     source_id: p.source_id ?? null, memo: p.memo ?? null, user_id: p.user_id ?? null, reversal_of: p.reversal_of ?? null
   }).returning('id').executeTakeFirstOrThrow();
   await q.insertInto('journal_lines').values(clean.map((l) => ({
-    journal_id: j.id, account_id: l.account_id, debit: l.dr, credit: l.cr, party_type: l.party_type || null, party_id: l.party_id || null, memo: l.memo || null
+    journal_id: j.id, account_id: l.account_id, debit: l.dr, credit: l.cr, party_type: l.party_type || null, party_id: l.party_id || null, memo: l.memo || null,
+    fc_code: l.fc_code || null, fc_amount: l.fc_code ? l.fc_amount ?? null : null, fc_rate_e6: l.fc_code ? l.fc_rate_e6 ?? null : null
   }))).execute();
   if (p.status !== 'draft') await q.updateTable('journals').set({ status: 'posted', posted_at: now }).where('id', '=', j.id).execute();   // trigger re-checks the balance
   return j.id;
@@ -115,7 +118,7 @@ export async function reverse(ctx: Ctx, q: Q, jid: number, userId: number, memo?
   const lines = await q.selectFrom('journal_lines').selectAll().where('journal_id', '=', j.id).orderBy('account_id').orderBy('debit').orderBy('credit').orderBy('id').execute();
   const rid = await post(ctx, q, {
     org_id: j.org_id, station_id: j.station_id, date: j.business_date, source: j.source, source_id: j.source_id, memo: memo || ('Reversal of #' + j.id),
-    user_id: userId, reversal_of: j.id, lines: lines.map((l) => ({ a: l.account_id, dr: l.credit, cr: l.debit, party_type: l.party_type, party_id: l.party_id }))
+    user_id: userId, reversal_of: j.id, lines: lines.map((l) => ({ a: l.account_id, dr: l.credit, cr: l.debit, party_type: l.party_type, party_id: l.party_id, fc_code: l.fc_code, fc_amount: l.fc_amount, fc_rate_e6: l.fc_rate_e6 }))
   });
   await q.updateTable('journals').set({ reversed_by: rid }).where('id', '=', j.id).execute();
   return rid;

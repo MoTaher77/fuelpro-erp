@@ -10,6 +10,7 @@ import * as stock from './stock.ts';
 import * as parties from './parties.ts';
 import * as finance from './finance.ts';
 import * as statements from './statements.ts';
+import * as currencies from './currencies.ts';
 
 type Args = { sid: number; id: number; body: Record<string, unknown>; query: Record<string, string> };
 type Op = (ctx: Ctx, user: User, a: Args) => Promise<unknown>;
@@ -84,6 +85,14 @@ export const OPS: Record<string, Op> = {
   'GET /stations/:sid/reports/boxes': (c, u, a) => statements.boxReport(c, u, a.sid, a.query),
   'GET /stations/:sid/reports/collections': (c, u, a) => statements.collections(c, u, a.sid, a.query),
   'GET /stations/:sid/reports/daily': (c, u, a) => statements.dailyReport(c, u, a.sid, a.query),
+  'GET /currencies': (c, u) => currencies.listCurrencies(c, u),
+  'POST /currencies': (c, u, a) => currencies.saveCurrency(c, u, a.body),
+  'POST /currencies/rates': (c, u, a) => currencies.setRate(c, u, a.body),
+  'GET /accounting/revaluation': (c, u, a) => currencies.revaluation(c, u, a.query),
+  'POST /accounting/revaluation': (c, u, a) => currencies.revaluation(c, u, a.body, true),
+  'GET /accounting/year-close': (c, u, a) => currencies.yearPreview(c, u, a.query),
+  'POST /accounting/year-close': (c, u, a) => currencies.yearClose(c, u, a.body),
+  'POST /accounting/year-reopen': (c, u, a) => currencies.yearReopen(c, u, a.body),
   'GET /brand': (c, u) => statements.getBrand(c, u),
   'PATCH /brand': (c, u, a) => statements.setBrand(c, u, a.body),
   'GET /stations/:sid/summary': (c, u, a) => reports.daySummary(c, u, a.sid, a.query.date),

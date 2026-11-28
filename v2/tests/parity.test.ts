@@ -172,3 +172,33 @@ for (const seed of [51, 808]) {
     await withPgDatabase(process.env.V2_PG_URL!, async (url) => { const ctx = await openPostgres(url, { max: 4 }); try { same(a, await v2Rep(ctx, seed)); } finally { await ctx.close(); } });
   });
 }
+
+/* ---------- phase 6: foreign currencies & the year-end close ---------- */
+import { playCurrency } from './scenario-currency.ts';
+async function v1Cur(seed: number) {
+  const v1 = v1Api(); const out = await playCurrency(v1.stockApi, seed);
+  const dump: Record<string, unknown> = {};
+  for (const [k, q] of Object.entries(DUMP_SQL)) dump[k] = norm(await v1.all(q) as Array<Record<string, unknown>>);
+  await v1.close(); return { out: stripTimes(out), dump };
+}
+async function v2Cur(ctx: Ctx, seed: number) {
+  const v2 = v2Api(ctx); const out = await playCurrency(v2.stockApi, seed);
+  const dump: Record<string, unknown> = {};
+  for (const [k, q] of Object.entries(DUMP_SQL)) dump[k] = norm((await sql.raw(q).execute(ctx.db)).rows as Array<Record<string, unknown>>);
+  return { out: stripTimes(out), dump };
+}
+for (const seed of [61, 313]) {
+  test(`currency parity seed ${seed}: v1 = v2 on SQLite`, async () => {
+    const a = await v1Cur(seed); const ctx = await openSqlite(':memory:');
+    try { same(a, await v2Cur(ctx, seed)); } finally { await ctx.close(); }
+    assert.ok((a.dump.fc_lines as unknown[]).length >= 10, 'foreign-currency lines recorded');
+  });
+  test(`currency parity seed ${seed}: v1 = v2 through the desktop/phone bridge`, async () => {
+    const a = await v1Cur(seed); const ctx = await openBridge(nodeBridge());
+    try { same(a, await v2Cur(ctx, seed)); } finally { await ctx.close(); }
+  });
+  test(`currency parity seed ${seed}: v1 = v2 on PostgreSQL`, { skip: !process.env.V2_PG_URL && 'set V2_PG_URL to run' }, async () => {
+    const a = await v1Cur(seed);
+    await withPgDatabase(process.env.V2_PG_URL!, async (url) => { const ctx = await openPostgres(url, { max: 4 }); try { same(a, await v2Cur(ctx, seed)); } finally { await ctx.close(); } });
+  });
+}
