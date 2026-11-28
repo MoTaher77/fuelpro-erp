@@ -49,17 +49,31 @@ function v1Target(file: string): Target {
     async check() { const d = new DatabaseSync(db); const r = d.prepare("SELECT (SELECT COUNT(*) FROM sales) sales, (SELECT SUM(debit)-SUM(credit) FROM journal_lines) diff").get(); d.close(); return r; }
   };
 }
+/** gives the owner of a bench copy a random password (demo data only) and returns how to sign in */
+async function benchOwner(spec: string) {
+  const { openPostgres, openSqlite } = await import('@fuelpro/db');
+  const ctx = /^postgres/.test(spec) ? await openPostgres(spec, { max: 1 }) : await openSqlite(spec);
+  const o = await ctx.db.selectFrom('users').select(['id', 'email']).where('role', '=', 'owner').orderBy('id').limit(1).executeTakeFirstOrThrow();
+  const password = 'Bench-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+  await ctx.db.updateTable('users').set({ pw_hash: await ctx.secrets!.hashPassword(password), active: 1 }).where('id', '=', o.id).execute();
+  await ctx.close();
+  return { email: o.email, password };
+}
 function v2Target(name: string, spec: () => Promise<string>, done: (s: string) => Promise<unknown>): Target {
   let dbSpec = '';
   return {
     name,
     async start() {
       dbSpec = await spec();
-      const p = ++port, base = `http://127.0.0.1:${p}`, token = 'bench-' + process.pid, headers = { authorization: 'Bearer ' + token, 'content-type': 'application/json' };
+      const p = ++port, base = `http://127.0.0.1:${p}`;
+      const login = await benchOwner(dbSpec);   // a throwaway password for the owner of the bench copy, then a real sign-in
       const proc = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', join(here, '../apps/server/src/main.ts')], { stdio: 'ignore',
-        env: { ...process.env, NODE_ENV: 'production', V2_DB: dbSpec, V2_TOKEN: token, PORT: String(p) } });
-      await up(base, headers, '/api/v2/state');
-      const sid = (await (await fetch(base + '/api/v2/state', { headers })).json()).station_id as number;
+        env: { ...process.env, NODE_ENV: 'production', V2_DB: dbSpec, PORT: String(p) } });
+      await up(base, {}, '/api/v2/state');
+      const r = await fetch(base + '/api/v2/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-fp': '1' }, body: JSON.stringify(login) });
+      const cookie = (r.headers.get('set-cookie') || '').split(';')[0];
+      const headers = { cookie, 'x-fp': '1', 'content-type': 'application/json' };
+      const sid = ((await (await fetch(base + '/api/v2/me', { headers })).json()) as { stations: Array<{ id: number }> }).stations[0].id;
       const pumps = await (await fetch(`${base}/api/v2/stations/${sid}/pumps`, { headers })).json() as Array<{ id: number; tank_id: number }>;
       const tanks = await (await fetch(`${base}/api/v2/stations/${sid}/tanks`, { headers })).json() as Array<{ id: number; level_ml: number }>;
       const best = tanks.sort((a, b) => b.level_ml - a.level_ml)[0];

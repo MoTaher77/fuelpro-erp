@@ -133,3 +133,10 @@ v2 is built beside v1; each module (sales & shifts → stock → parties → fin
 - **The v2 server compresses** JS, CSS, HTML (once, kept in memory) and JSON answers above 1 KB (gzip, per request).
 - **Covering indexes for the tank reconciliation**: `stock_moves(tank_id, business_date, kind, qty_ml, value)` and `sales(tank_id, business_date, voided_at, quantity_ml)` — 20.7 → 3.8 ms per request on a demo year; the same totals (parity tests).
 
+
+### ADR-41 v2 sign-in: v1's password + TOTP now, passkeys later; crypto per run mode; logins move only on request (2026-11-28, proposed)
+- **What ships:** e-mail + password (+ an authenticator code or a one-time recovery code when the user turned 2FA on), v1's rules unchanged: 10-character policy, 5 failures per address+e-mail lock 15 min, 10 bad codes per account lock 15 min, sessions 12 h idle / 7 days max, only the SHA-256 of a token stored, «sign out everywhere», sign-in history. Passkeys (ADR-37) are left for later: they need HTTPS on a fixed domain and a phone app integration; the v1 rules are proven in daily use.
+- **Crypto belongs to the run mode, not the core** (`Ctx.secrets`): the server uses Node's scrypt in v1's exact format and v1's AES-GCM sealing under `APP_SECRET`, so a v1 password and 2FA key keep working after a move; the desktop and phone editions use WebCrypto PBKDF2-SHA256 (310 000 rounds) and keep 2FA keys on the device. A v1 database therefore moves to the **server** edition with its logins; local editions start their own users.
+- **Server session = HttpOnly, SameSite=Strict cookie** scoped to `/api/v2`, plus a required `x-fp: 1` header on every write (another site cannot send it). `TRUST_PROXY=1` behind Caddy (client address from X-Forwarded-For, Secure cookie).
+- **The migration tool copies password hashes, 2FA keys and unused recovery codes only with `--with-logins`** (never sessions). Without it every user arrives without a password and the owner sets them in «المستخدمون».
+

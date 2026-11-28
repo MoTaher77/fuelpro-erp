@@ -1,4 +1,5 @@
 /* PostgreSQL 16 for the server edition (ADR-31/32). `pg` is loaded only here, only when a PostgreSQL URL is used. */
+import { nodeSecrets } from './secrets-node.ts';
 import { Kysely, PostgresDialect } from 'kysely';
 import { createRequire } from 'node:module';
 import type { Ctx, DB } from '@fuelpro/core';
@@ -20,5 +21,5 @@ export async function openPostgres(url: string, opts: { clock?: Clock; migrate?:
   pool.on('error', (e) => { console.error('[db] idle PostgreSQL connection lost:', e.message); });   // the pool replaces it; never crash the server
   const db = new Kysely<DB>({ dialect: new PostgresDialect({ pool }) });
   if (opts.migrate !== false) await migrate(db, 'postgres');
-  return { db, dialect: 'postgres', clock: opts.clock || systemClock, close: () => db.destroy() };
+  return { db, dialect: 'postgres', clock: opts.clock || systemClock, secrets: nodeSecrets, close: () => db.destroy() };
 }

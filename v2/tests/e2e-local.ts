@@ -25,13 +25,21 @@ const page = await browser.newPage({ viewport: { width: 1200, height: 820 } });
 const errors: string[] = [];
 page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.goto(`http://127.0.0.1:${(srv.address() as { port: number }).port}/`);
-await page.waitForSelector('#fr-st', { timeout: 8000 }).catch(async (e) => { console.log('page:', await page.textContent('body'), errors); throw e; }); await page.click('button[type=submit]');
+await page.waitForSelector('#fr-st', { timeout: 8000 }).catch(async (e) => { console.log('page:', await page.textContent('body'), errors); throw e; });
+// the device's owner: a local user with a password (PBKDF2 in the web view), then signed in
+const pw = 'Local-' + Math.random().toString(36).slice(2, 12);
+await page.fill('#fr-email', 'owner@device.test'); await page.fill('#fr-pw', pw); await page.fill('#fr-pw2', pw); await page.click('button[type=submit]');
 await page.waitForSelector('#sh-float'); await page.fill('#sh-float', '500'); await page.click('text=فتح وردية'); await page.waitForSelector('#sh-count');
 await page.selectOption('#s-mode', 'qty'); await page.fill('#s-val', '12.5'); await page.click('text=تسجيل البيع'); await page.waitForSelector('tbody tr');
 await page.fill('#s-val', '99999'); await page.click('text=تسجيل البيع'); await page.waitForSelector('.toast.err');
 const errToast = await page.textContent('.toast.err');
 await page.fill('#sh-count', '8000'); await page.click('text=إغلاق الوردية'); await page.waitForSelector('#sh-float');
 await page.screenshot({ path: join(out, '5-local-edition.png') });
+// sign out and back in on the device
+await page.click('header .who button:has-text("خروج")'); await page.waitForSelector('#li-email');
+await page.fill('#li-email', 'owner@device.test'); await page.fill('#li-pw', 'wrong-password-1'); await page.click('button[type=submit]');
+await page.waitForSelector('.toast.err:has-text("غير صحيحة")');
+await page.fill('#li-pw', pw); await page.click('button[type=submit]'); await page.waitForSelector('#sh-float');
 const books = await page.evaluate(() => {
   const db = (window as unknown as { __db: { exec(s: string): Array<{ values: unknown[][] }> } }).__db;
   const one = (s: string) => db.exec(s)[0]?.values ?? [];

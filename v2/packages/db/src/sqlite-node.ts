@@ -1,5 +1,6 @@
 /* SQLite through Node's built-in node:sqlite (no native add-on to install). Used by the server during the
    transition, by tests, and as the reference engine for the local editions. */
+import { nodeSecrets } from './secrets-node.ts';
 import { Kysely, SqliteDialect, type SqliteDatabase, type SqliteStatement } from 'kysely';
 import type { DatabaseSync as DatabaseSyncT, SQLInputValue } from 'node:sqlite';
 import { createRequire } from 'node:module';
@@ -46,5 +47,5 @@ export async function openSqlite(file: string, opts: { clock?: Clock; migrate?: 
   // keep the planner's statistics fresh as the books grow (as v1 openDb does): without them SQLite may scan a whole
   // account's lines instead of using the station/date index — the cash ledger took 13.9 ms instead of 7.7
   try { raw.exec('PRAGMA optimize=0x10002'); } catch { /* statistics are an optimisation only */ }
-  return { db, dialect: 'sqlite', clock: opts.clock || systemClock, close: () => db.destroy() };
+  return { db, dialect: 'sqlite', clock: opts.clock || systemClock, secrets: nodeSecrets, close: () => db.destroy() };
 }

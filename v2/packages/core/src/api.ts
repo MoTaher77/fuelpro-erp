@@ -11,6 +11,8 @@ import * as parties from './parties.ts';
 import * as finance from './finance.ts';
 import * as statements from './statements.ts';
 import * as currencies from './currencies.ts';
+import * as auth from './auth.ts';
+type SU = auth.SessionUser;
 
 type Args = { sid: number; id: number; body: Record<string, unknown>; query: Record<string, string> };
 type Op = (ctx: Ctx, user: User, a: Args) => Promise<unknown>;
@@ -93,6 +95,18 @@ export const OPS: Record<string, Op> = {
   'GET /accounting/year-close': (c, u, a) => currencies.yearPreview(c, u, a.query),
   'POST /accounting/year-close': (c, u, a) => currencies.yearClose(c, u, a.body),
   'POST /accounting/year-reopen': (c, u, a) => currencies.yearReopen(c, u, a.body),
+  'GET /me': (c, u) => auth.me(c, u as SU),
+  'GET /users': (c, u) => auth.listUsers(c, u),
+  'POST /users': (c, u, a) => auth.createUser(c, u, a.body),
+  'PATCH /users/:id': (c, u, a) => auth.updateUser(c, u, a.id, a.body),
+  'POST /users/:id/signout': (c, u, a) => auth.signOutUser(c, u as SU, a.id),
+  'GET /users/logins': (c, u, a) => auth.loginHistory(c, u, a.query),
+  'POST /auth/change-password': (c, u, a) => auth.changePassword(c, u as SU, a.body),
+  'POST /auth/2fa/setup': (c, u, a) => auth.twoFactorSetup(c, u as SU, a.body),
+  'POST /auth/2fa/enable': (c, u, a) => auth.twoFactorEnable(c, u as SU, a.body),
+  'POST /auth/2fa/disable': (c, u, a) => auth.twoFactorDisable(c, u as SU, a.body),
+  'POST /auth/2fa/recovery-codes': (c, u, a) => auth.twoFactorNewCodes(c, u as SU, a.body),
+  'POST /stations': (c, u, a) => setup.createStation(c, u, a.body),
   'GET /brand': (c, u) => statements.getBrand(c, u),
   'PATCH /brand': (c, u, a) => statements.setBrand(c, u, a.body),
   'GET /stations/:sid/summary': (c, u, a) => reports.daySummary(c, u, a.sid, a.query.date),

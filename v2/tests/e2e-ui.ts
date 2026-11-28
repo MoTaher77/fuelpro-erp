@@ -7,8 +7,10 @@ const require = createRequire(import.meta.url);
 void require;
 const out = process.argv[2] || '.';
 const ctx = await openFromEnv(process.argv[3] || ':memory:');
-const token = 'e2e-token-0123456789';
-const srv = createServer(ctx, token).listen(0, '127.0.0.1');
+const srv = createServer(ctx).listen(0, '127.0.0.1');
+const require2 = createRequire(import.meta.url), TOTP = require2('../../src/totp.js');
+const OWNER = { email: 'owner@e2e.test', pw: 'E2e-' + Math.random().toString(36).slice(2, 12) };
+let recovery: string[] = [];
 await new Promise((r) => srv.once('listening', r));
 const port = (srv.address() as { port: number }).port;
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
@@ -18,11 +20,16 @@ for (const [name, vp] of [['desktop', { width: 1280, height: 860 }], ['phone', {
   page.on('pageerror', (e) => errors.push(name + ': ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/status of 4\d\d/.test(m.text())) errors.push(name + ': ' + m.text()); });   // 4xx = the rule the test triggers on purpose
   const t0 = Date.now();
-  await page.goto(`http://127.0.0.1:${port}/#t=${token}`);
+  await page.goto(`http://127.0.0.1:${port}/`);
   if (name === 'desktop') {
     await page.waitForSelector('#fr-st');
-    await page.screenshot({ path: `${out}/1-first-run.png` });
+    await page.fill('#fr-email', OWNER.email); await page.fill('#fr-pw', OWNER.pw); await page.fill('#fr-pw2', OWNER.pw);
+    await page.screenshot({ path: `${out}/1-first-run.png`, fullPage: true });
     await page.click('button[type=submit]');
+  } else {
+    await page.waitForSelector('#li-email'); await page.fill('#li-email', OWNER.email); await page.fill('#li-pw', OWNER.pw); await page.click('button[type=submit]');
+    // the owner turned two-factor on (desktop run): a recovery code completes the sign-in
+    await page.waitForSelector('#li-code'); await page.fill('#li-code', recovery[1]); await page.click('button[type=submit]');
   }
   await page.waitForSelector('.tiles .tile');
   console.log(name, 'first screen ms', Date.now() - t0);
@@ -133,6 +140,32 @@ for (const [name, vp] of [['desktop', { width: 1280, height: 860 }], ['phone', {
     await printed('print-receipt.pdf', () => page.click('tbody tr:first-child button:has-text("إيصال")'));
     const lh = await page.evaluate(() => document.querySelector('#print .rc-name')?.textContent);
     if (lh !== 'محطة تجريبية للوقود') errors.push('receipt letterhead ' + lh);
+    // users & sign-in: add a cashier, see them online after they sign in, the cashier has no users tab; two-factor for the owner
+    await page.click('[data-tab=users]'); await page.waitForSelector('#nu-name');
+    await page.fill('#nu-name', 'كاشير تجريبي'); await page.fill('#nu-email', 'cashier@e2e.test'); await page.selectOption('#nu-role', 'cashier');
+    await page.fill('#nu-pw', 'Cashier-pass-1'); await page.click('text=إضافة مستخدم'); await page.waitForSelector('td:has-text("cashier@e2e.test")');
+    const cashier = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await cashier.goto(`http://127.0.0.1:${port}/`); await cashier.waitForSelector('#li-email');
+    await cashier.fill('#li-email', 'cashier@e2e.test'); await cashier.fill('#li-pw', 'Cashier-pass-1'); await cashier.click('button[type=submit]');
+    await cashier.waitForSelector('.tiles .tile');
+    if (await cashier.$('[data-tab=users]')) errors.push('a cashier sees the users tab');
+    await page.click('[data-tab=sales]'); await page.click('[data-tab=users]'); await page.waitForSelector('td:has-text("متصل الآن")');
+    await page.screenshot({ path: `${out}/11-users.png`, fullPage: true });
+    // sign the cashier out everywhere: their next request lands on the sign-in screen
+    await page.click('tr:has-text("cashier@e2e.test") button:has-text("تعديل")');
+    page.once('dialog', (d) => d.accept()); await page.click('text=إخراج من كل الأجهزة');
+    await page.waitForSelector('.toast:has-text("أُنهيت 1 جلسة")');
+    await cashier.click('[data-tab=stock]'); await cashier.waitForSelector('#li-email', { timeout: 10_000 });
+    await cashier.close();
+    await page.click('[data-tab=account]'); await page.waitForSelector('#tf-pw');
+    await page.fill('#tf-pw', OWNER.pw); await page.click('text=بدء التفعيل'); await page.waitForSelector('.qr svg');
+    const secret = (await page.textContent('#tf-secret') || '').replace(/\s/g, '');
+    await page.fill('#tf-code', TOTP.totp(TOTP.b32decode(secret))); await page.click('button:has-text("تفعيل")'); await page.waitForSelector('pre.codes');
+    const codes = (await page.textContent('pre.codes') || '').split('\n'); recovery = codes;
+    await page.screenshot({ path: `${out}/12-two-factor.png`, fullPage: true });
+    await page.click('header .who button:has-text("خروج")'); await page.waitForSelector('#li-email');
+    await page.fill('#li-email', OWNER.email); await page.fill('#li-pw', OWNER.pw); await page.click('button[type=submit]');
+    await page.waitForSelector('#li-code'); await page.fill('#li-code', codes[0]); await page.click('button[type=submit]'); await page.waitForSelector('.tiles .tile');
   } else {
     await page.screenshot({ path: `${out}/4-phone.png`, fullPage: true });
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);

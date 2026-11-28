@@ -280,3 +280,45 @@ for (const [name, withDb, skip] of engines) {
     assert.equal((await currencies.yearPreview(ctx, b.u, { year: last })).stations[0].rows.length, 0, 'org b sees only its own (empty) year');
   }));
 }
+
+/* ---------- phase 7: users & sign-in ---------- */
+import { auth, setup as setup7 } from '@fuelpro/core';
+import { createRequire as cr7 } from 'node:module';
+const TOTP7 = cr7(import.meta.url)('../../src/totp.js');
+for (const [name, withDb, skip] of engines) {
+  test(`${name}: sessions are stored hashed, expire, end with the user; users stay inside the org; a TOTP code works once`, { skip }, async () => withDb(async (ctx) => {
+    auth.resetThrottles();
+    const pw = 'Owner-pass-' + Math.random().toString(36).slice(2), em = (k: string) => `${k}-${name.length}@example.test`;
+    const a = await setup7.createOrg(ctx, { org_name: 'A', name: 'A', email: em('a'), currency: 'YER', timezone: 'Asia/Aden', password: pw });
+    const b = await setup7.createOrg(ctx, { org_name: 'B', name: 'B', email: em('b'), currency: 'YER', timezone: 'Asia/Aden', password: pw });
+    const ta = (await auth.login(ctx, { email: em('a'), password: pw }, '1.1.1.1', null)).token;
+    const ua = await auth.loadSession(ctx, ta);
+    const row = await ctx.db.selectFrom('sessions').select('id').executeTakeFirstOrThrow();
+    assert.notEqual(row.id, ta, 'the token itself is never stored'); assert.equal(row.id.length, 64);
+    // another organisation's users are not found
+    const ub = (await auth.listUsers(ctx, { id: b.user_id, org_id: b.org_id, role: 'owner' }))[0];
+    await assert.rejects(auth.updateUser(ctx, ua, ub.id, { name: 'x' }), { status: 404 });
+    await assert.rejects(auth.signOutUser(ctx, ua, ub.id), { status: 404 });
+    assert.deepEqual((await auth.listUsers(ctx, ua)).map((u) => u.id), [a.user_id]);
+    await assert.rejects(auth.loginHistory(ctx, ua, { user_id: ub.id }), { status: 404 });
+    // a disabled user's open session stops working at once; an idle or a week-old session ends
+    const c = await auth.createUser(ctx, ua, { email: em('c'), name: 'C', role: 'cashier', station_ids: [a.station_id], password: pw });
+    const tc = (await auth.login(ctx, { email: em('c'), password: pw }, '1.1.1.1', null)).token;
+    await assert.rejects(auth.listUsers(ctx, await auth.loadSession(ctx, tc)), { status: 403 });
+    await ctx.db.updateTable('users').set({ active: 0 }).where('id', '=', c.id).execute();
+    await assert.rejects(auth.loadSession(ctx, tc), { status: 401 });
+    await ctx.db.updateTable('sessions').set({ expires_at: Date.now() - 1 }).execute();
+    await assert.rejects(auth.loadSession(ctx, ta), { status: 401 });
+    const t2 = (await auth.login(ctx, { email: em('a'), password: pw }, '1.1.1.1', null)).token;
+    await ctx.db.updateTable('sessions').set({ created_at: Date.now() - 8 * 864e5 }).execute();
+    await assert.rejects(auth.loadSession(ctx, t2), { status: 401 });
+    // two-factor: two sign-ins racing with the same code — only one wins
+    const t3 = (await auth.login(ctx, { email: em('a'), password: pw }, '1.1.1.1', null)).token, u3 = await auth.loadSession(ctx, t3);
+    const key = TOTP7.b32decode((await auth.twoFactorSetup(ctx, u3, { password: pw })).secret);
+    // a code from the previous 30-second step turns 2FA on; the current one is then still unused
+    await auth.twoFactorEnable(ctx, u3, { code: TOTP7.totp(key, Date.now() - 30_000) });
+    const code = TOTP7.totp(key);
+    const r = await Promise.allSettled([1, 2].map(() => auth.login(ctx, { email: em('a'), password: pw, code }, '1.1.1.2', null)));
+    assert.equal(r.filter((x) => x.status === 'fulfilled').length, 1, 'one code, one sign-in');
+  }));
+}

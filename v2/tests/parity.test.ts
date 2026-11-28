@@ -202,3 +202,34 @@ for (const seed of [61, 313]) {
     await withPgDatabase(process.env.V2_PG_URL!, async (url) => { const ctx = await openPostgres(url, { max: 4 }); try { same(a, await v2Cur(ctx, seed)); } finally { await ctx.close(); } });
   });
 }
+
+/* ---------- phase 7: users & sign-in ---------- */
+import { playUsers } from './scenario-users.ts';
+let pair = 0;
+async function v1Users(seed: number, nonce: number) {
+  const v1 = v1Api(); const out = await playUsers(v1.stockApi, seed, nonce);
+  const dump: Record<string, unknown> = {};
+  for (const [k, q] of Object.entries(DUMP_SQL)) dump[k] = norm(await v1.all(q) as Array<Record<string, unknown>>);
+  await v1.close(); return { out: stripTimes(out), dump };
+}
+async function v2Users(ctx: Ctx, seed: number, nonce: number) {
+  const v2 = v2Api(ctx); const out = await playUsers(v2.stockApi, seed, nonce);
+  const dump: Record<string, unknown> = {};
+  for (const [k, q] of Object.entries(DUMP_SQL)) dump[k] = norm((await sql.raw(q).execute(ctx.db)).rows as Array<Record<string, unknown>>);
+  return { out: stripTimes(out), dump };
+}
+for (const seed of [71, 123]) {
+  test(`users parity seed ${seed}: v1 = v2 on SQLite`, async () => {
+    const n = ++pair, a = await v1Users(seed, n); const ctx = await openSqlite(':memory:');
+    try { same(a, await v2Users(ctx, seed, n)); } finally { await ctx.close(); }
+    assert.ok((a.dump.login_events as unknown[]).length >= 20, 'sign-in history recorded');
+  });
+  test(`users parity seed ${seed}: v1 = v2 through the desktop/phone bridge (PBKDF2 passwords)`, async () => {
+    const n = ++pair, a = await v1Users(seed, n); const ctx = await openBridge(nodeBridge());
+    try { same(a, await v2Users(ctx, seed, n)); } finally { await ctx.close(); }
+  });
+  test(`users parity seed ${seed}: v1 = v2 on PostgreSQL`, { skip: !process.env.V2_PG_URL && 'set V2_PG_URL to run' }, async () => {
+    const n = ++pair, a = await v1Users(seed, n);
+    await withPgDatabase(process.env.V2_PG_URL!, async (url) => { const ctx = await openPostgres(url, { max: 4 }); try { same(a, await v2Users(ctx, seed, n)); } finally { await ctx.close(); } });
+  });
+}

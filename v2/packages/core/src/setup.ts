@@ -1,6 +1,7 @@
 import { sql } from 'kysely';
 /* Organisation and station set-up needed by the sales & shifts module: org, station, fuel, tank (opening stock),
    pump, customer (opening balance). Same validations, postings and audit rows as v1 src/services.js. */
+import { checkPasswordPolicy } from './auth.ts';
 import { audit, need, scoped, station } from './access.ts';
 import { tx, validTz, type Ctx, type User } from './ctx.ts';
 import { bad, forbidden } from './errors.ts';
@@ -10,18 +11,21 @@ import { can } from './perms.ts';
 import * as V from './validate.ts';
 
 /** A new organisation with its first station and owner. Authentication (password/passkey) is attached by the run mode. */
-export async function createOrg(ctx: Ctx, b: { org_name: string; name: string; email: string; currency: string; timezone?: string; station_name?: string }) {
+export async function createOrg(ctx: Ctx, b: { org_name: string; name: string; email: string; currency: string; timezone?: string; station_name?: string; password?: string }) {
   const orgName = V.str(b.org_name, 'org_name', { max: 120 }), name = V.str(b.name, 'name', { max: 120 });
   const email = V.str(b.email, 'email', { max: 254 }).toLowerCase();
   const currency = V.str(b.currency, 'currency', { min: 3, max: 3 }).toUpperCase(), dec = currencyDecimals(currency);
   if (dec === null) throw bad('VALIDATION', 'Unknown currency code');
   const timezone = V.str(b.timezone || 'UTC', 'timezone', { max: 60 });
   if (!validTz(timezone)) throw bad('VALIDATION', 'Unknown time zone');
+  // the owner's password (sign-in, phase 7): hashed before the transaction; without one the owner cannot sign in until it is set
+  let pwHash: string | null = null;
+  if (b.password !== undefined) { checkPasswordPolicy(b.password); if (!ctx.secrets) throw new Error('no Secrets in this run mode'); pwHash = await ctx.secrets.hashPassword(b.password); }
   return tx(ctx, async (q) => {
     if (await q.selectFrom('users').select('id').where('email', '=', email).executeTakeFirst()) throw bad('EMAIL_TAKEN', 'This email is already registered');
     const now = ctx.clock.now();
     const org = (await q.insertInto('orgs').values({ name: orgName, created_at: now, locked_through: null }).returning('id').executeTakeFirstOrThrow()).id;
-    const uid = (await q.insertInto('users').values({ org_id: org, email, name, role: 'owner', created_at: now }).returning('id').executeTakeFirstOrThrow()).id;
+    const uid = (await q.insertInto('users').values({ org_id: org, email, name, role: 'owner', created_at: now, pw_hash: pwHash }).returning('id').executeTakeFirstOrThrow()).id;
     const sid = (await q.insertInto('stations').values({ org_id: org, name: V.str(b.station_name || orgName, 'station_name', { max: 120 }), currency, cur_dec: dec, disp_dec: null, timezone, created_at: now })
       .returning('id').executeTakeFirstOrThrow()).id;
     const user: User = { id: uid, org_id: org, role: 'owner' };
@@ -124,10 +128,11 @@ export async function getStation(ctx: Ctx, user: User, sid: number) { return sta
 /** First start of an empty database (any edition): one organisation, one station, one fuel, one tank, N pumps. */
 export async function firstRun(ctx: Ctx, b: Record<string, unknown>) {
   V.obj(b, 'body');
+  checkPasswordPolicy(b.password);   // the owner signs in with it from now on
   if (await ctx.db.selectFrom('orgs').select('id').limit(1).executeTakeFirst()) throw bad('ALREADY_SET_UP', 'This database already has an organisation');
   const r = await createOrg(ctx, {
-    org_name: V.str(b.station_name, 'station_name', { max: 120 }), name: V.str(b.owner_name || 'Owner', 'owner_name', { max: 120 }),
-    email: V.str(b.email || 'owner@local', 'email', { max: 254 }), currency: V.str(b.currency || 'YER', 'currency'), timezone: V.str(b.timezone || 'Asia/Aden', 'timezone')
+    org_name: V.str(b.station_name, 'station_name', { max: 120 }), name: V.str(b.owner_name || 'المالك', 'owner_name', { max: 120 }),
+    email: V.email(b.email), password: b.password as string, currency: V.str(b.currency || 'YER', 'currency'), timezone: V.str(b.timezone || 'Asia/Aden', 'timezone')
   });
   const u: User = { id: r.user_id, org_id: r.org_id, role: 'owner' }, sid = r.station_id;
   if (b.require_shift !== undefined) await updateStation(ctx, u, sid, { require_shift: b.require_shift });

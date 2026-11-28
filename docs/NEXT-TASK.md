@@ -1,5 +1,10 @@
 # NEXT-TASK — where to resume
 
+## 2026-11-28 — 0.41.0 v2 phase 7 users & sign-in (branch `claude/wonderful-pascal-jfuqxu`, PR open)
+- Done: `auth.ts` + `totp.ts` (port of v1 auth/services/logins/totp), `Ctx.secrets` (`secrets-node.ts` scrypt + AES-GCM as v1, `secrets-web.ts` PBKDF2), migration 007, server cookie sessions + `x-fp` header, local editions with in-memory sessions, UI login / first run with owner password / «المستخدمون» / «حسابي» (QR from public/qr.js); parity on 3 engines (84 v2 tests); migrate-v1 `--with-logins`. KI-24 closed, ADR-41.
+- Open: password reset by e-mail (v1 has it), passkeys (ADR-37), a v1 database on the desktop edition (scrypt hashes cannot be checked by WebCrypto).
+- Next (owner to choose): phase 8 = fixed assets & payroll (last v1 modules) or e-mail password reset. KI-26 still waits.
+
 ## 2026-11-28 — 0.40.0 v2 phase 6 foreign currencies & year close (branch `claude/wonderful-pascal-jfuqxu`, PR open)
 - Done: `currencies.ts` (currencies, dated rates, revaluation preview/post, year close preview/close/reopen), FC accounts and FC vouchers in `finance.ts`, fc_* on journal lines (post + reverse) in `ledger.ts`, migration 006, finance-tab cards (`ui/src/currency.ts`); parity on 3 engines (75 v2 tests); migrate-v1 29 tables / 17 checks; compare-reports adds revaluation, year-close preview, currencies. Snapshot copy: 22/22 reports equal on both engines. Report `docs/V2-PHASE6.md`.
 - Next (owner to choose): phase 7 = v2 users & sign-in (KI-24, recommended) or fixed assets & payroll. KI-26 still waits for the owner's OK (the finance UI already proposes the station's date).

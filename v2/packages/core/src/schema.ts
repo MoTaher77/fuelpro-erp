@@ -6,7 +6,13 @@ type Id = Generated<number>;
 type Def<T> = Generated<T>;
 
 export interface OrgsT { id: Id; name: string; created_at: string; locked_through: string | null }
-export interface UsersT { id: Id; org_id: number; email: string; name: string; role: string; active: Def<number>; created_at: string }
+export interface UsersT {
+  id: Id; org_id: number; email: string; name: string; role: string; active: Def<number>; created_at: string;
+  pw_hash: string | null; totp_secret: string | null; totp_enabled: Def<number>; totp_last_step: Def<number>;
+}
+export interface SessionsT { id: string; user_id: number; created_at: number; expires_at: number; ip: string | null; device: string | null }
+export interface RecoveryCodesT { id: Id; user_id: number; code_hash: string; used_at: string | null }
+export interface LoginEventsT { id: Id; org_id: number; user_id: number; at: string; kind: 'login' | 'logout' | 'failed' | 'signed_out'; reason: string | null; ip: string | null; device: string | null }
 export interface UserStationsT { user_id: number; station_id: number }
 export interface StationsT {
   id: Id; org_id: number; name: string; currency: string; cur_dec: number; disp_dec: number | null; timezone: string;
@@ -112,6 +118,7 @@ export interface DB {
   payments: PaymentsT; supplier_payments: SupplierPaymentsT;
   expenses: ExpensesT; cash_moves: CashMovesT; vouchers: VouchersT; voucher_lines: VoucherLinesT;
   org_brand: OrgBrandT; currencies: CurrenciesT; exchange_rates: ExchangeRatesT;
+  sessions: SessionsT; recovery_codes: RecoveryCodesT; login_events: LoginEventsT;
 }
 export type Station = Selectable<StationsT>;
 export type Sale = Selectable<SalesT>;

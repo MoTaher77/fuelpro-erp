@@ -64,3 +64,7 @@ th { color: var(--muted); font-weight: 600; font-size: 13px } tr.void td { color
 .paper .words2 { padding: 8px 12px; border: 1px solid var(--line); border-inline-start: 3px solid var(--accent2); border-radius: 8px; display: flex; gap: 10px } .paper .words2 span { color: var(--muted) }
 .paper .end2 { display: flex; flex-direction: column; gap: 10px } .paper .sig2 { display: none } .paper .n { direction: ltr; unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums }
 .paper .tw2 { overflow-x: auto; max-width: 100% } .reports-form .field { min-width: 150px }
+.who { align-items: center; gap: 8px } .who .btn { min-height: 34px; padding: 5px 12px }
+.checks { gap: 14px } .checks .check { margin: 0 }
+.codes { background: var(--surface2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 15px; line-height: 1.8 }
+.qr svg { display: block; background: #fff; padding: 6px; border-radius: 8px }
