@@ -1,4 +1,4 @@
-/* Copy the ported modules (sales & shifts, stock & deliveries, customers & suppliers & collections, finance) and the whole general ledger from a v1 database (SQLite) into a v2 database
+/* Copy the ported modules (sales & shifts, stock & deliveries, customers & suppliers & collections, finance, reports' letterhead, currencies & rates) and the whole general ledger from a v1 database (SQLite) into a v2 database
    (SQLite file or PostgreSQL), keeping every id, then prove the books are the same. The copy and the proof run in ONE
    transaction on the target: any difference rolls everything back and the tool exits with code 2.
 
@@ -25,7 +25,7 @@ const src = new DatabaseSync(from, { readOnly: true });
 
 /** in foreign-key order; only the columns v2 has */
 const TABLES = ['orgs', 'org_brand', 'users', 'stations', 'user_stations', 'fuels', 'tanks', 'pumps', 'customers', 'shifts', 'shift_meters', 'sales',
-  'suppliers', 'deliveries', 'adjustments', 'transfers', 'payments', 'supplier_payments', 'expenses', 'cash_moves', 'stock_moves', 'accounts', 'vouchers', 'voucher_lines', 'journals', 'journal_lines', 'audit'] as const;
+  'suppliers', 'deliveries', 'adjustments', 'transfers', 'payments', 'supplier_payments', 'expenses', 'cash_moves', 'stock_moves', 'currencies', 'exchange_rates', 'accounts', 'vouchers', 'voucher_lines', 'journals', 'journal_lines', 'audit'] as const;
 /** v2 columns that v1 may lack in older files; filled with these defaults */
 const DEFAULTS: Record<string, Record<string, unknown>> = {};
 
@@ -56,12 +56,15 @@ const CHECKS: Record<string, string> = {
            GROUP BY station_id, business_date, method ORDER BY station_id, business_date, method`,
   vouchers_by_day: `SELECT station_id, business_date, kind, box_account_id, COUNT(*) n, SUM(amount) amount FROM vouchers WHERE voided_at IS NULL
            GROUP BY station_id, business_date, kind, box_account_id ORDER BY station_id, business_date, kind, box_account_id`,
+  currency_balances: `SELECT l.account_id, l.fc_code, COUNT(*) n, SUM(CASE WHEN l.debit > 0 THEN l.fc_amount ELSE -l.fc_amount END) fc, SUM(l.debit - l.credit) base
+           FROM journal_lines l JOIN journals j ON j.id=l.journal_id WHERE j.status='posted' AND l.fc_code IS NOT NULL GROUP BY l.account_id, l.fc_code ORDER BY l.account_id, l.fc_code`,
+  exchange_rates: `SELECT org_id, code, COUNT(*) n, MIN(rate_date) first_day, MAX(rate_date) last_day, SUM(rate_e6) total FROM exchange_rates GROUP BY org_id, code ORDER BY org_id, code`,
   letterheads: `SELECT org_id, name, activity, address, phones, footer, LENGTH(logo) logo_size FROM org_brand ORDER BY org_id`,
   sales_by_day: `SELECT station_id, business_date, COUNT(*) n, SUM(quantity_ml) qty, SUM(gross) gross, SUM(COALESCE(cogs,0)) cogs FROM sales
            WHERE voided_at IS NULL GROUP BY station_id, business_date ORDER BY station_id, business_date`
 };
 const num = (rows: Array<Record<string, unknown>>) => rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) =>
-  [k, typeof v === 'bigint' ? Number(v) : typeof v === 'string' && /^-?\d+$/.test(v) && k !== 'code' && k !== 'business_date' ? Number(v) : v])));
+  [k, typeof v === 'bigint' ? Number(v) : typeof v === 'string' && /^-?\d+$/.test(v) && k !== 'code' && k !== 'business_date' && k !== 'first_day' && k !== 'last_day' ? Number(v) : v])));
 
 class Mismatch extends Error {}
 
@@ -106,7 +109,7 @@ async function main() {
       }
       for (const p of posted) if (p.posted_at) await q.updateTable('journals').set({ posted_at: p.posted_at }).where('id', '=', Number(p.id)).execute();
       if (target.dialect === 'postgres') for (const t of TABLES) {
-        if (t === 'user_stations' || t === 'shift_meters' || t === 'org_brand') continue;
+        if (t === 'user_stations' || t === 'shift_meters' || t === 'org_brand' || t === 'currencies') continue;
         await sql.raw(`SELECT setval(pg_get_serial_sequence('${t}','id'), GREATEST((SELECT COALESCE(MAX(id),0) FROM ${t}), 1))`).execute(q);
       }
       // test hook (tests/migrate.test.ts): damage one figure to prove the tool stops and leaves the target empty

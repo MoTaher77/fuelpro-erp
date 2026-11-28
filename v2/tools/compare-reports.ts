@@ -6,7 +6,7 @@
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 import { openPostgres, openSqlite } from '@fuelpro/db';
-import { statements, finance, type User } from '@fuelpro/core';
+import { statements, finance, currencies, type User } from '@fuelpro/core';
 
 const require = createRequire(import.meta.url);
 const arg = (k: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -70,6 +70,16 @@ for (const u of owners) {
     }
   }
   await both('letterhead', () => B.getBrand(db1, u), () => statements.getBrand(ctx, u));
+  await both('currencies & rates', () => B.listCurrencies(db1, u), () => currencies.listCurrencies(ctx, u));
+  const yrs = (db1.prepare('SELECT DISTINCT substr(business_date, 1, 4) y FROM journals WHERE org_id=? ORDER BY y').all(u.org_id) as Array<{ y: string }>).map((x) => x.y);
+  for (const y of yrs) await both(`year close preview ${y}`, () => R.yearClose(db1, u, { year: y }, false), () => currencies.yearPreview(ctx, u, { year: y }));
+  for (const st of sts) {
+    const days = (db1.prepare('SELECT DISTINCT business_date d FROM journals WHERE station_id=? ORDER BY d').all(st.id) as Array<{ d: string }>).map((x) => x.d);
+    if (!days.length) continue;
+    for (const d of [days[days.length - 1], days[Math.floor(days.length / 2)]]) {
+      await both(`revaluation ${st.id} ${d === days[days.length - 1] ? 'end' : 'mid'}`, () => B.revaluation(db1, u, { station_id: st.id, date: d }), () => currencies.revaluation(ctx, u, { station_id: st.id, date: d }));
+    }
+  }
 }
 db1.close(); await ctx.close();
 const bad = out.filter((x) => !x.same);

@@ -116,10 +116,15 @@ async function yearState(ctx: Ctx, q: Q, user: User, year: number) {
   return out;
 }
 const lockedThrough = async (q: Q, orgId: number) => (await q.selectFrom('orgs').select('locked_through').where('id', '=', orgId).executeTakeFirstOrThrow()).locked_through;
-export async function yearClose(ctx: Ctx, user: User, b: Record<string, unknown>, doPost = false) {
-  need(user, doPost ? 'period.lock' : 'report.read'); V.obj(b, 'body');
+/** What the closing entry of `year` would move, per station, and whether it is already closed. */
+export async function yearPreview(ctx: Ctx, user: User, b: Record<string, unknown>) {
+  need(user, 'report.read'); V.obj(b, 'body');
   const year = V.int(Number(b.year), 'year', { min: 2000, max: 2100 });
-  if (!doPost) return { year, locked_through: await lockedThrough(ctx.db, user.org_id), stations: await yearState(ctx, ctx.db, user, year) };
+  return { year, locked_through: await lockedThrough(ctx.db, user.org_id), stations: await yearState(ctx, ctx.db, user, year) };
+}
+export async function yearClose(ctx: Ctx, user: User, b: Record<string, unknown>) {
+  need(user, 'period.lock'); V.obj(b, 'body');
+  const year = V.int(Number(b.year), 'year', { min: 2000, max: 2100 });
   if (!ORG_WIDE.has(user.role)) throw forbidden('Only the owner or an administrator can close a financial year');
   const end = `${year}-12-31`;
   const first = (await listStations(ctx.db, user))[0];

@@ -124,8 +124,8 @@ export function v2Api(ctx: Ctx) {
     getBrand: () => statements.getBrand(ctx, user), setBrand: (b: Record<string, unknown>) => statements.setBrand(ctx, user, b),
     listCurrencies: () => currencies.listCurrencies(ctx, user), saveCurrency: (b: Record<string, unknown>) => currencies.saveCurrency(ctx, user, b),
     setRate: (b: Record<string, unknown>) => currencies.setRate(ctx, user, b), revaluation: (q: Record<string, unknown>) => currencies.revaluation(ctx, user, q),
-    revalue: (b: Record<string, unknown>) => currencies.revaluation(ctx, user, b, true), yearState: (q: Record<string, unknown>) => currencies.yearClose(ctx, user, q),
-    yearClose: (b: Record<string, unknown>) => currencies.yearClose(ctx, user, b, true), yearReopen: (b: Record<string, unknown>) => currencies.yearReopen(ctx, user, b),
+    revalue: (b: Record<string, unknown>) => currencies.revaluation(ctx, user, b, true), yearState: (q: Record<string, unknown>) => currencies.yearPreview(ctx, user, q),
+    yearClose: (b: Record<string, unknown>) => currencies.yearClose(ctx, user, b), yearReopen: (b: Record<string, unknown>) => currencies.yearReopen(ctx, user, b),
     getVoucher: (s: number, id: number) => finance.getVoucher(ctx, user, s, id)
   };
   const stockApi = { register: api.register, call: async (fn: string, ...a: unknown[]) => V2[fn](...(a as never[])) };

@@ -270,13 +270,13 @@ for (const [name, withDb, skip] of engines) {
     // year close: an accountant may preview but not close; the closing entry zeroes income and expense into retained earnings
     const last = Number(ctx.clock.today('Asia/Aden').slice(0, 4)) - 1;
     await sales.createSale(ctx, a.u, a.sid, { client_id: 'yc-sale-0001', pump_id: a.pump, quantity_ml: 10_000, date: `${last}-12-30` });
-    await currencies.yearClose(ctx, { ...a.u, role: 'accountant' }, { year: last });
-    await assert.rejects(currencies.yearClose(ctx, { ...a.u, role: 'accountant' }, { year: last }, true), { status: 403 });
-    await currencies.yearClose(ctx, a.u, { year: last }, true);
+    await currencies.yearPreview(ctx, { ...a.u, role: 'accountant' }, { year: last });
+    await assert.rejects(currencies.yearClose(ctx, { ...a.u, role: 'accountant' }, { year: last }), { status: 403 });
+    await currencies.yearClose(ctx, a.u, { year: last });
     const pl = await ctx.db.selectFrom('journal_lines as l').innerJoin('journals as j', 'j.id', 'l.journal_id').innerJoin('accounts as ac', 'ac.id', 'l.account_id')
       .select(sql<number>`coalesce(sum(l.debit - l.credit), 0)`.as('v')).where('j.station_id', '=', a.sid).where('j.status', '=', 'posted')
       .where('j.business_date', '<=', `${last}-12-31`).where('ac.type', 'in', ['income', 'expense']).executeTakeFirstOrThrow();
     assert.equal(Number(pl.v), 0, 'income and expense are zero after the close');
-    assert.equal((await currencies.yearClose(ctx, b.u, { year: last })).stations[0].rows.length, 0, 'org b sees only its own (empty) year');
+    assert.equal((await currencies.yearPreview(ctx, b.u, { year: last })).stations[0].rows.length, 0, 'org b sees only its own (empty) year');
   }));
 }

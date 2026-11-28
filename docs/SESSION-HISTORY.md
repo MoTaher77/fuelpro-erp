@@ -203,3 +203,9 @@ public/stmt-pdf.js: optional party/summary/total, extra titled `sections`. books
 - Parity scenario-reports on SQLite/bridge/PostgreSQL (2 seeds); invariants (read-only, isolation, permissions). v2 66 tests, v1 98 + 1 skipped. Browser: every report on desktop + phone, 5 PDFs.
 - New `tools/compare-reports.ts`: demo year 33/33, snapshot copy 18/18 identical on both engines; found and matched v1's choice of «last payment» when one imported journal credits a customer twice.
 - Perf: batched per-box/tank/customer queries; `+col` hints only on SQLite (they misled PostgreSQL's planner). Resume: owner's choice of phase 6; KI-27 with the APK test.
+
+## 2026-11-28 — 0.40.0 v2 phase 6 (cloud, branch `claude/wonderful-pascal-jfuqxu`)
+- Ported currencies & rates, foreign-currency boxes/vouchers, revaluation and year close/reopen to v2 (`currencies.ts`, migration 006, fc_* lines in `ledger.ts`) + finance-tab cards.
+- Parity scenario-currency on SQLite/bridge/PostgreSQL (2 seeds); invariants (org isolation of currencies, permissions, revaluation leaves 0, close zeroes P&L). v2 75 tests, v1 98 + 1 skipped. Browser: currency, dollar box, dollar voucher (100 × 530 = 53,000), new rate, revaluation 1,550.
+- Snapshot copy (2 currencies, 587 rates, 728 FC lines): migration 17/17, reports 22/22 on both engines; revaluation entry and a dollar voucher identical when posted on throwaway copies.
+- Engine note: deleting the newest draft lets SQLite reuse its id, PostgreSQL never does (scenario deletes a draft that is not the newest). Resume: owner's choice of phase 7.

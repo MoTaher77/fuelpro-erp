@@ -4,7 +4,7 @@
 import { fmtMinor, parseDec } from './fmt.ts';
 import { errText, field, h, type Backend, type Station } from './index.ts';
 
-type Account = { id: number; code: string; name_ar: string; type: string; sys: string | null; is_group: number; active: number; box: string | null };
+type Account = { id: number; code: string; name_ar: string; type: string; sys: string | null; is_group: number; active: number; box: string | null; currency: string | null };
 type TbRow = { account_id: number; code: string; name_ar: string; type: string; debit: number; credit: number; closing_dr: number; closing_cr: number };
 type Tb = { from: string; to: string; rows: TbRow[]; totals: Record<string, number>; balanced: boolean };
 type Journal = { id: number; business_date: string; memo: string | null; status: string; source: string; lines: Array<{ code: string; name_ar: string; debit: number; credit: number }> };
@@ -15,12 +15,14 @@ export async function financeView(main: HTMLElement, be: Backend, st: Station, t
   const sid = st.id, money = (v: number) => fmtMinor(v, st.cur_dec, st.disp_dec);
   const amt = (el: HTMLInputElement, zero = false) => { const v = parseDec(el.value || (zero ? '0' : ''), st.cur_dec); if (v === null || (!zero && v <= 0)) throw { code: 'VALIDATION', message: 'أدخل مبلغاً صحيحاً' }; return v; };
   main.replaceChildren(h('div', { class: 'boot' }, 'جارٍ التحميل…'));
-  const today = new Date().toISOString().slice(0, 10);
+  // the station's own date (its time zone), not UTC: from midnight to 03:00 in Aden the two differ
+  const today = (() => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: st.timezone }).format(new Date()); } catch { return new Date().toISOString().slice(0, 10); } })();
   const [accounts, custs, sups, tb, drafts, lock] = await Promise.all([
     be.call<Account[]>('GET', '/accounts'), be.call<Party[]>('GET', `/stations/${sid}/customers`), be.call<Party[]>('GET', `/stations/${sid}/suppliers`),
     be.call<Tb>('GET', '/accounting/trial-balance', undefined, { station_id: String(sid), to: '9999-12-31', from: today.slice(0, 4) + '-01-01' }),
     be.call<Journal[]>('GET', `/stations/${sid}/journals`, undefined, { status: 'draft', limit: '20' }), be.call<{ locked_through: string | null }>('GET', '/period-lock')]);
   const reload = () => financeView(main, be, st, toast);
+  const curDec = new Map((await be.call<Array<{ code: string; decimals: number }>>('GET', '/currencies')).map((c) => [c.code, c.decimals]));
   const run = async (ev: Event, btn: HTMLButtonElement, fn: () => Promise<void>) => {
     ev.preventDefault(); if (btn.disabled) return;
     btn.disabled = true; btn.classList.add('busy');
@@ -48,16 +50,29 @@ export async function financeView(main: HTMLElement, be: Backend, st: Station, t
   /* voucher (one line; the core takes up to 200) */
   const vK = h('select', { id: 'v-kind' }, h('option', { value: 'receipt' }, 'سند قبض (إلى الصندوق)'), h('option', { value: 'payment' }, 'سند صرف (من الصندوق)'));
   const vB = acctSel('v-box', boxList), vA = acctSel('v-acct'), vM = h('input', { id: 'v-amt', inputmode: 'decimal', required: true }), vN = h('input', { id: 'v-memo', maxlength: 300 });
+  /* a box kept in another currency: the amount is typed in that currency, the rate on file is used unless one is typed */
+  const vR = h('input', { id: 'v-rate', inputmode: 'decimal', placeholder: 'سعر اليوم المحفوظ' }), vRf = field('سعر الصرف (اختياري)', vR), vMf = field('المبلغ', vM);
+  const fcOf = () => { const a = boxList.find((x) => x.id === Number(vB.value)); return a?.currency && a.currency !== st.currency ? a.currency : null; };
+  const syncBox = () => { const fc = fcOf(); vRf.hidden = !fc; (vMf.querySelector('span') as HTMLElement).textContent = fc ? `المبلغ (${fc})` : 'المبلغ'; };
+  vB.addEventListener('change', syncBox);
   const vP = h('select', { id: 'v-party' }), vPf = field('العميل / المورد', vP);
   const syncParty = () => { const a = usable.find((x) => x.id === Number(vA.value)); const list = a?.sys === 'ar' ? custs : a?.sys === 'ap' ? sups : [];
     vP.replaceChildren(...list.map((p) => h('option', { value: p.id }, p.name))); vPf.hidden = !list.length; };
   vA.addEventListener('change', syncParty); syncParty();
   const vBtn = h('button', { class: 'btn', type: 'submit' }, 'حفظ السند');
   const voucher = h('section', { class: 'card' }, h('h2', {}, 'سند قبض أو صرف'), h('form', { class: 'stack', onsubmit: (ev: Event) => run(ev, vBtn, async () => {
-    const line: Record<string, unknown> = { account_id: Number(vA.value), amount: amt(vM) }; if (!vPf.hidden) line.party_id = Number(vP.value);
-    const r = await be.call<{ amount: number }>('POST', `/stations/${sid}/vouchers`, { kind: vK.value, box_account_id: Number(vB.value), memo: vN.value || undefined, lines: [line] });
+    const fc = fcOf(), body: Record<string, unknown> = { kind: vK.value, box_account_id: Number(vB.value), memo: vN.value || undefined };
+    const line: Record<string, unknown> = { account_id: Number(vA.value) }; if (!vPf.hidden) line.party_id = Number(vP.value);
+    if (fc) {
+      const dec = curDec.get(fc) ?? 2, v = parseDec(vM.value, dec); if (v === null || v <= 0) throw { code: 'VALIDATION', message: 'أدخل مبلغاً صحيحاً' };
+      line.fc_amount = v;
+      if (vR.value.trim()) { const r6 = parseDec(vR.value, 6); if (r6 === null || r6 <= 0) throw { code: 'VALIDATION', message: 'أدخل سعر صرف صحيحاً' }; body.fc_rate_e6 = r6; }
+    } else line.amount = amt(vM);
+    body.lines = [line];
+    const r = await be.call<{ amount: number }>('POST', `/stations/${sid}/vouchers`, body);
     toast('حُفظ السند بمبلغ ' + money(r.amount));
-  }) }, field('النوع', vK), field('الصندوق / البنك', vB), field('الحساب المقابل', vA), vPf, h('div', { class: 'row' }, field('المبلغ', vM), field('البيان', vN)), vBtn));
+  }) }, field('النوع', vK), field('الصندوق / البنك', vB), field('الحساب المقابل', vA), vPf, h('div', { class: 'row' }, vMf, vRf), field('البيان', vN), vBtn));
+  syncBox();
 
   /* drawer ↔ bank / owner */
   const mK = h('select', { id: 'm-kind' }, h('option', { value: 'withdrawal' }, 'سحب من الصندوق'), h('option', { value: 'deposit' }, 'إيداع في الصندوق'));
@@ -99,5 +114,6 @@ export async function financeView(main: HTMLElement, be: Backend, st: Station, t
     lock.locked_through ? h('button', { class: 'btn link', type: 'button', onclick: (ev: Event) => { if (!confirm('فتح كل الفترات المقفلة؟')) return;
       run(ev, ev.currentTarget as HTMLButtonElement, async () => { await be.call('POST', '/period-lock', { through: null }); toast('فُتحت الفترة'); }); } }, 'إلغاء الإقفال') : '');
 
-  main.replaceChildren(boxCard, expense, voucher, move, journal, trial, lockCard);
+  const extra = await (await import('./currency.ts')).currencyCards(be, st, toast, run, today);
+  main.replaceChildren(boxCard, expense, voucher, move, journal, trial, lockCard, ...extra);
 }

@@ -1,0 +1,307 @@
+{
+  "what": "password-free snapshot of the station (dev-data, cloud copy; never written): migrated to throwaway v2 databases (now with currencies and exchange rates), then every report incl. revaluation and the year-close preview run on both sides. On a further throwaway copy the same revaluation entry and the same dollar voucher were posted on both: same ids, same lines. Counts, yes/no and timings only: no names, no amounts.",
+  "rows_total": 113970,
+  "checks": 17,
+  "checks_equal": true,
+  "currency_rows": {
+    "currencies": 2,
+    "exchange_rates": 587,
+    "currency_balance_groups": 8
+  },
+  "posted_on_copies_identical": {
+    "revaluation_entry": true,
+    "dollar_voucher": true
+  },
+  "migrate_seconds": {
+    "sqlite": 1.5,
+    "postgres": 8.7
+  },
+  "reports": {
+    "sqlite": {
+      "engine": "sqlite",
+      "reports": 22,
+      "identical": 22,
+      "v1_ms_total": 256.1,
+      "v2_ms_total": 271,
+      "detail": [
+        {
+          "report": "income YER all",
+          "same": true,
+          "v1_ms": 15.1,
+          "v2_ms": 17.1
+        },
+        {
+          "report": "balance YER end",
+          "same": true,
+          "v1_ms": 14,
+          "v2_ms": 14
+        },
+        {
+          "report": "cash flow YER all",
+          "same": true,
+          "v1_ms": 35.7,
+          "v2_ms": 34
+        },
+        {
+          "report": "trial balance YER all",
+          "same": true,
+          "v1_ms": 15.4,
+          "v2_ms": 15.8
+        },
+        {
+          "report": "income last month",
+          "same": true,
+          "v1_ms": 0.9,
+          "v2_ms": 1.1
+        },
+        {
+          "report": "balance mid",
+          "same": true,
+          "v1_ms": 7.3,
+          "v2_ms": 7.4
+        },
+        {
+          "report": "cash flow last month",
+          "same": true,
+          "v1_ms": 11.3,
+          "v2_ms": 11.6
+        },
+        {
+          "report": "profit by month 2026",
+          "same": true,
+          "v1_ms": 34.5,
+          "v2_ms": 30.7
+        },
+        {
+          "report": "meters last month",
+          "same": true,
+          "v1_ms": 1.1,
+          "v2_ms": 1.6
+        },
+        {
+          "report": "boxes all",
+          "same": true,
+          "v1_ms": 15.4,
+          "v2_ms": 24.7
+        },
+        {
+          "report": "boxes cash by day",
+          "same": true,
+          "v1_ms": 16.2,
+          "v2_ms": 17.9
+        },
+        {
+          "report": "collections end",
+          "same": true,
+          "v1_ms": 12.9,
+          "v2_ms": 9.9
+        },
+        {
+          "report": "daily last",
+          "same": true,
+          "v1_ms": 20.1,
+          "v2_ms": 22.1
+        },
+        {
+          "report": "collections mid",
+          "same": true,
+          "v1_ms": 9.4,
+          "v2_ms": 7.3
+        },
+        {
+          "report": "daily mid",
+          "same": true,
+          "v1_ms": 11.6,
+          "v2_ms": 14.2
+        },
+        {
+          "report": "collections start",
+          "same": true,
+          "v1_ms": 3.3,
+          "v2_ms": 3.4
+        },
+        {
+          "report": "daily first",
+          "same": true,
+          "v1_ms": 8.9,
+          "v2_ms": 10
+        },
+        {
+          "report": "letterhead",
+          "same": true,
+          "v1_ms": 0.2,
+          "v2_ms": 0.2
+        },
+        {
+          "report": "currencies & rates",
+          "same": true,
+          "v1_ms": 0.5,
+          "v2_ms": 0.9
+        },
+        {
+          "report": "year close preview 2026",
+          "same": true,
+          "v1_ms": 17.8,
+          "v2_ms": 20.5
+        },
+        {
+          "report": "revaluation end",
+          "same": true,
+          "v1_ms": 3,
+          "v2_ms": 4.4
+        },
+        {
+          "report": "revaluation mid",
+          "same": true,
+          "v1_ms": 1.5,
+          "v2_ms": 2.2
+        }
+      ]
+    },
+    "postgres": {
+      "engine": "postgres",
+      "reports": 22,
+      "identical": 22,
+      "v1_ms_total": 249.3,
+      "v2_ms_total": 816.9,
+      "detail": [
+        {
+          "report": "income YER all",
+          "same": true,
+          "v1_ms": 15.1,
+          "v2_ms": 19.4
+        },
+        {
+          "report": "balance YER end",
+          "same": true,
+          "v1_ms": 13.2,
+          "v2_ms": 16
+        },
+        {
+          "report": "cash flow YER all",
+          "same": true,
+          "v1_ms": 35.4,
+          "v2_ms": 380.2
+        },
+        {
+          "report": "trial balance YER all",
+          "same": true,
+          "v1_ms": 14.5,
+          "v2_ms": 18.5
+        },
+        {
+          "report": "income last month",
+          "same": true,
+          "v1_ms": 0.9,
+          "v2_ms": 5.9
+        },
+        {
+          "report": "balance mid",
+          "same": true,
+          "v1_ms": 6.8,
+          "v2_ms": 10.5
+        },
+        {
+          "report": "cash flow last month",
+          "same": true,
+          "v1_ms": 10.9,
+          "v2_ms": 28
+        },
+        {
+          "report": "profit by month 2026",
+          "same": true,
+          "v1_ms": 30.7,
+          "v2_ms": 71
+        },
+        {
+          "report": "meters last month",
+          "same": true,
+          "v1_ms": 1.2,
+          "v2_ms": 3.3
+        },
+        {
+          "report": "boxes all",
+          "same": true,
+          "v1_ms": 13.1,
+          "v2_ms": 18.9
+        },
+        {
+          "report": "boxes cash by day",
+          "same": true,
+          "v1_ms": 13.1,
+          "v2_ms": 21.7
+        },
+        {
+          "report": "collections end",
+          "same": true,
+          "v1_ms": 16.7,
+          "v2_ms": 44.5
+        },
+        {
+          "report": "daily last",
+          "same": true,
+          "v1_ms": 21.3,
+          "v2_ms": 37.2
+        },
+        {
+          "report": "collections mid",
+          "same": true,
+          "v1_ms": 12.3,
+          "v2_ms": 34.3
+        },
+        {
+          "report": "daily mid",
+          "same": true,
+          "v1_ms": 10.7,
+          "v2_ms": 22.7
+        },
+        {
+          "report": "collections start",
+          "same": true,
+          "v1_ms": 3.2,
+          "v2_ms": 7.6
+        },
+        {
+          "report": "daily first",
+          "same": true,
+          "v1_ms": 8.8,
+          "v2_ms": 26.9
+        },
+        {
+          "report": "letterhead",
+          "same": true,
+          "v1_ms": 0.2,
+          "v2_ms": 1
+        },
+        {
+          "report": "currencies & rates",
+          "same": true,
+          "v1_ms": 0.5,
+          "v2_ms": 2.1
+        },
+        {
+          "report": "year close preview 2026",
+          "same": true,
+          "v1_ms": 15.8,
+          "v2_ms": 16.7
+        },
+        {
+          "report": "revaluation end",
+          "same": true,
+          "v1_ms": 2.7,
+          "v2_ms": 18
+        },
+        {
+          "report": "revaluation mid",
+          "same": true,
+          "v1_ms": 2.2,
+          "v2_ms": 12.5
+        }
+      ]
+    }
+  },
+  "demo_year_reports": {
+    "reports": 40,
+    "identical": 40
+  }
+}
