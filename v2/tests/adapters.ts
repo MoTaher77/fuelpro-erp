@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module';
 import { randomBytes } from 'node:crypto';
 import type { Ctx, User } from '@fuelpro/core';
-import { setup, sales, shifts, stock, parties, finance, statements } from '@fuelpro/core';
+import { setup, sales, shifts, stock, parties, finance, statements, currencies } from '@fuelpro/core';
 import type { Api } from './scenario.ts';
 
 const require = createRequire(import.meta.url);
@@ -58,7 +58,11 @@ export function v1Api() {
     incomeStatement: (q) => O.incomeStatement(db, user, q), balanceSheet: (q) => O.balanceSheet(db, user, q), cashFlow: (q) => O.cashFlow(db, user, q),
     profitByMonth: (q) => B.profitByMonth(db, user, q), meterSheet: (s, q) => B.meterSheet(db, user, s, q), boxReport: (s, q) => R.boxReport(db, user, s, q),
     collections: (s, q) => R.collections(db, user, s, q), dailyReport: (s, q) => R.dailyReport(db, user, s, q),
-    getBrand: () => B.getBrand(db, user), setBrand: (b) => B.setBrand(db, user, b)
+    getBrand: () => B.getBrand(db, user), setBrand: (b) => B.setBrand(db, user, b),
+    listCurrencies: () => B.listCurrencies(db, user), saveCurrency: (b) => B.saveCurrency(db, user, b), setRate: (b) => B.setRate(db, user, b),
+    revaluation: (q) => B.revaluation(db, user, q), revalue: (b) => B.revaluation(db, user, b, true),
+    yearState: (q) => R.yearClose(db, user, q, false), yearClose: (b) => R.yearClose(db, user, b, true), yearReopen: (b) => R.yearReopen(db, user, b),
+    getVoucher: (s, id) => B.getVoucher(db, user, s, id)
   };
   const stockApi = { register: api.register, call: async (fn: string, ...a: unknown[]) => V1[fn](...a) };
   return { api, stockApi, all, sid: () => sid, close: async () => db.close() };
@@ -117,7 +121,12 @@ export function v2Api(ctx: Ctx) {
     cashFlow: (q: Record<string, never>) => statements.cashFlow(ctx, user, q), profitByMonth: (q: Record<string, never>) => statements.profitByMonth(ctx, user, q),
     meterSheet: (s: number, q: Record<string, never>) => statements.meterSheet(ctx, user, s, q), boxReport: (s: number, q: Record<string, never>) => statements.boxReport(ctx, user, s, q),
     collections: (s: number, q: Record<string, never>) => statements.collections(ctx, user, s, q), dailyReport: (s: number, q: Record<string, never>) => statements.dailyReport(ctx, user, s, q),
-    getBrand: () => statements.getBrand(ctx, user), setBrand: (b: Record<string, unknown>) => statements.setBrand(ctx, user, b)
+    getBrand: () => statements.getBrand(ctx, user), setBrand: (b: Record<string, unknown>) => statements.setBrand(ctx, user, b),
+    listCurrencies: () => currencies.listCurrencies(ctx, user), saveCurrency: (b: Record<string, unknown>) => currencies.saveCurrency(ctx, user, b),
+    setRate: (b: Record<string, unknown>) => currencies.setRate(ctx, user, b), revaluation: (q: Record<string, unknown>) => currencies.revaluation(ctx, user, q),
+    revalue: (b: Record<string, unknown>) => currencies.revaluation(ctx, user, b, true), yearState: (q: Record<string, unknown>) => currencies.yearClose(ctx, user, q),
+    yearClose: (b: Record<string, unknown>) => currencies.yearClose(ctx, user, b, true), yearReopen: (b: Record<string, unknown>) => currencies.yearReopen(ctx, user, b),
+    getVoucher: (s: number, id: number) => finance.getVoucher(ctx, user, s, id)
   };
   const stockApi = { register: api.register, call: async (fn: string, ...a: unknown[]) => V2[fn](...(a as never[])) };
   return { api, stockApi, user: () => user, sid: () => sid };

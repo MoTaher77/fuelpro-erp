@@ -36,6 +36,12 @@ export const DUMP_SQL: Record<string, string> = {
   journal_docs: `SELECT id, doc_type, ref, status FROM journals ORDER BY id`,
   locks: `SELECT id, locked_through FROM orgs ORDER BY id`,
   journal_refs: `SELECT id, ref FROM journals WHERE ref IS NOT NULL ORDER BY id`,
+  currencies: `SELECT org_id, code, name_ar, name_en, decimals, active FROM currencies ORDER BY org_id, code`,
+  exchange_rates: `SELECT org_id, code, rate_date, rate_e6, user_id FROM exchange_rates ORDER BY org_id, code, rate_date`,
+  account_currency: `SELECT id, code, currency FROM accounts WHERE currency IS NOT NULL ORDER BY id`,
+  fc_lines: `SELECT id, journal_id, fc_code, fc_amount, fc_rate_e6 FROM journal_lines WHERE fc_code IS NOT NULL ORDER BY id`,
+  fc_vouchers: `SELECT id, fc_code, fc_rate_e6, fc_amount FROM vouchers WHERE fc_code IS NOT NULL ORDER BY id`,
+  fc_voucher_lines: `SELECT id, voucher_id, fc_amount FROM voucher_lines WHERE fc_amount IS NOT NULL ORDER BY id`,
   counts: `SELECT (SELECT COUNT(*) FROM sales) sales, (SELECT COUNT(*) FROM journals) journals, (SELECT COUNT(*) FROM journal_lines) lines, (SELECT COUNT(*) FROM stock_moves) moves`
 };
 /** numbers as numbers (PostgreSQL may hand back text for SUM), every key in a fixed order */

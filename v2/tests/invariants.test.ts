@@ -243,3 +243,40 @@ for (const [name, withDb, skip] of engines) {
     assert.equal((await statements.getBrand(ctx, a.u)).name, 'ترويسة أ');
   }));
 }
+
+/* ---------- phase 6: foreign currencies & the year-end close ---------- */
+import { currencies, finance as fin } from '@fuelpro/core';
+for (const [name, withDb, skip] of engines) {
+  test(`${name}: currencies stay inside the org; revaluation leaves nothing to revalue; only the owner closes a year`, { skip }, async () => withDb(async (ctx) => {
+    const a = await station(ctx, 'c1@example.test'), b = await station(ctx, 'c2@example.test');
+    await currencies.saveCurrency(ctx, a.u, { code: 'USD', name_ar: 'دولار', rate_e6: 530_000_000, date: '2026-01-01' });
+    await assert.rejects(currencies.setRate(ctx, b.u, { code: 'USD', rate_e6: 1 }), { status: 404 });                       // org b has no USD
+    assert.equal((await currencies.listCurrencies(ctx, b.u)).length, 0);
+    await assert.rejects(fin.createAccount(ctx, b.u, { code: '1040', type: 'asset', name_ar: 'x', box: 'cash', currency: 'USD' }), { status: 404 });
+    await assert.rejects(currencies.setRate(ctx, { ...a.u, role: 'cashier' }, { code: 'USD', rate_e6: 1 }), { status: 403 });
+    const box = (await fin.createAccount(ctx, a.u, { code: '1040', type: 'asset', name_ar: 'صندوق الدولار', box: 'cash', currency: 'USD' })).id;
+    const cap = (await fin.listAccounts(ctx, a.u)).find((x) => x.sys === 'capital')!.id;
+    const v = await fin.createVoucher(ctx, a.u, a.sid, { kind: 'receipt', box_account_id: box, lines: [{ account_id: cap, fc_amount: 12_345 }] });
+    assert.equal(v.amount, Math.round(12_345 * 530_000_000 / (1e6 * 100)));                                                // 123.45 USD × 530 = 65,428.5 → 65,429 YER (cur_dec 0)
+    const fcSum = await ctx.db.selectFrom('journal_lines').select(sql<number>`sum(case when debit > 0 then fc_amount else -fc_amount end)`.as('v')).where('account_id', '=', box).executeTakeFirstOrThrow();
+    assert.equal(Number(fcSum.v), 12_345, 'the box holds the dollars received');
+    await currencies.setRate(ctx, a.u, { code: 'USD', rate_e6: 545_000_000 });
+    const r = await currencies.revaluation(ctx, a.u, { station_id: a.sid }, true);
+    assert.ok(r.rows[0].diff! > 0);
+    const after = await currencies.revaluation(ctx, a.u, { station_id: a.sid });
+    assert.equal(after.rows[0].diff, 0, 'after posting, the book value is the value at today\'s rate');
+    await assert.rejects(currencies.revaluation(ctx, a.u, { station_id: a.sid }, true), { code: 'NOTHING_TO_POST' });
+    await assert.rejects(currencies.revaluation(ctx, a.u, { station_id: b.sid }), { status: 404 });
+    // year close: an accountant may preview but not close; the closing entry zeroes income and expense into retained earnings
+    const last = Number(ctx.clock.today('Asia/Aden').slice(0, 4)) - 1;
+    await sales.createSale(ctx, a.u, a.sid, { client_id: 'yc-sale-0001', pump_id: a.pump, quantity_ml: 10_000, date: `${last}-12-30` });
+    await currencies.yearClose(ctx, { ...a.u, role: 'accountant' }, { year: last });
+    await assert.rejects(currencies.yearClose(ctx, { ...a.u, role: 'accountant' }, { year: last }, true), { status: 403 });
+    await currencies.yearClose(ctx, a.u, { year: last }, true);
+    const pl = await ctx.db.selectFrom('journal_lines as l').innerJoin('journals as j', 'j.id', 'l.journal_id').innerJoin('accounts as ac', 'ac.id', 'l.account_id')
+      .select(sql<number>`coalesce(sum(l.debit - l.credit), 0)`.as('v')).where('j.station_id', '=', a.sid).where('j.status', '=', 'posted')
+      .where('j.business_date', '<=', `${last}-12-31`).where('ac.type', 'in', ['income', 'expense']).executeTakeFirstOrThrow();
+    assert.equal(Number(pl.v), 0, 'income and expense are zero after the close');
+    assert.equal((await currencies.yearClose(ctx, b.u, { year: last })).stations[0].rows.length, 0, 'org b sees only its own (empty) year');
+  }));
+}
