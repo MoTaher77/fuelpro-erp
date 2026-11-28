@@ -1,6 +1,6 @@
 // @ts-check
 'use strict';
-/* global document, window, location, getComputedStyle, PerformanceObserver */   // used inside page.evaluate
+/* global document, window, location, getComputedStyle  */   // used inside page.evaluate
 /* Screen audit (docs/UI-AUDIT.md): every screen of the menu, at each width × theme × language, as a full-page PNG, plus
    the measurable rules of the quality bar:
    - console errors (0), Cumulative Layout Shift while a screen opens (0.00), screen switch time (≤ 220 ms)
@@ -43,6 +43,9 @@ fs.mkdirSync(out, { recursive: true });
     const tabs = (await page.$$eval('aside.side a[href^="#"]', (as) => as.map((a) => (a.getAttribute('href') || '').slice(1)).filter((k) => /^[a-z]+$/.test(k))))
       .filter((k) => !only.length || only.includes(k));
     for (const tab of tabs) {
+      if ((await page.evaluate(() => location.hash)) === '#' + tab) {   // already on it: step away first, or the switch is never seen
+        const other = tabs.find((k) => k !== tab); if (other) { await page.evaluate((k) => { location.hash = '#' + k; }, other); await page.waitForTimeout(600); }
+      }
       errors.length = 0;
       await page.evaluate(() => {
         const m = document.getElementById('main'); if (m) m.id = 'old-main';
@@ -62,7 +65,7 @@ fs.mkdirSync(out, { recursive: true });
           // inside a horizontal scroller (tables) it may be wider: only the page itself must not scroll sideways
           let p = el.parentElement, scroller = false; for (; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll') { scroller = true; break; } }
           if (!scroller && (b.right > vw + 1 || b.left < -1)) wide.push(el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : ''));
-          if (vw <= 420 && (el.matches('button, a[href], input:not([type=hidden]), select, [role=button], [role=tab]')) && (b.width < 44 || b.height < 44) && !el.closest('table')) small.push(el.tagName.toLowerCase() + ':' + Math.round(b.width) + '×' + Math.round(b.height) + ' ' + (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 20));
+          if (vw <= 420 && (el.matches('button, a[href], input:not([type=hidden]), select, [role=button], [role=tab]')) && (b.width < 44 || b.height < 44) && !el.closest('table') && !(/** @type {HTMLInputElement} */ (el).type === 'checkbox' || /** @type {HTMLInputElement} */ (el).type === 'radio' ? (() => { const l = el.closest('label'); if (!l) return false; const lb = l.getBoundingClientRect(); return lb.height >= 44 && lb.width >= 44; })() : false)) small.push(el.tagName.toLowerCase() + ':' + Math.round(b.width) + '×' + Math.round(b.height) + ' ' + (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 20));
         }
         return { cls: Math.round(/** @type {any} */ (window).__cls * 1000) / 1000, sideways: document.documentElement.scrollWidth > vw + 1, wide: [...new Set(wide)].slice(0, 8), small: [...new Set(small)].slice(0, 12), smallCount: small.length };
       }, w);

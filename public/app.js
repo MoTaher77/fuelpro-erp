@@ -456,7 +456,7 @@ window.FPFMT = (function () {
     side.scrollTop = sideTop;
     try { await VIEWS[S.tab](main); } catch (e) { toast(e.message); }
     if (!skel.isConnected) return;                        // another navigation replaced this screen meanwhile
-    skel.replaceWith(main); animateIn(main);
+    skel.replaceWith(main); fitTables(main); animateIn(main);   // columns fitted before the first paint: no jump (CLS 0)
     if (window.FP && window.FP.bellRefresh) window.FP.bellRefresh();
   }
   /* entrance: sections rise one after another; liquids and gauges fill once visible */
