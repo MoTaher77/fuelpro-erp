@@ -23,7 +23,7 @@ const NUMS = arg('nums', 'latn');   // latn | arab (Arabic-Indic digits)
 /* --sizes A4,A5,Letter,A4L,A5L,LetterL : print every page document again on these papers (the receipt keeps its roll) */
 const SIZES = String(arg('sizes', '')).split(',').map(x => x.trim()).filter(Boolean);
 const PAPER = { A4: [210, 297], A5: [148, 210], Letter: [215.9, 279.4] };
-const WANT = String(arg('docs', 'receipt,receipt58,receiptVoid,stmt,jbook,day,box,col,vch,jdoc,fin,shift,sreg,pur')).split(',').map(s => s.trim()).filter(Boolean);
+const WANT = String(arg('docs', 'receipt,receipt58,receiptVoid,stmt,jbook,day,box,col,vch,vchVoid,jdoc,fin,shift,sreg,pur')).split(',').map(s => s.trim()).filter(Boolean);
 const has = (bin) => spawnSync('sh', ['-c', `command -v ${bin}`]).status === 0;
 
 /* a document: open a screen, prepare it, press the print button. `paper` = width in CSS px of the printable area for the overflow check */
@@ -43,6 +43,7 @@ const DOCS = {
   box: { title: 'Cash & bank boxes (A4)', hash: 'box', prep: async (page, ctx) => { await ctx.open('box'); await clickText(page, /^\s*(عرض|Run|Show|Afficher)\s*$/); await page.waitForTimeout(900); await printBtn(page); } },
   col: { title: 'Collections follow-up (A4)', hash: 'col', prep: async (page, ctx) => { await ctx.open('col'); await page.waitForTimeout(600); await printBtn(page); } },
   vch: { title: 'Receipt voucher (A4)', hash: 'vch', prep: async (page, ctx) => { await ctx.makeVoucher(); await ctx.open('vch'); await page.evaluate(() => { const r = [...document.querySelectorAll('main#main tbody tr')].find(x => x.offsetParent); if (!r) throw new Error('no voucher row'); (r.querySelector('button, a') || r).click(); }); await page.waitForSelector('.modal', { timeout: 8000 }); await clickText(page, /⎙|طباعة|Print/, '.modal'); } },
+  vchVoid: { title: 'Voided receipt voucher (A4, original + copy)', hash: 'vch', prep: async (page, ctx) => { await ctx.makeVoucher(true); await ctx.open('vch'); await page.evaluate(() => { const r = [...document.querySelectorAll('main#main tbody tr')].find(x => x.offsetParent); if (!r) throw new Error('no voucher row'); (r.querySelector('button, a') || r).click(); }); await page.waitForSelector('.modal', { timeout: 8000 }); await clickText(page, /⎙|طباعة|Print/, '.modal'); } },
   jdoc: { title: 'Journal entry document (A4)', hash: 'acct', prep: async (page, ctx) => { await ctx.open('acct'); await page.waitForTimeout(600); await printBtn(page); } },
   fin: { title: 'Financial statements (printed screen)', hash: 'fin', prep: async (page, ctx) => { await ctx.open('fin'); await clickText(page, /^\s*(عرض|Run|Show|Afficher)\s*$/); await page.waitForTimeout(900); await printBtn(page); } },
   shift: { title: 'Shift details (printed from its window)', hash: 'shift', prep: async (page, ctx) => { await ctx.open('shift'); await page.evaluate(() => { const r = [...document.querySelectorAll('main#main section:last-child tbody tr')].find(x => x.offsetParent); if (!r) throw new Error('no shift row'); r.click(); }); await page.waitForSelector('.modal', { timeout: 8000 }); await clickText(page, /⎙|طباعة|Print/, '.modal'); } },
@@ -77,10 +78,12 @@ const DOCS = {
           const sale = await r.json();
           if (andVoid) await fetch(`/api/stations/${sid}/sales/${sale.id || (sale.sale && sale.sale.id)}/void`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reason: 'print-check: demo void' }) });
           return r.status; }, andVoid),
-        makeVoucher: async () => page.evaluate(async () => {   /* a receipt voucher on the demo station so the vouchers list has one to print */
+        makeVoucher: async (andVoid) => page.evaluate(async (andVoid) => {   /* a receipt voucher on the demo station so the vouchers list has one to print */
           const me = await (await fetch('/api/me')).json(); const sid = (me.stations || [])[0]?.id || 1;
           const accts = await (await fetch('/api/accounts')).json(); const sys = (k) => (accts.find(a => a.sys === k) || {}).id;
-          return (await fetch(`/api/stations/${sid}/vouchers`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'receipt', box_account_id: sys('cash'), memo: 'print-check demo', lines: [{ account_id: sys('other_income') || sys('sales'), amount: 125000 }] }) })).status; })
+          const r = await fetch(`/api/stations/${sid}/vouchers`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'receipt', box_account_id: sys('cash'), memo: 'print-check demo', lines: [{ account_id: sys('other_income') || sys('sales'), amount: 125000 }] }) });
+          if (andVoid) { const v = await r.clone().json(); await fetch(`/api/stations/${sid}/vouchers/${v.id || (v.voucher && v.voucher.id)}/void`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reason: 'print-check: demo void' }) }); }
+          return r.status; }, andVoid)
       };
       const t0 = Date.now(); let res = { key, title: spec.title };
       try {
@@ -110,6 +113,15 @@ const DOCS = {
               const cs = getComputedStyle(el); if (/(hidden|clip)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 2) out.push(`clipped ${el.tagName}.${String(el.className).slice(0, 24)} ${el.scrollWidth}>${el.clientWidth}`); }
             if (document.documentElement.scrollWidth > document.documentElement.clientWidth + 1) out.push('page wider than paper by ' + (document.documentElement.scrollWidth - document.documentElement.clientWidth) + 'px');
             return out.slice(0, 12); });
+          /* blocks that must never be cut by a page end (totals, amount in words, signatures, stamps, void mark), and column titles
+             that repeat on every page: read from the print styles the browser applies */
+          r.split = await page.evaluate(() => {
+            const box = document.getElementById('print'); const out = [];
+            for (const el of box.querySelectorAll('.end2, .sig2, .words, .vline.words, .words2, .grand2, .void-stamp, .stamp2, .rc-void, tfoot, tbody.tot, .xtiles'))
+              if (!/avoid/.test(getComputedStyle(el).breakInside)) out.push(`${el.tagName}.${String(el.className).split(' ')[0]} may split`);
+            for (const t of box.querySelectorAll('thead')) if (getComputedStyle(t).display !== 'table-header-group') out.push('thead does not repeat');
+            for (const tr of box.querySelectorAll('tbody tr')) if (!/avoid/.test(getComputedStyle(tr).breakInside)) { out.push('table rows may split'); break; }
+            return [...new Set(out)]; });
           const pdf = path.join(OUT, tag + '.pdf');
           await page.pdf(dims ? { path: pdf, width: dims[0] + 'mm', height: dims[1] + 'mm', preferCSSPageSize: false, printBackground: true } : { path: pdf, preferCSSPageSize: true, printBackground: true });
           r.pdf = pdf;
@@ -129,7 +141,7 @@ const DOCS = {
   } finally { await browser.close(); await new Promise(r => server.close(r)); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
   fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(results, null, 1));
   for (const r of results) {
-    console.log(`${r.key.padEnd(11)} ${r.error ? 'ERROR ' + r.error : `${r.paper} ${r.pages}p ${r.size || ''} · ${r.ms} ms · page-no ${r.pageNumbers ? 'yes' : 'no'} · overflow ${r.overflow.length} · fonts ${(r.fonts || []).join(', ')}${r.tofu ? ' · TOFU ' + r.tofu : ''}${r.errors.length ? ' · JS ' + r.errors.length : ''}`}`);
+    console.log(`${r.key.padEnd(11)} ${r.error ? 'ERROR ' + r.error : `${r.paper} ${r.pages}p ${r.size || ''} · ${r.ms} ms · page-no ${r.pageNumbers ? 'yes' : 'no'} · overflow ${r.overflow.length} · split ${(r.split || []).length}${(r.split || []).length ? ' (' + r.split.join('; ') + ')' : ''} · fonts ${(r.fonts || []).join(', ')}${r.tofu ? ' · TOFU ' + r.tofu : ''}${r.errors.length ? ' · JS ' + r.errors.length : ''}`}`);
     for (const [z, x] of Object.entries(r.sizes || {})) console.log(`   @${z.padEnd(8)} ${x.pages}p · overflow ${x.overflow.length}${x.overflow.length ? ' (' + x.overflow[0] + ')' : ''} · page-no ${x.pageNumbers ? 'yes' : 'no'}`);
   }
   console.log('\nPDF + PNG + report.json in ' + OUT);

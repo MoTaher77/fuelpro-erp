@@ -1,9 +1,10 @@
 # PROGRESS — FuelPro
-Updated 2026-11-24. No percentages: each line is VERIFIED (code + test), REPORTED, or PLANNED.
+Updated 2026-11-29. No percentages: each line is VERIFIED (code + test), REPORTED, or PLANNED.
 
 ## Done
 | Area | Status | Evidence |
 |---|---|---|
+| **UI & print quality 0.42.0**: one token set v1/v2 (ui-lint 551 → 0, contrast 19 → 0 failures), phone targets ≥ 44 px (406 → 0), CLS 0, keyboard shortcuts + accessible dialogs + unsaved guard, 40 px tables, motion ≤ 300 ms, vouchers original + copy / 4 signatures / stamp / VOID stamp, print «split» check | VERIFIED (ui-lint, contrast, ui-shots 124 screens ar + en/fr, e2e keyboard test, visual gallery, print-check 15 docs) | `docs/UI-AUDIT.md`, `scripts/ui-lint.js`, `scripts/contrast-check.js`, `scripts/ui-shots.js`, `test-e2e/visual.e2e.test.js` |
 | **v2 phase 7** users & sign-in (password + TOTP/recovery codes, sessions, throttling, user management, sign-in history; server cookie sessions, local users on desktop/phone) | VERIFIED (parity on 3 engines incl. PBKDF2 on the bridge, invariants, browser on SQLite and PostgreSQL, local-edition harness; a v1 password signs in to v2 after `--with-logins`) | `v2/tests/scenario-users.ts`, `docs/V2-PHASE7.md` |
 | **v2 phase 6** foreign currencies (currencies, dated rates, boxes and vouchers in a currency, revaluation) & year close / reopen | VERIFIED (parity on 3 engines, invariants, browser; on the snapshot copy: migration 17/17 checks, 22/22 reports, revaluation entry and a dollar voucher posted identically on throwaway copies) | `v2/tests/scenario-currency.ts`, `docs/V2-PHASE6.md` |
 | **v2 phase 5** financial reports & printing (income statement, balance sheet, cash flow, profit by month, daily report, boxes, collections, meter sheet, letterhead; A4 + receipt print kit) | VERIFIED (parity on 3 engines, invariants, browser + PDFs; every report equal after migration on the demo year and the snapshot copy). Android printing not tried (KI-27) | `v2/tests/parity.test.ts`, `v2/tools/compare-reports.ts`, `docs/V2-PHASE5.md` |

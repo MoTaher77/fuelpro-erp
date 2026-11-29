@@ -658,7 +658,8 @@
   F.printVoucher = async (v) => {
     if (!S.brand) await loadBrand();
     const rec = v.kind === 'receipt', title = T(rec ? 'receiptV' : 'paymentV');
-    printDoc(`${title} ${v.ref_no || v.id}`, h('div', { class: 'a4 vdoc' }, letterhead(title),
+    /* one sheet for the file and one marked «copy» for the other side; both built by the same function */
+    const part = (mark) => [letterhead(title), h('div', { class: 'mark2' }, T(mark)),
       h('div', { class: 'vhead' }, h('div', null, h('span', null, T('refNo')), h('b', { class: 'ltr-num' }, v.ref_no || '#' + v.id)), h('div', null, h('span', null, T('date')), h('b', null, v.business_date.replace(/-/g, '/'))),
         h('div', { class: 'vamt' }, h('span', null, T('amount')), h('b', null, nf(v.amount), ' ', S.st ? (S.st.currency === 'YER' ? 'ريال' : S.st.currency) : ''))),
       h('div', { class: 'vline' }, h('span', null, T(rec ? 'receivedFromBox' : 'paidFromBox')), h('b', null, `${v.box_code} · ${v.box_name_ar}`)),
@@ -667,9 +668,14 @@
       h('div', { class: 'tw-print' }, h('table', { class: 'stmt' }, h('thead', null, h('tr', null, ['#', T('acctNo'), T('account'), T(rec ? 'receivedFrom' : 'paidTo'), T('note'), T('amount')].map((x, i) => h('th', { class: i === 5 ? 'num' : '' }, x)))),
         h('tbody', null, v.lines.map((l, i) => h('tr', null, h('td', null, String(i + 1)), h('td', { class: 'ref' }, l.code), h('td', null, l.name_ar), h('td', null, l.party_name || ''), h('td', { class: 'desc' }, l.memo || ''), h('td', { class: 'num' }, nf(l.amount))))),
         h('tfoot', null, h('tr', null, h('td', { colspan: 5 }, T('total')), h('td', { class: 'num' }, nf(v.amount)))))),
-      v.voided_at ? h('div', { class: 'void-stamp' }, T('voided'), v.void_reason ? ' — ' + v.void_reason : '') : null,
-      h('div', { class: 'signs' }, h('div', null, T('preparedBy'), v.user_name ? ': ' + v.user_name : ''), h('div', null, T(rec ? 'payerSig' : 'receiverSig')), h('div', null, T('managerSig'))), printFooter()));
+      v.voided_at ? voidStamp(v.voided_at, v.void_reason) : null,
+      h('div', { class: 'signs' }, h('div', null, T('preparedBy'), v.user_name ? ': ' + v.user_name : ''), h('div', null, T('accountantSig')), h('div', null, T(rec ? 'payerSig' : 'receiverSig')), h('div', null, T('managerSig'))), stampBox(), printFooter()];
+    printDoc(`${title} ${v.ref_no || v.id}`, h('div', { class: 'a4 vdoc' }, ...part('p2.original'), h('div', { class: 'copy2', 'data-mark': T('p2.copy') }, ...part('p2.copy'))));
   };
+  /* a voided document says so across the page, with the written reason and the day (B&W: outline only) */
+  const voidStamp = (at, reason) => h('div', { class: 'void-stamp', role: 'note' }, h('b', null, T('p2.void'), P.lang !== 'en' ? ' / VOID' : ''),
+    reason ? h('span', null, T('p2.reason'), ': ', reason) : null, at ? h('span', null, T('p2.voidedAt'), ': ', h('bdi', null, (() => { try { return new Intl.DateTimeFormat(P.lang + '-u-nu-' + P.nums, { timeZone: S.st.timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(String(at).replace(' ', 'T') + 'Z')); } catch { return String(at); } })())) : null);   // stored in UTC, shown in the station's time
+  const stampBox = () => h('div', { class: 'stamp2' }, h('span', null, T('stampArea')));
   F.printJournal = async (j) => {
     if (!S.brand) await loadBrand();
     const d = j.lines.reduce((a, l) => a + l.debit, 0);
@@ -681,7 +687,8 @@
         h('tbody', null, j.lines.map(l => h('tr', null, h('td', { class: 'ref' }, l.code), h('td', null, l.name_ar), h('td', null, l.party_name || ''), h('td', { class: 'desc' }, l.memo || ''), h('td', { class: 'num' }, l.debit ? nf(l.debit) : ''), h('td', { class: 'num' }, l.credit ? nf(l.credit) : '')))),
         h('tfoot', null, h('tr', null, h('td', { colspan: 4 }, T('total')), h('td', { class: 'num' }, nf(d)), h('td', { class: 'num' }, nf(d)))))),
       h('div', { class: 'vline words' }, h('span', null, T('amountWords')), h('b', null, F.tafqeet(d))),
-      h('div', { class: 'signs' }, h('div', null, T('preparedBy'), j.user_name ? ': ' + j.user_name : ''), h('div', null, T('auditorSig')), h('div', null, T('managerSig'))), printFooter()));
+      j.voided_at ? voidStamp(j.voided_at, j.void_reason) : null,
+      h('div', { class: 'signs' }, h('div', null, T('preparedBy'), j.user_name ? ': ' + j.user_name : ''), h('div', null, T('accountantSig')), h('div', null, T('auditorSig')), h('div', null, T('managerSig'))), stampBox(), printFooter()));
   };
 
   /* ================================ SALES REGISTER (سجل المبيعات) ================================ */
@@ -693,7 +700,7 @@
     const cu = sel('srCust', [['', T('all')], ...(S.customers || []).map(c => [c.id, c.name])], S.srCust || ''), q = h('input', { type: 'search', placeholder: T('srSearch'), value: S.srQ || '' });
     const out = h('div', { class: 'stack' }); let r = null;
     /* on screen: the first 300 bills, then «show more / show all»; totals, printing and the PDF always use every bill */
-    const STEP = 300; let showN = STEP;
+    const STEP = matchMedia('(max-width:600px)').matches ? 60 : 300; let showN = STEP;   // fewer rows at a time on the phone
     const qs = () => `from=${from.value}&to=${to.value}${fu.value ? '&fuel_id=' + fu.value : ''}${pt.value ? '&pay_type=' + pt.value : ''}${cu.value ? '&customer_id=' + cu.value : ''}${q.value.trim() ? '&q=' + encodeURIComponent(q.value.trim()) : ''}`;
     const tbl = (forPrint) => h('div', { class: forPrint ? 'tw-print' : 'tw' }, h('table', { class: 'stmt' },
       h('thead', null, h('tr', null, [T('billNo'), T('date'), T('fuel'), T('pumps'), T('qty'), T('price', { u: F.uLbl() }), T('cashSales'), T('creditSales'), T('total'), T('grossProfit'), forPrint ? null : ''].filter(x => x !== null).map((x, i) => h('th', { class: i >= 4 && i <= 9 ? 'num' : '' }, x)))),

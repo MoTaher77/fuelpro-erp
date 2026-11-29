@@ -1,6 +1,6 @@
 {
   "name": "fuelpro",
-  "version": "0.41.0",
+  "version": "0.42.0",
   "description": "Multi-tenant fuel station management server (Node 22+; the SQLite mode needs no installed package)",
   "private": true,
   "license": "UNLICENSED",
@@ -15,6 +15,8 @@
     "seed:demo": "node --disable-warning=ExperimentalWarning scripts/seed-demo.js",
     "reset-2fa": "node --disable-warning=ExperimentalWarning scripts/reset-2fa.js",
     "lint": "eslint .",
+    "ui-lint": "node scripts/ui-lint.js",
+    "contrast": "node scripts/contrast-check.js",
     "test:artifact": "node --disable-warning=ExperimentalWarning --import ./web/sqljs-hook.mjs --test --test-skip-pattern=\"[Bb]ackup\" test/*.test.js",
     "build:artifact": "node --disable-warning=ExperimentalWarning web/build.js",
     "test:e2e": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 test-e2e/*.test.js",

@@ -214,3 +214,10 @@ public/stmt-pdf.js: optional party/summary/total, extra titled `sections`. books
 - Ported users & sign-in to v2 (`auth.ts`, `totp.ts`, migration 007) with crypto per run mode (`Ctx.secrets`: v1-format scrypt + APP_SECRET sealing on the server, PBKDF2 on desktop/phone); server cookie sessions with an `x-fp` write header; local editions sign in too; UI login, users, account/2FA.
 - Parity scenario-users on SQLite/bridge/PostgreSQL (2 seeds, throttling per test address); invariants (hashed tokens, idle/max expiry, disabled user, org isolation, one TOTP code = one sign-in under a race). v2 84 tests, v1 98 + 1 skipped. Browser on SQLite and PostgreSQL + local harness.
 - migrate-v1 `--with-logins` (default: no passwords); a v1 password signed in to v2 after the move. First screen 1.32 s. KI-24 closed, ADR-41. Resume: owner's choice of phase 8.
+
+## 2026-11-29 — 0.42.0 UI & print quality (cloud, branch `claude/wonderful-pascal-jfuqxu`)
+- One token set for v1 and v2 + guards in CI (ui-lint 551 → 0 violations, contrast 19 → 0 failures over 54 pairs); Plex on screen, preloaded; role tokens `--gold-strong`, `--field-line`, `--on-bad`; light muted/warn darkened for 4.5:1 (ADR-42).
+- Phone targets 44 px (406 → 0), CLS 2 screens → 0 (columns fitted before first paint), motion ≤ 300 ms, 40/32 px table rows, keyboard shortcuts + accessible dialogs + unsaved guard (e2e), v2 controls on v1's scale.
+- Print: vouchers/journal entries with original + copy, 4 signatures, stamp box, black VOID stamp; print-check gained `split` and a voided voucher (15 docs, overflow 0, split 0). Visual gallery baseline test.
+- Tests: v1 98 pass + 1 skipped, e2e 10, v2 typecheck + tests green. bench-pages: no slowdown (interleaved jbook 226–236 vs 232–251 ms before). Resume: KI-29 (v2 dictionary, then v2 documents).
+

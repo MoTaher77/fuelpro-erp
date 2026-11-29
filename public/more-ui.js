@@ -211,7 +211,7 @@
     const shown = () => js.filter(j => !ty.value || (j.doc_type || T('src.' + j.source)) === ty.value);
     /* on screen: the first STEP entries, then «show more / show all» — a month can hold 2,000+ lines, and laying out that many rows
        took seconds on a phone. The totals still count every entry, and the printed book always holds all of them. */
-    const STEP = 150; let showN = STEP;
+    const STEP = matchMedia('(max-width:600px)').matches ? 40 : 150; let showN = STEP;   // the phone shows fewer entries at a time: a long ledger opens fast there too
     const tbl = (forPrint) => { const list = shown(); let td = 0; const hn = list.some(j => j.lines.some(l => l.memo));
       for (const j of list) for (const l of j.lines) td += l.debit;
       const body = (forPrint ? list : list.slice(0, showN)).flatMap((j, n) => {

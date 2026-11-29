@@ -24,6 +24,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - name: UI guards (design tokens, RTL, type scale, dictionary, contrast)
+        run: npm run ui-lint && npm run contrast
       - name: Type check (files marked // @ts-check)
         run: npm run typecheck
       - name: Dependency audit (runtime dependencies, high and critical)

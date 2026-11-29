@@ -89,7 +89,7 @@ body.p2-measure #print.p2-r80{width:75mm}body.p2-measure #print.p2-r58{width:53m
 #print.p2 .words2 span{font-size:8.5pt;color:var(--mute);white-space:nowrap}#print.p2 .words2 b{font-weight:600}
 #print.p2 .note2{margin:0;text-align:center;font-size:9pt;color:var(--mute)}
 #print.p2 .end2-row{display:flex;gap:8mm;align-items:flex-end}
-#print.p2 .sig2{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9mm;padding-top:9mm}
+#print.p2 .sig2{flex:1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:9mm;padding-top:9mm}
 #print.p2 .sig2 > div{display:flex;flex-direction:column;align-items:center;gap:2mm}
 #print.p2 .sig2 i{display:block;width:100%;border-top:.7pt solid var(--ink)}
 #print.p2 .sig2 span{font-size:9pt;font-weight:600;color:var(--ink)}
@@ -159,7 +159,14 @@ body.p2-measure #print.p2-r80{width:75mm}body.p2-measure #print.p2-r58{width:53m
 #print.p2.lg .vline{display:flex;gap:4mm;align-items:baseline;padding:2mm 3.5mm;border-bottom:.5pt solid var(--hair)}
 #print.p2.lg .vline span{font-size:8.5pt;color:var(--mute);white-space:nowrap;min-width:28mm}#print.p2.lg .vline b{font-weight:600}
 #print.p2.lg .vline.words{border:.6pt solid var(--rule);border-inline-start:2.2pt solid var(--gold);border-radius:1.5mm;background:var(--ivory) !important}
-#print.p2.lg .void-stamp{align-self:center;border:1.6pt solid var(--ink);padding:1.5mm 6mm;font-weight:700;font-size:13pt;letter-spacing:.06em;transform:rotate(-3deg)}
+#print.p2.lg .void-stamp{align-self:center;display:flex;flex-direction:column;align-items:center;gap:1mm;border:2pt solid var(--ink);border-radius:2mm;padding:2mm 8mm;font-size:10pt;transform:rotate(-12deg);margin-block:3mm;break-inside:avoid}
+#print.p2.lg .void-stamp,#print.p2.lg .void-stamp *{color:var(--ink)!important}#print.p2.lg .void-stamp b{font-size:22pt;font-weight:800;letter-spacing:.08em}
+/* vouchers and entries: «original» / «copy» marks, the copy on its own sheet with a watermark, a box for the stamp */
+#print.p2.lg .mark2{align-self:flex-end;margin-top:-3mm;font-size:9pt;font-weight:700;border:.5pt solid var(--ink);border-radius:1mm;padding:.5mm 3mm}
+#print.p2.lg .copy2{break-before:page;position:relative;display:flex;flex-direction:column;gap:4.5mm}
+#print.p2.lg .copy2::after{content:attr(data-mark);position:absolute;inset-inline:0;top:38%;text-align:center;font:800 90pt var(--title);color:transparent;-webkit-text-stroke:.8pt #9aa3ab;opacity:.5;transform:rotate(-24deg);pointer-events:none}
+#print.p2.lg .stamp2{align-self:flex-end;width:34mm;height:34mm;border:.5pt dashed var(--mute);border-radius:50%;display:grid;place-items:center;margin-top:-2mm;break-inside:avoid}
+#print.p2.lg .stamp2 span{font-size:8.5pt;color:var(--mute)}
 /* odds and ends */
 #print.p2.lg .hint,#print.p2.lg .muted,#print.p2.lg .note{font-size:8.5pt;color:var(--mute)}
 #print.p2.lg .nb{border:.6pt solid currentColor;border-radius:1mm;padding:0 1mm;font-size:7.5pt;font-style:normal;background:none !important;color:var(--ink) !important}
@@ -192,3 +199,9 @@ body.p2-measure #print.p2-r80{width:75mm}body.p2-measure #print.p2-r58{width:53m
 /* the older builders' colour words (red / green figures) print in ink: the column title already says what the figure is */
 #print.p2.lg .bad,#print.p2.lg .ok,#print.p2.lg .gold,#print.p2.lg td.b4{color:var(--ink) !important}
 #print.p2.lg .vline:not(.words){border:0 !important;border-bottom:.5pt solid var(--hair) !important;border-radius:0 !important;background:none !important;box-shadow:none !important}
+/* nothing that must be read whole is cut by a page end; column titles repeat on every page (scripts/print-check.js «split») */
+#print.p2 .sig2,#print.p2 .words,#print.p2 .words2,#print.p2 .grand2,#print.p2 .void-stamp,#print.p2 .rc-void,#print.p2 .stamp2,#print.p2 tfoot,#print.p2 tbody.tot,#print.p2 .xtiles,#print.p2 tbody tr{break-inside:avoid}
+#print.p2 thead{display:table-header-group}
+/* figures in neighbouring columns never touch (box report, daily report) */
+#print.p2 .t2 td.num,#print.p2 .t2 th.num,#print.p2 .t2 td.n,#print.p2 .t2 th.n,#print.p2 .t2 td.f-num,#print.p2 .t2 th.f-num{padding-inline-start:4mm}
+#print.p2 .t2.t2 td + td,#print.p2 .t2.t2 th + th,#print.p2 .t2.dense.dense td + td,#print.p2 .t2.dense.dense th + th{padding-inline-start:3.5mm}   /* every column keeps a gutter from the one before, even in dense tables (class doubled to outrank «.t2.dense td») */

@@ -237,3 +237,32 @@ test('a dropped connection («Failed to fetch») is retried for reads; a failed 
   assert.deepEqual(errors.filter((e) => !/Failed to load resource|ERR_FAILED/.test(e)), []);
   await ctx.close();
 });
+
+test('keyboard: dialogs trap the focus and close on Esc, Ctrl+S saves, «?» lists the keys, unsaved entries ask first', async () => {
+  const { ctx, page, errors } = await signedIn();
+  // «?» opens the list of shortcuts as a labelled dialog; the focus is inside; Tab stays inside; Esc closes it
+  await page.locator('body').press('?');
+  await page.waitForSelector('.modal[role=dialog][aria-modal=true] kbd');
+  assert.ok(await page.evaluate(() => { const m = document.querySelector('.modal'); return m.contains(document.activeElement) && !!document.getElementById(m.getAttribute('aria-labelledby')); }), 'focus inside, title tied');
+  for (let i = 0; i < 6; i++) await page.keyboard.press('Tab');
+  assert.ok(await page.evaluate(() => document.querySelector('.modal').contains(document.activeElement)), 'Tab stays in the dialog');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.modal').count(), 0, 'Esc closes');
+  // Enter moves to the next field; Ctrl+S sends the form the cursor is in
+  await openTab(page, 'cust');
+  await page.fill('#cName', 'DEMO e2e keyboard'); await page.locator('#cName').press('Enter');
+  assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'cPhone', 'Enter → next field');
+  await page.keyboard.press('Control+s');
+  await page.waitForFunction(() => [...document.querySelectorAll('#main td')].some((td) => td.textContent.includes('DEMO e2e keyboard')), null, { timeout: 10000 });
+  await page.fill('#cName', 'typed, not saved');
+  // leaving the screen with typed entries asks first; «no» keeps the screen
+  page.once('dialog', (d) => d.dismiss());
+  await page.evaluate(() => { location.hash = '#sales'; });
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => location.hash), '#cust', 'stayed on the screen with unsaved entries');
+  page.once('dialog', (d) => d.accept());
+  await openTab(page, 'sales');
+  assert.equal(await page.evaluate(() => location.hash), '#sales');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

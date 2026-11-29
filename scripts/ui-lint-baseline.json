@@ -1,0 +1,18 @@
+{
+  "arabic": {
+    "public/analytics-ui.js": 19,
+    "public/app.js": 5,
+    "public/books-ui.js": 88,
+    "public/erp.js": 1,
+    "public/print-kit.js": 1,
+    "public/wizard-ui.js": 1,
+    "v2/packages/ui/src/currency.ts": 64,
+    "v2/packages/ui/src/finance.ts": 82,
+    "v2/packages/ui/src/index.ts": 152,
+    "v2/packages/ui/src/parties.ts": 70,
+    "v2/packages/ui/src/print.ts": 114,
+    "v2/packages/ui/src/reports.ts": 248,
+    "v2/packages/ui/src/stock.ts": 69,
+    "v2/packages/ui/src/users.ts": 83
+  }
+}

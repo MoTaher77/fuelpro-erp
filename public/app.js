@@ -101,7 +101,12 @@ window.FPFMT = (function () {
     'au.tank.adjust': ['جرد خزان', 'Stock count', 'Inventaire'], 'au.pump.meter': ['تصحيح عداد', 'Meter corrected', 'Index corrigé'], 'au.fuel.price': ['تغيير سعر', 'Price changed', 'Prix modifié'], 'au.station.update': ['تعديل إعدادات المحطة', 'Station settings changed', 'Réglages modifiés'],
     'au.user.create': ['إضافة مستخدم', 'User added', 'Utilisateur ajouté'], 'au.user.update': ['تعديل مستخدم', 'User updated', 'Utilisateur modifié'], 'au.user.signout': ['إخراج مستخدم من كل الأجهزة', 'User signed out everywhere', 'Utilisateur déconnecté partout'], 'au.user.password': ['تغيير كلمة مرور', 'Password changed', 'Mot de passe changé'],
     'au.tank.create': ['إضافة خزان', 'Tank added', 'Cuve ajoutée'], 'au.pump.create': ['إضافة مضخة', 'Pump added', 'Pompe ajoutée'], 'au.fuel.create': ['إضافة وقود', 'Fuel added', 'Carburant ajouté'], 'au.customer.create': ['إضافة عميل', 'Customer added', 'Client ajouté'],
-    'au.station.create': ['إضافة محطة', 'Station added', 'Station ajoutée'], 'au.org.register': ['إنشاء الحساب', 'Account created', 'Compte créé']
+    'au.station.create': ['إضافة محطة', 'Station added', 'Station ajoutée'], 'au.org.register': ['إنشاء الحساب', 'Account created', 'Compte créé'],
+    kb: ['اختصارات لوحة المفاتيح', 'Keyboard shortcuts', 'Raccourcis clavier'], kbKey: ['المفتاح', 'Key', 'Touche'], kbDoes: ['ما يفعله', 'What it does', 'Action'],
+    kbSave: ['حفظ النموذج الذي تكتب فيه', 'Save the form you are typing in', 'Enregistrer le formulaire en cours'], kbPrint: ['طباعة المستند أو الشاشة', 'Print the document or the screen', 'Imprimer le document ou l’écran'],
+    kbClose: ['إغلاق النافذة أو القائمة', 'Close the dialog or the menu', 'Fermer la fenêtre ou le menu'], kbSearch: ['الانتقال إلى البحث', 'Go to the search box', 'Aller à la recherche'],
+    kbNew: ['إدخال جديد: أول حقل في النموذج', 'New entry: the first field of the form', 'Nouvelle saisie : premier champ du formulaire'], kbNext: ['الحقل التالي (في آخر حقل: حفظ)', 'Next field (on the last one: save)', 'Champ suivant (au dernier : enregistrer)'],
+    kbHelp: ['هذه القائمة', 'This list', 'Cette liste'], unsavedQ: ['في هذه الشاشة بيانات لم تُحفظ بعد. هل تتركها؟', 'This screen has entries that are not saved yet. Leave it?', 'Des saisies de cet écran ne sont pas enregistrées. Le quitter ?']
   };
   Object.assign(D, window.FP_I18N || {});
   const LANGS = ['ar', 'en', 'fr'], CATS = ['salaries', 'power', 'maint', 'transport', 'rent', 'fees', 'other'];
@@ -137,7 +142,7 @@ window.FPFMT = (function () {
   const ddec = () => (S.st.disp_dec ?? S.st.cur_dec);   // digits shown (amounts may be stored more precisely)
   /* amounts are shown as plain figures (the currency is in the column head / the station's base currency), like a printed ledger */
   const money = (v) => { const d = dec(), dd = Math.min(ddec(), d); try { return FPFMT.nf(base() + '-u-nu-' + P.nums, { minimumFractionDigits: dd, maximumFractionDigits: dd }).format(v / Math.pow(10, d)); } catch { return String(v / Math.pow(10, d)); } };
-  const volNum = (ml, max = 2) => nfmt(max).format(ml / U().ml);
+  const volNum = (ml, max = 2) => FPFMT.nf(base() + '-u-nu-' + P.nums, { minimumFractionDigits: max, maximumFractionDigits: max }).format(ml / U().ml);   // fixed decimals: figures line up
   const vol = (ml, max = 2) => volNum(ml, max) + ' ' + uLbl();
   const volMl = (str) => { const n = parseDec(str, 3); return n == null ? null : Math.round(n * U().ml / 1000); };           // thousandths of the display unit -> ml
   const priceE4 = (str) => { const n = parseDec(str, dec() + 4); return n == null ? null : Math.round(n * 1000 / U().ml); };       // per display unit -> per litre
@@ -270,6 +275,7 @@ window.FPFMT = (function () {
   const isDark = () => P.theme === 'dark' || (P.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   function modal(title, body, { closable = true } = {}) {
     const m = h('div', { class: 'modal', onclick: (e) => { if (closable && e.target === m) m.remove(); } }, h('div', { class: 'card' }, h('h2', null, title), body, closable && h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => m.remove() }, T('close')))));
+    if (!closable) m.dataset.lock = '1';
     document.body.append(m); return m;
   }
   function askReason(cb) {
@@ -446,7 +452,7 @@ window.FPFMT = (function () {
         h('button', { class: 'iconbtn out', 'aria-label': T('signOut'), title: T('signOut'), onclick: signOut }, icon('out'))));
     const bottom = h('nav', { class: 'bottom', 'aria-label': T('menu') }, ['dash', 'sales', 'shift'].filter(k => tabs.includes(k)).map(k => h('a', { href: '#' + k, 'aria-current': S.tab === k ? 'page' : null, title: T(k) }, icon(k, 22), D['bn.' + k] ? T('bn.' + k) : T(k))),   // short names: one line each
       h('a', { href: '#', onclick: (e) => { e.preventDefault(); openMenu(); } }, icon('menu', 22), T('more')));
-    side.append(h('div', { class: 'grp' }, T('account')), h('a', { href: '#', onclick: (e) => { e.preventDefault(); closeMenu(); accountDialog(); } }, icon('users'), h('span', null, S.user.name)), h('a', { href: '#', onclick: (e) => { e.preventDefault(); closeMenu(); prefsDialog(); } }, icon('setup'), h('span', null, T('prefs'))),
+    side.append(h('div', { class: 'grp' }, T('account')), h('a', { href: '#', onclick: (e) => { e.preventDefault(); closeMenu(); accountDialog(); } }, icon('users'), h('span', null, S.user.name)), h('a', { href: '#', onclick: (e) => { e.preventDefault(); closeMenu(); prefsDialog(); } }, icon('setup'), h('span', null, T('prefs'))), h('a', { href: '#', onclick: (e) => { e.preventDefault(); closeMenu(); KB.help(); } }, icon('setup'), h('span', null, T('kb'))),
       /* on the phone these leave the crowded top bar and live here (app.css: .ph-only) */
       h('a', { href: '#', class: 'ph-only', onclick: (e) => { e.preventDefault(); closeMenu(); exportScreen(); } }, icon('xls'), h('span', null, 'Excel')),
       h('a', { href: '#', class: 'ph-only', onclick: (e) => { e.preventDefault(); toggleTheme(); } }, icon('theme'), h('span', null, T('theme'))),
@@ -456,7 +462,7 @@ window.FPFMT = (function () {
     side.scrollTop = sideTop;
     try { await VIEWS[S.tab](main); } catch (e) { toast(e.message); }
     if (!skel.isConnected) return;                        // another navigation replaced this screen meanwhile
-    skel.replaceWith(main); animateIn(main);
+    skel.replaceWith(main); fitTables(main); animateIn(main);   // columns fitted before the first paint: no jump (CLS 0)
     if (window.FP && window.FP.bellRefresh) window.FP.bellRefresh();
   }
   /* entrance: sections rise one after another; liquids and gauges fill once visible */
@@ -741,7 +747,69 @@ window.FPFMT = (function () {
     authScreen('reset', { token: m[1] }); return true;
   };
   window.addEventListener('hashchange', resetFromHash);
-  window.addEventListener('hashchange', () => { const m = /^#([a-z]+)$/.exec(location.hash); if (m && S.user && VIEWS[m[1]] && m[1] !== S.tab) { S.tab = m[1]; render(); } });
+  window.addEventListener('hashchange', () => { const m = /^#([a-z]+)$/.exec(location.hash); if (m && S.user && VIEWS[m[1]] && m[1] !== S.tab) {
+    if (KB.dirty && !confirm(T('unsavedQ'))) { history.replaceState(null, '', '#' + S.tab); return; }
+    KB.dirty = null; S.tab = m[1]; render(); } });
+  /* ---------- keyboard and dialogs (help: «?» or the menu → «Keyboard shortcuts») ----------
+     Ctrl+S save · Ctrl+P print · Esc close · / search · Alt+N new entry · Enter next field · ? this list.
+     Dialogs: role=dialog, the first field takes the focus, Tab stays inside, Esc closes, the focus returns where it was.
+     A form with typed, unsaved entries asks before the screen is left. Display only: nothing here talks to the server. */
+  const KB = { dirty: null };
+  {
+    const shown = (el) => !!el && el.offsetParent !== null && !el.closest('[hidden]');
+    const typing = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+    const FIELD = 'input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled])';
+    const focusables = (box) => [...box.querySelectorAll('a[href],button:not([disabled]),' + FIELD + ',[tabindex]:not([tabindex="-1"])')].filter(shown);
+    const topModal = () => { const ms = [...document.querySelectorAll('.modal')].filter(m => m.isConnected); return ms[ms.length - 1] || null; };
+    const scope = () => topModal() || document.getElementById('main');
+    const saveForm = (box) => { const a = document.activeElement, f = (a && a.closest && a.closest('form')) || [...box.querySelectorAll('form')].find(x => shown(x) && x.querySelector('[type=submit],button:not([type])'));
+      return f && shown(f) ? f : null; };
+    const printBtn = (box) => [...box.querySelectorAll('button')].filter(shown).find(b => { const t = b.textContent.trim(); return t.startsWith('⎙') || t === T('print') || b.dataset.print != null; });
+    function closeTop(m) {
+      if (m.dataset.lock) return;
+      const words = [T('close'), T('cancel'), D.cancel2 ? T('cancel2') : ''].filter(Boolean);
+      const b = [...m.querySelectorAll('button')].filter(shown).find(x => words.includes(x.textContent.trim()));
+      if (b) b.click(); else m.remove();
+    }
+    function help() {
+      const rows = [['Ctrl + S', 'kbSave'], ['Ctrl + P', 'kbPrint'], ['Esc', 'kbClose'], ['/', 'kbSearch'], ['Alt + N', 'kbNew'], ['Enter', 'kbNext'], ['?', 'kbHelp']];
+      modal(T('kb'), h('div', { class: 'tw' }, h('table', { 'data-fit': 'off' }, h('thead', null, h('tr', null, h('th', null, T('kbKey')), h('th', null, T('kbDoes')))),
+        h('tbody', null, rows.map(([k, d]) => h('tr', null, h('td', null, h('kbd', { dir: 'ltr' }, k)), h('td', null, T(d))))))));
+    }
+    KB.help = help;
+    /* dialogs: label, first field, focus back on close */
+    new MutationObserver((list) => {
+      for (const r of list) {
+        for (const n of r.addedNodes) if (n.nodeType === 1 && n.classList.contains('modal')) {
+          n.__back = document.activeElement; n.setAttribute('role', 'dialog'); n.setAttribute('aria-modal', 'true');
+          const t = n.querySelector('h2'); if (t) { t.id = t.id || 'dlg' + Math.random().toString(36).slice(2, 8); n.setAttribute('aria-labelledby', t.id); }
+          requestAnimationFrame(() => { if (n.contains(document.activeElement)) return; const f = [...n.querySelectorAll(FIELD)].find(shown) || focusables(n)[0]; if (f) f.focus({ preventScroll: true }); });
+        }
+        for (const n of r.removedNodes) if (n.nodeType === 1 && n.classList.contains('modal') && n.__back && n.__back.isConnected && !topModal()) n.__back.focus({ preventScroll: true });
+      }
+    }).observe(document.body, { childList: true });
+    /* unsaved entries: typed by the person into a form of the screen (not search boxes), forgotten once the form is sent */
+    document.addEventListener('input', (e) => { const i = e.target; if (!e.isTrusted || !i || !i.closest) return; const f = i.closest('#main form'); if (f && i.type !== 'search') KB.dirty = f; }, true);
+    document.addEventListener('submit', (e) => { if (KB.dirty === e.target) KB.dirty = null; }, true);
+    addEventListener('beforeunload', (e) => { if (KB.dirty && KB.dirty.isConnected) { e.preventDefault(); e.returnValue = ''; } });
+    document.addEventListener('keydown', (e) => {
+      const a = document.activeElement, m = topModal(), ctrl = e.ctrlKey || e.metaKey;
+      if (e.key === 'Escape') { if (m) { e.preventDefault(); closeTop(m); return; } const sd = document.querySelector('.side.open'); if (sd) { e.preventDefault(); const sc = document.querySelector('.scrim'); if (sc) sc.click(); } return; }
+      if (e.key === 'Tab' && m) { const fs = focusables(m); if (!fs.length) return; const i = fs.indexOf(a);
+        if (e.shiftKey && (i <= 0)) { e.preventDefault(); fs[fs.length - 1].focus(); } else if (!e.shiftKey && (i === fs.length - 1 || i < 0)) { e.preventDefault(); fs[0].focus(); } return; }
+      if (ctrl && !e.altKey && (e.code === 'KeyS' || e.key === 's')) { const f = saveForm(scope() || document); e.preventDefault(); if (f) f.requestSubmit(); return; }
+      if (ctrl && !e.altKey && (e.code === 'KeyP' || e.key === 'p')) { const b = printBtn(scope() || document); if (b) { e.preventDefault(); b.click(); } return; }
+      if (e.altKey && !ctrl && e.code === 'KeyN') { const f = [...(scope() || document).querySelectorAll('form')].filter(shown).map(x => [...x.querySelectorAll(FIELD)].find(shown)).find(Boolean); if (f) { e.preventDefault(); f.focus(); } return; }
+      if (typing(a) && e.key === 'Enter' && !ctrl && !e.altKey && !e.shiftKey && a.tagName === 'INPUT' && !/^(search|submit|button|checkbox|radio|file)$/.test(a.type) && a.form) {
+        const fs = [...a.form.querySelectorAll(FIELD)].filter(x => shown(x) && x.type !== 'checkbox' && x.type !== 'radio'); const i = fs.indexOf(a);
+        if (i >= 0 && i < fs.length - 1) { e.preventDefault(); fs[i + 1].focus(); if (fs[i + 1].select && fs[i + 1].tagName === 'INPUT') fs[i + 1].select(); }
+        return;
+      }
+      if (typing(a) || ctrl || e.altKey) return;
+      if (e.key === '/' && !m) { const q = [...document.querySelectorAll('#main input[type=search]')].find(shown) || [...document.querySelectorAll('#main input')].find(x => shown(x) && /search|\u0628\u062d\u062b/i.test(x.placeholder || '')); if (q) { e.preventDefault(); q.focus(); } return; }
+      if ((e.key === '?' || e.key === '\u061f') && !m && S.user) { e.preventDefault(); help(); }
+    });
+  }
   /* erp.js calls boot() before the later scripts (books-ui, more-ui, …) have registered their screens. If the server answered
      first, the menu lacked those screens and a link such as #jbook fell back to the dashboard. The session is fetched at once,
      but the first screen waits until every app script has run (page: DOMContentLoaded; Artifact page: its loader's event). */
