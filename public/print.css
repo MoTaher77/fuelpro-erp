@@ -69,7 +69,7 @@ body.p2-measure #print.p2-r80{width:75mm}body.p2-measure #print.p2-r58{width:53m
 #print.p2 .t2 tr.void td{color:#7b8590;text-decoration:line-through;text-decoration-thickness:.5pt}
 #print.p2 .t2 tr.void td:last-child{text-decoration:none}
 #print.p2 .tag{display:inline-block;border:.6pt solid currentColor;border-radius:1mm;padding:0 1.2mm;font-size:7.5pt;font-weight:600;text-decoration:none}
-#print.p2 .bal{display:inline-flex;align-items:baseline;gap:1.2mm;justify-content:flex-end}
+#print.p2 .bal:not(td){display:inline-flex;align-items:baseline;gap:1.2mm;justify-content:flex-end}
 #print.p2 .bal small{font-size:7.4pt;font-weight:600;color:var(--gold-t);min-width:7mm;text-align:start}
 #print.p2 .t2 tbody.tot{break-inside:avoid}
 #print.p2 .t2 tbody.tot td{font-weight:600;font-size:10pt;border-top:.9pt solid var(--ink);border-bottom:2.4pt double var(--gold);background:var(--ivory);padding-block:2.4mm}
@@ -203,5 +203,11 @@ body.p2-measure #print.p2-r80{width:75mm}body.p2-measure #print.p2-r58{width:53m
 #print.p2 .sig2,#print.p2 .words,#print.p2 .words2,#print.p2 .grand2,#print.p2 .void-stamp,#print.p2 .rc-void,#print.p2 .stamp2,#print.p2 tfoot,#print.p2 tbody.tot,#print.p2 .xtiles,#print.p2 tbody tr{break-inside:avoid}
 #print.p2 thead{display:table-header-group}
 /* figures in neighbouring columns never touch (box report, daily report) */
-#print.p2 .t2 td.num,#print.p2 .t2 th.num,#print.p2 .t2 td.n,#print.p2 .t2 th.n,#print.p2 .t2 td.f-num,#print.p2 .t2 th.f-num{padding-inline-start:4mm}
-#print.p2 .t2.t2 td + td,#print.p2 .t2.t2 th + th,#print.p2 .t2.dense.dense td + td,#print.p2 .t2.dense.dense th + th{padding-inline-start:3.5mm}   /* every column keeps a gutter from the one before, even in dense tables (class doubled to outrank «.t2.dense td») */
+#print.p2 .t2 td.num,#print.p2 .t2 th.num,#print.p2 .t2 td.n,#print.p2 .t2 th.n,#print.p2 .t2 td.f-num,#print.p2 .t2 th.f-num{padding-inline-start:3mm}
+#print.p2 .t2.t2 td + td,#print.p2 .t2.t2 th + th,#print.p2 .t2.dense.dense td + td,#print.p2 .t2.dense.dense th + th{padding-inline-start:2.5mm}   /* every column keeps a gutter from the one before, even in dense tables (class doubled to outrank «.t2.dense td») */
+/* statements: dates, codes and figures take only their own width; the description gets everything left (it was squeezed to
+   two words a line while empty space sat in the short columns, so a statement ran to many pages) */
+#print.p2 .st2 td.c,#print.p2 .st2 td.nw,#print.p2 .st2 td.n,#print.p2 .st2 td.idx{width:1%;white-space:nowrap}
+#print.p2 .st2 th.c,#print.p2 .st2 th.n,#print.p2 .st2 th.idx{width:1%;white-space:normal}   /* «رقم القيد» may take two lines rather than widen its column */
+#print.p2 .st2 td.d,#print.p2 .st2 th.d{width:auto}
+#print.p2 .st2 tbody:not(.tot) td{padding-block:1.2mm;line-height:1.35}   /* more lines a page; ≥ 10 pt text stays */
