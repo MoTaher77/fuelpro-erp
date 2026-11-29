@@ -658,7 +658,8 @@
   F.printVoucher = async (v) => {
     if (!S.brand) await loadBrand();
     const rec = v.kind === 'receipt', title = T(rec ? 'receiptV' : 'paymentV');
-    printDoc(`${title} ${v.ref_no || v.id}`, h('div', { class: 'a4 vdoc' }, letterhead(title),
+    /* one sheet for the file and one marked «copy» for the other side; both built by the same function */
+    const part = (mark) => [letterhead(title), h('div', { class: 'mark2' }, T(mark)),
       h('div', { class: 'vhead' }, h('div', null, h('span', null, T('refNo')), h('b', { class: 'ltr-num' }, v.ref_no || '#' + v.id)), h('div', null, h('span', null, T('date')), h('b', null, v.business_date.replace(/-/g, '/'))),
         h('div', { class: 'vamt' }, h('span', null, T('amount')), h('b', null, nf(v.amount), ' ', S.st ? (S.st.currency === 'YER' ? 'ريال' : S.st.currency) : ''))),
       h('div', { class: 'vline' }, h('span', null, T(rec ? 'receivedFromBox' : 'paidFromBox')), h('b', null, `${v.box_code} · ${v.box_name_ar}`)),
@@ -667,9 +668,14 @@
       h('div', { class: 'tw-print' }, h('table', { class: 'stmt' }, h('thead', null, h('tr', null, ['#', T('acctNo'), T('account'), T(rec ? 'receivedFrom' : 'paidTo'), T('note'), T('amount')].map((x, i) => h('th', { class: i === 5 ? 'num' : '' }, x)))),
         h('tbody', null, v.lines.map((l, i) => h('tr', null, h('td', null, String(i + 1)), h('td', { class: 'ref' }, l.code), h('td', null, l.name_ar), h('td', null, l.party_name || ''), h('td', { class: 'desc' }, l.memo || ''), h('td', { class: 'num' }, nf(l.amount))))),
         h('tfoot', null, h('tr', null, h('td', { colspan: 5 }, T('total')), h('td', { class: 'num' }, nf(v.amount)))))),
-      v.voided_at ? h('div', { class: 'void-stamp' }, T('voided'), v.void_reason ? ' — ' + v.void_reason : '') : null,
-      h('div', { class: 'signs' }, h('div', null, T('preparedBy'), v.user_name ? ': ' + v.user_name : ''), h('div', null, T(rec ? 'payerSig' : 'receiverSig')), h('div', null, T('managerSig'))), printFooter()));
+      v.voided_at ? voidStamp(v.voided_at, v.void_reason) : null,
+      h('div', { class: 'signs' }, h('div', null, T('preparedBy'), v.user_name ? ': ' + v.user_name : ''), h('div', null, T('accountantSig')), h('div', null, T(rec ? 'payerSig' : 'receiverSig')), h('div', null, T('managerSig'))), stampBox(), printFooter()];
+    printDoc(`${title} ${v.ref_no || v.id}`, h('div', { class: 'a4 vdoc' }, ...part('p2.original'), h('div', { class: 'copy2', 'data-mark': T('p2.copy') }, ...part('p2.copy'))));
   };
+  /* a voided document says so across the page, with the written reason and the day (B&W: outline only) */
+  const voidStamp = (at, reason) => h('div', { class: 'void-stamp', role: 'note' }, h('b', null, T('p2.void'), P.lang !== 'en' ? ' / VOID' : ''),
+    reason ? h('span', null, T('p2.reason'), ': ', reason) : null, at ? h('span', null, T('p2.voidedAt'), ': ', h('bdi', { class: 'ltr-num' }, String(at).slice(0, 16).replace('T', ' '))) : null);
+  const stampBox = () => h('div', { class: 'stamp2' }, h('span', null, T('stampArea')));
   F.printJournal = async (j) => {
     if (!S.brand) await loadBrand();
     const d = j.lines.reduce((a, l) => a + l.debit, 0);
@@ -681,7 +687,8 @@
         h('tbody', null, j.lines.map(l => h('tr', null, h('td', { class: 'ref' }, l.code), h('td', null, l.name_ar), h('td', null, l.party_name || ''), h('td', { class: 'desc' }, l.memo || ''), h('td', { class: 'num' }, l.debit ? nf(l.debit) : ''), h('td', { class: 'num' }, l.credit ? nf(l.credit) : '')))),
         h('tfoot', null, h('tr', null, h('td', { colspan: 4 }, T('total')), h('td', { class: 'num' }, nf(d)), h('td', { class: 'num' }, nf(d)))))),
       h('div', { class: 'vline words' }, h('span', null, T('amountWords')), h('b', null, F.tafqeet(d))),
-      h('div', { class: 'signs' }, h('div', null, T('preparedBy'), j.user_name ? ': ' + j.user_name : ''), h('div', null, T('auditorSig')), h('div', null, T('managerSig'))), printFooter()));
+      j.voided_at ? voidStamp(j.voided_at, j.void_reason) : null,
+      h('div', { class: 'signs' }, h('div', null, T('preparedBy'), j.user_name ? ': ' + j.user_name : ''), h('div', null, T('accountantSig')), h('div', null, T('auditorSig')), h('div', null, T('managerSig'))), stampBox(), printFooter()));
   };
 
   /* ================================ SALES REGISTER (سجل المبيعات) ================================ */
