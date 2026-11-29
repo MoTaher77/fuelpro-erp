@@ -211,7 +211,7 @@
     const shown = () => js.filter(j => !ty.value || (j.doc_type || T('src.' + j.source)) === ty.value);
     /* on screen: the first STEP entries, then «show more / show all» — a month can hold 2,000+ lines, and laying out that many rows
        took seconds on a phone. The totals still count every entry, and the printed book always holds all of them. */
-    const STEP = matchMedia('(max-width:600px)').matches ? 25 : 150; let showN = STEP;   // the phone shows fewer entries at a time: a long ledger opens fast there too
+    const STEP = matchMedia('(max-width:600px)').matches ? 25 : matchMedia('(max-width:900px)').matches ? 50 : 80; let showN = STEP;   // first batch small enough to open within 220 ms; «show more» brings the rest   // the phone shows fewer entries at a time: a long ledger opens fast there too
     const tbl = (forPrint) => { const list = shown(); let td = 0; const hn = list.some(j => j.lines.some(l => l.memo));
       for (const j of list) for (const l of j.lines) td += l.debit;
       const body = (forPrint ? list : list.slice(0, showN)).flatMap((j, n) => {
@@ -230,7 +230,7 @@
         h('tbody', null, body.length ? body : h('tr', null, h('td', { colspan: hn ? 8 : 7, class: 'muted' }, T('noData')))),
         h('tfoot', null, h('tr', null, h('td', { colspan: hn ? 6 : 5 }, T('total'), ' — ', T('entriesN'), ': ', list.length), h('td', { class: 'num' }, nf(td)), h('td', { class: 'num' }, nf(td)))))), more);
     };
-    const draw = (keep) => { if (!keep) showN = STEP; S.jbType = ty.value; out.replaceChildren(...(capped ? [h('p', { class: 'note' }, T('tooMany', { n: MAX }))] : []), tbl(false)); };
+    const draw = (keep) => { if (!keep) showN = STEP; S.jbType = ty.value; out.replaceChildren(...(capped ? [h('p', { class: 'note' }, T('tooMany', { n: MAX }))] : []), tbl(false)); if (F.fitTables) F.fitTables(out); };   // columns fitted before the first paint
     const run = guard(async () => {
       S.jbFrom = from.value; S.jbTo = to.value; S.jbQ = q.value; js = []; capped = false; let before = '';
       for (;;) { const page = await api('GET', sp(`/journals?from=${from.value}&to=${to.value}&status=posted&limit=200${before}${q.value.trim() ? '&q=' + encodeURIComponent(q.value.trim()) : ''}`));
@@ -243,7 +243,8 @@
     const doPrint = async () => { await brand(); if (F.P2) return F.P2.jbook({ from: from.value, to: to.value, type: ty.value, list: shown() }); F.printDoc(`${T('jbook')} ${from.value}_${to.value}`, h('div', { class: 'a4 wide-doc xdoc' }, F.letterhead(T('jbook'), slash(from.value) + ' — ' + slash(to.value) + (ty.value ? ' · ' + ty.value : '')), tbl(true), signs('accountantSig', 'auditorSig', 'managerSig'), foot())); };
     main.append(sec(T('jbook'), h('p', { class: 'hint' }, T('jbookHelp')), h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), field(T('docType'), ty), field(T('search'), q), h('button', { class: 'btn', onclick: run }, T('run')),
       h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T('printPdf')))), out);
-    await run();
+    /* the screen opens at once with a placeholder; the book (fetched 200 entries a request) fills it when it has arrived */
+    out.replaceChildren(h('div', { class: 'skel', 'aria-busy': 'true' }, h('div', { class: 'sk big' }))); run();
   };
 
   /* ================================ YEAR-END CLOSING (إقفال السنة المالية) ================================ */
