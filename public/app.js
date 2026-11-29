@@ -175,8 +175,10 @@ window.FPFMT = (function () {
   const stat = (k, v) => h('div', { class: 'stat' }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v));
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* numbers roll up to their value (integers in minor units / ml, so no float drift in what is finally shown) */
-  function countUp(el, to, fmt, ms = 950) {
-    if (calm() || !to) { el.textContent = fmt(to); return el; }
+  /* big figures count up from 0 the first time a screen opens in a session (600 ms), afterwards they simply show (public/motion.css) */
+  const countedTabs = new Set(); let countNow = false;
+  function countUp(el, to, fmt, ms = 600) {
+    if (calm() || !to || !countNow) { el.textContent = fmt(to); return el; }
     const t0 = performance.now(); el.textContent = fmt(0);
     const step = (t) => { const p = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - p, 3); el.textContent = fmt(p < 1 ? Math.round(to * e) : to); if (p < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step); return el;
@@ -458,24 +460,41 @@ window.FPFMT = (function () {
       h('a', { href: '#', class: 'ph-only', onclick: (e) => { e.preventDefault(); toggleTheme(); } }, icon('theme'), h('span', null, T('theme'))),
       h('a', { href: '#', class: 'ph-only', onclick: (e) => { e.preventDefault(); closeMenu(); signOut(); } }, icon('out'), h('span', null, T('signOut'))));
     const skel = h('main', { class: 'skel', 'aria-busy': 'true' }, h('div', { class: 'sk h1' }), h('div', { class: 'row4' }, h('div', { class: 'sk' }), h('div', { class: 'sk' }), h('div', { class: 'sk' }), h('div', { class: 'sk' })), h('div', { class: 'sk big' }));
-    root.replaceChildren(h('div', { class: 'layout' }, side, h('div', { class: 'content' }, top, skel)), scrim, bottom);
-    side.scrollTop = sideTop;
-    try { await VIEWS[S.tab](main); } catch (e) { toast(e.message); }
+    countNow = !countedTabs.has(S.tab); countedTabs.add(S.tab);
+    const view = (async () => { try { await VIEWS[S.tab](main); } catch (e) { toast(e.message); } })();   // the data loads while the page changes
+    await viewTransition(() => { root.replaceChildren(h('div', { class: 'layout' }, side, h('div', { class: 'content' }, top, skel)), scrim, bottom); side.scrollTop = sideTop; placeInk(side); });
+    await view;
     if (!skel.isConnected) return;                        // another navigation replaced this screen meanwhile
     skel.replaceWith(main); fitTables(main); animateIn(main);   // columns fitted before the first paint: no jump (CLS 0)
     if (window.FP && window.FP.bellRefresh) window.FP.bellRefresh();
   }
-  /* entrance: sections rise one after another; liquids and gauges fill once visible */
+  /* entrance: sections rise one after another (30 ms apart, eight at most); fills take their size at once and grow by a
+     transform (public/motion.css) */
   function animateIn(el) {
-    [...el.children].forEach((c, i) => { c.classList.add('reveal'); c.style.setProperty('--i', Math.min(i, 8)); });
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      el.querySelectorAll('[data-h]').forEach(e => { e.style.height = e.dataset.h + '%'; });
-      el.querySelectorAll('[data-w]').forEach(e => { e.style.width = e.dataset.w + '%'; });
-    }));
+    [...el.children].forEach((c, i) => { c.classList.add('reveal'); c.style.setProperty('--i', Math.min(i, 7)); });
+    el.querySelectorAll('[data-h]').forEach(e => { e.style.height = e.dataset.h + '%'; });
+    el.querySelectorAll('[data-w]').forEach(e => { e.style.width = e.dataset.w + '%'; });
+  }
+  /* a page change through the View Transitions API (the old page fades in 120 ms, the new one comes in 200 ms, the title glides);
+     without it, or with reduced motion, the change is immediate. Resolves once the new page is in the document. */
+  function viewTransition(update) {
+    if (!document.startViewTransition || calm() || document.hidden) { update(); return Promise.resolve(); }
+    try { const t = document.startViewTransition(update); t.ready.catch(() => {}); t.finished.catch(() => {}); return t.updateCallbackDone.catch(() => {}); }   // a newer page change skips this one: not an error
+    catch { update(); return Promise.resolve(); }
+  }
+  /* the menu's gold mark slides from the screen that was open to the one that is now */
+  let inkY = null;
+  function placeInk(side) {
+    const a = side.querySelector('a[aria-current=page]'); if (!a) return;
+    const ink = h('i', { class: 'side-ink', 'aria-hidden': 'true' }); side.append(ink);
+    const sb = side.getBoundingClientRect(), ab = a.getBoundingClientRect(); if (!ab.height) return;
+    const y = ab.top - sb.top + side.scrollTop + 8;
+    ink.style.height = (ab.height - 16) + 'px'; ink.style.transition = 'none'; ink.style.transform = `translateY(${inkY == null ? y : inkY}px)`; ink.classList.add('on');
+    requestAnimationFrame(() => requestAnimationFrame(() => { ink.style.transition = ''; ink.style.transform = `translateY(${y}px)`; inkY = y; }));
   }
   function toggleTheme() {
     const flip = () => { P.theme = isDark() ? 'light' : 'dark'; applyPrefs(); };
-    if (document.startViewTransition && !calm()) return document.startViewTransition(flip);
+    if (document.startViewTransition && !calm()) return viewTransition(flip);
     document.documentElement.classList.add('theme-fade'); flip(); setTimeout(() => document.documentElement.classList.remove('theme-fade'), 600);
   }
   const tankViz = (t) => {
@@ -697,7 +716,8 @@ window.FPFMT = (function () {
     if (root && root.id === 'print' && root.firstElementChild) root.firstElementChild.classList.toggle('landscape', !!root.querySelector('table[data-wide]'));
   }
   let fitQueued = false;
-  new MutationObserver(() => { if (fitQueued) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; fitTables(document.getElementById('main') || document); document.querySelectorAll('.modal').forEach(m => fitTables(m)); }); })
+  new MutationObserver((list) => { for (const r of list) if (r.target.tagName === 'TBODY' && r.target.isConnected && r.addedNodes.length < 200) r.addedNodes.forEach(n => { if (n.tagName === 'TR') n.classList.add('row-in'); });
+    if (fitQueued) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; fitTables(document.getElementById('main') || document); document.querySelectorAll('.modal').forEach(m => fitTables(m)); }); })
     .observe(document.documentElement, { childList: true, subtree: true });
   let rsz = 0; window.addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(() => { document.querySelectorAll('#main table.fit').forEach(t => { delete t.dataset.fitRows; }); fitTables(document.getElementById('main')); }, 200); });
   /* print a section as an A4 page (same official layout as every other document), or a sale as an 80 mm receipt */
