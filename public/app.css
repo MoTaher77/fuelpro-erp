@@ -844,3 +844,23 @@ a.btn.wa-go.sm{min-height:36px;padding:4px 12px;font-size:13px;border-radius:8px
 }
 /* keyboard keys in the shortcuts list */
 kbd{display:inline-block;min-width:2.2em;padding:var(--sp-1) var(--sp-2);border:1px solid var(--field-line);border-bottom-width:2px;border-radius:var(--r-sm);background:var(--surface2);color:var(--ink);font:600 var(--fs-13)/1 var(--font);text-align:center;unicode-bidi:isolate}
+/* phones: wide tables as cards (app.js cardify) — every row a card, every cell a «column: value» line, nothing off-screen */
+@media screen and (max-width:600px){
+  main .tw:has(> table[data-cards]){overflow:visible;border:0;border-radius:0;max-height:none}
+  table[data-cards],table[data-cards] tbody,table[data-cards] tfoot{display:block;width:100%}
+  table[data-cards] thead{display:none}   /* each value carries its column title (data-label) */
+  table[data-cards] tr{display:block;margin-bottom:var(--sp-2);padding:var(--sp-2) var(--sp-3);background:var(--surface);border:1px solid var(--line2);border-radius:var(--r-md)}
+  table[data-cards] tfoot tr{background:var(--surface2);border-top:2px solid var(--gold)}
+  table[data-cards] td,table[data-cards] tbody tr:nth-child(even) td,table[data-cards] tfoot td{display:flex;justify-content:space-between;align-items:baseline;gap:var(--sp-3);height:auto;min-height:0;
+    padding:var(--sp-1) 0;border:0;background:none;position:static;white-space:normal;text-align:end;overflow-wrap:anywhere;width:auto!important;min-width:0!important;max-width:none!important}   /* the table's own column widths (fitTables) do not apply to a card */
+  table[data-cards] td[data-label]::before{content:attr(data-label);flex:none;max-width:48%;color:var(--muted);font-size:var(--fs-13);text-align:start}
+  table[data-cards] td:empty,table[data-cards] td[data-blank]{display:none!important}   /* an empty cell is not a line of the card */
+  table[data-cards] td + td{border-top:1px dashed var(--line)}
+}
+
+/* small phones: the dashboard's four figures two by two (icon above the figure), so the tanks stay near the top */
+@media (max-width:480px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2)}
+  .kpis > .kpi{flex-direction:column;align-items:flex-start;gap:var(--sp-2);padding:var(--sp-3)}
+  .kpis > .kpi .ic{width:36px;height:36px}
+}

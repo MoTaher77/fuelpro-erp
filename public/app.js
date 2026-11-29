@@ -711,9 +711,26 @@ window.FPFMT = (function () {
       left = over;
     }
   }
+  /* phones: a wide table (5 columns or more, no fields to type in) reads as cards — one card a row, «column: value» lines —
+     so amounts are never off the side of the screen. Each cell is labelled with its column title here; app.css does the
+     rest under 600 px (screen only: paper and wide screens keep the table). Cells spanning columns keep no label. */
+  function cardify(t) {
+    if (t.dataset.cardRows === String(t.rows.length) || t.closest('#print, .tw-print, .modal') || !t.tHead) return;
+    const head = t.tHead.rows[t.tHead.rows.length - 1]; if (!head) return;
+    const titles = []; let ci = 0; for (const c of head.cells) { for (let k = 0; k < (c.colSpan || 1); k++) titles[ci + k] = k ? '' : c.textContent.replace(/\s+/g, ' ').trim(); ci += c.colSpan || 1; }
+    if (titles.length < 5 || t.querySelector('tbody input, tbody select, tbody textarea')) { delete t.dataset.cards; return; }
+    const taken = [];
+    [...t.tBodies, ...(t.tFoot ? [t.tFoot] : [])].forEach(sec => [...sec.rows].forEach((r) => { const ri = r.rowIndex; let c = 0;
+      for (const cell of r.cells) { while (taken[ri] && taken[ri][c]) c++;
+        for (let dr = 0; dr < (cell.rowSpan || 1); dr++) for (let dc = 0; dc < (cell.colSpan || 1); dc++) (taken[ri + dr] ||= [])[c + dc] = true;
+        if ((cell.colSpan || 1) === 1 && titles[c]) cell.dataset.label = titles[c]; else delete cell.dataset.label;
+        cell.toggleAttribute('data-blank', !cell.textContent.trim() && !cell.querySelector('button, a, input, select, img, svg')); c += cell.colSpan || 1; } }));
+    t.dataset.cards = '1'; t.dataset.cardRows = String(t.rows.length);
+  }
   function fitTables(root) {
     const done = [];
     (root || document).querySelectorAll('table').forEach(t => { if ((t.dataset.fitRows !== String(t.rows.length) || !t.classList.contains('fit')) && fitTable(t)) done.push(t); });
+    (root || document).querySelectorAll('.tw > table').forEach(cardify);
     squeezeTables(done);
     /* a printed page whose table is too wide for portrait turns to landscape */
     if (root && root.id === 'print' && root.firstElementChild) root.firstElementChild.classList.toggle('landscape', !!root.querySelector('table[data-wide]'));
