@@ -33,7 +33,7 @@
   --grad:linear-gradient(180deg,#0d5a46 0%,#0a4d3c 100%);
   --grad-gold:linear-gradient(180deg,var(--surface) 0%,var(--surface2) 100%);
   --hero:radial-gradient(120% 140% at 100% 0%,#0f5a47 0%,#073d30 50%,#04241c 100%);
-  --fuel-a:#13775d;--fuel-b:#0a4d3c;--dsl-a:#c9a65a;--dsl-b:#8f6d25;
+  --fuel-a:#13775d;--fuel-b:#0a4d3c;--dsl-a:#7d6a3e;--dsl-b:#5a4b2a;
   --font:'FP Sans','FP Sans Open',system-ui,sans-serif;
   --ease:var(--ease-out);color-scheme:light;
   /* scales (docs/UI-AUDIT.md): type, space, radius, layers, table rows, motion */
@@ -111,7 +111,7 @@ th { position: sticky; top: 0; background: var(--surface2); color: var(--accent)
 .tabs { display: flex; gap: 8px; max-width: 1100px; margin: 12px auto 0; padding: 0 16px; overflow-x: auto }
 .tabs button { font: inherit; font-weight: 600; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 99px; padding: 8px 16px; cursor: pointer; white-space: nowrap }
 .tabs button:hover { color: var(--ink); border-color: var(--gold) }
-.tabs button[aria-selected=true] { background: var(--grad); border-color: transparent; color: var(--accent-ink) }
+.tabs button[aria-selected=true] { background: var(--accent-soft); border-color: var(--gold); color: var(--accent) }
 /* the phone: every control at least 44 × 44 px */
 @media (max-width: 760px) { .tabs button, .btn, .btn.link, .who .btn { min-height: 44px } .check { min-height: 44px } }
 .tile.tank .bar { height: 8px; border-radius: 99px; background: var(--surface2); border: 1px solid var(--line); margin: 8px 0 4px; overflow: hidden }

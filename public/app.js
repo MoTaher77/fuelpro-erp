@@ -606,7 +606,7 @@ window.FPFMT = (function () {
           r.rows_without_cost > 0 ? h('div', { class: 'note' }, T('noCostWarn', { n: r.rows_without_cost })) : '',
           sec(T('vatH'), h('div', { class: 'grid' }, stat(T('vatOut'), money(r.vat.output)), stat(T('vatIn'), money(r.vat.input)), stat(T('vatDue'), money(r.vat.payable)))),
           h('div', { class: 'grid2' }, sec(T('byFuel'), table([T('fuel'), T('qty') + ` (${uLbl()})`, T('total'), T('margin')], Object.entries(r.by_fuel).map(([id, x]) => [(S.fuels.find(f => f.id === +id) || {}).name || id, volNum(x.qty_ml), money(x.gross), money(x.net - x.cogs)]))),
-            sec(T('byDay'), table([T('day'), T('qty') + ` (${uLbl()})`, T('total')], Object.entries(r.by_day).reverse().map(([d, x]) => [fdate(d), volNum(x.qty_ml), money(x.gross)])))));
+            sec(T('byDay'), table([T('date'), T('qty') + ` (${uLbl()})`, T('total')], Object.entries(r.by_day).reverse().map(([d, x]) => [fdate(d), volNum(x.qty_ml), money(x.gross)])))));
       });
       const fixed = (v) => (v / Math.pow(10, dec())).toFixed(dec());
       const expSales = guard(async () => { const r = await api('GET', sp(`/sales/export?from=${from.value}&to=${to.value}`)); csv(`sales-${from.value}_${to.value}.csv`, ['id', 'date', 'pump', 'fuel', 'quantity_ml', 'price_e4_per_litre', 'net', 'vat', 'gross', 'type', 'customer'], r.map(x => [x.id, x.business_date, x.pump_name, x.fuel_name, x.quantity_ml, x.price_e4, fixed(x.net), fixed(x.vat), fixed(x.gross), x.pay_type, x.customer_name || ''])); });
@@ -758,7 +758,7 @@ window.FPFMT = (function () {
   async function salesList(box) {
     const day = h('input', { id: 'salesDate', type: 'date', value: S.salesDate, max: todayIso(), onchange: (e) => { if (e.target.value) { S.salesDate = e.target.value; render(); } } });
     const rows = await api('GET', sp(`/sales?date=${S.salesDate}&limit=200`)); const live = rows.filter(r => !r.voided_at);
-    box.replaceChildren(h('div', { class: 'row' }, h('h2', null, T('sales') + ' — ' + fdate(S.salesDate)), field(T('day'), day)),
+    box.replaceChildren(h('div', { class: 'row' }, h('h2', null, T('sales') + ' — ' + fdate(S.salesDate)), field(T('date'), day)),
       rows.length ? table([T('time'), T('pump'), T('fuel'), T('qty') + ` (${uLbl()})`, T('price', { u: uLbl() }), T('vat'), T('total'), T('payType'), ''], rows.map(s => [ftime(s.created_at), s.pump_name, s.fuel_name, volNum(s.quantity_ml), priceShow(s.price_e4), money(s.vat),
         s.voided_at ? h('span', { class: 'struck' }, money(s.gross)) : h('b', null, money(s.gross), s.discount ? h('small', { class: 'muted' }, ' (' + T('discount') + ' ' + money(s.discount) + ')') : ''), s.voided_at ? h('span', { class: 'muted' }, T('voided')) : h('span', { class: 'pill ' + s.pay_type }, T(s.pay_type) + (s.customer_name ? ' · ' + s.customer_name : '')), h('div', { class: 'row' }, h('button', { class: 'btn ghost sm', onclick: () => printReceipt(s) }, T('receipt')), !s.voided_at && cd('sale.void') ? voidBtn(() => `/sales/${s.id}/void`) : '')])) : h('p', { class: 'muted' }, T('noData')),
       rows.length ? h('p', { class: 'hint' }, T('total'), ': ', h('b', null, money(live.reduce((a, r) => a + r.gross, 0))), ' · ', vol(live.reduce((a, r) => a + r.quantity_ml, 0))) : '');

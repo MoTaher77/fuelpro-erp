@@ -55,7 +55,7 @@ function table(t, label) {
     const c = over(parse(`var(${k})`, t), on ? over(parse(`var(${on})`, t), bg) : bg), base = on ? over(parse(`var(${on})`, t), bg) : null;
     const r = base ? ratio(c, base) : null;
     return `<tr><td><span class="sw" style="background:${hex(c)}"></span></td><td><code>${k}</code></td><td>${what}</td><td><code>${hex(c)}</code></td>`
-      + `<td>${r ? `<span class="${r >= min ? 'ok' : 'bad'}">${r.toFixed(2)} : 1</span> <small>on ${on} (≥ ${min})</small>` : '—'}</td></tr>`;
+      + `<td>${r ? `<span class="${r >= Number(min) ? "ok" : "bad"}">${r.toFixed(2)} : 1</span> <small>on ${on} (≥ ${min})</small>` : '—'}</td></tr>`;
   }).join('\n');
   return `<h3>${label}</h3><table><thead><tr><th></th><th>Token</th><th>Role</th><th>Value</th><th>Contrast (WCAG 2.2)</th></tr></thead><tbody>${rows}</tbody></table>`;
 }

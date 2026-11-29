@@ -60,8 +60,8 @@ body.p2-measure #print.p2-r80{width:75mm}body.p2-measure #print.p2-r58{width:53m
 #print.p2 .sum2 > div{padding:3mm 3mm 2.6mm;border-inline-start:.6pt solid var(--hair);display:flex;flex-direction:column;justify-content:space-between;gap:1mm}
 #print.p2 .sum2 > div:first-child{border-inline-start:0}
 #print.p2 .sum2 dt{font-size:8pt;color:var(--mute)}#print.p2 .sum2 dd{margin:0;font-size:11pt;font-weight:600;text-align:end}
-#print.p2 .sum2 .grand{background:var(--em);color:#fff}#print.p2 .sum2 .grand dt{color:#d6e7df}#print.p2 .sum2 .grand dd{font-size:12pt}#print.p2 .sum2 dd .bal{flex-wrap:wrap;justify-content:flex-end}
-#print.p2 .sum2 .grand small{color:#f1dfb0}
+#print.p2 .sum2 .grand{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.2pt #000}#print.p2 .sum2 .grand dt{color:var(--mute)}#print.p2 .sum2 .grand dd{font-size:12pt}#print.p2 .sum2 dd .bal{flex-wrap:wrap;justify-content:flex-end}
+#print.p2 .sum2 .grand small{color:var(--gold-t)}
 
 /* tables: hairline rows, a header that repeats on every page, totals ruled like a ledger (single over, double under) */
 #print.p2 .t2{width:100%;border-collapse:collapse;font-size:9.6pt}
@@ -164,9 +164,9 @@ body.p2-measure #print.p2-r80{width:75mm}body.p2-measure #print.p2-r58{width:53m
 #print.p2.lg .vhead{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:4mm;align-items:stretch;break-inside:avoid}
 #print.p2.lg .vhead > div{border:.6pt solid var(--rule);border-radius:2mm;padding:2.6mm 3.5mm;display:flex;flex-direction:column;gap:.8mm}
 #print.p2.lg .vhead span{font-size:8pt;color:var(--mute)}#print.p2.lg .vhead b{font-size:11pt}
-#print.p2.lg .vamt{background:var(--em) !important;border-color:var(--em) !important}#print.p2.lg .vamt span{color:#d6e7df !important}#print.p2.lg .vamt b{color:#fff !important;font-size:13pt !important}
-#print.p2.lg .vline{display:flex;gap:4mm;align-items:baseline;padding:2mm 3.5mm;border-bottom:.5pt solid var(--hair)}
-#print.p2.lg .vline span{font-size:8.5pt;color:var(--mute);white-space:nowrap;min-width:28mm}#print.p2.lg .vline b{font-weight:600}
+#print.p2.lg .vamt{background:#fff !important;border:1.2pt solid #000 !important}#print.p2.lg .vamt span{color:var(--mute) !important}#print.p2.lg .vamt b{color:var(--ink) !important;font-size:13pt !important}   /* the amount: outlined, black on white (B&W first) */
+#print.p2.lg .vline{display:flex;flex-direction:row;gap:4mm;align-items:baseline;padding:2mm 3.5mm;border-bottom:.5pt solid var(--hair)}   /* «label: value» on one line, the label at the start edge */
+#print.p2.lg .vline span{font-size:10pt;color:var(--mute);white-space:nowrap;min-width:28mm;flex:none}#print.p2.lg .vline b{font-weight:700}
 #print.p2.lg .vline.words{border:.6pt solid var(--rule);border-inline-start:2.2pt solid var(--gold);border-radius:1.5mm;background:var(--ivory) !important}
 #print.p2.lg .void-stamp{align-self:center;display:flex;flex-direction:column;align-items:center;gap:1mm;border:2pt solid var(--ink);border-radius:2mm;padding:2mm 8mm;font-size:10pt;transform:rotate(-12deg);margin-block:3mm;break-inside:avoid}
 #print.p2.lg .void-stamp,#print.p2.lg .void-stamp *{color:var(--ink)!important}#print.p2.lg .void-stamp b{font-size:22pt;font-weight:800;letter-spacing:.08em}
@@ -238,3 +238,10 @@ body.p2-measure #print.p2-r80{width:75mm}body.p2-measure #print.p2-r58{width:53m
 #print.p2 .t2 tbody tr:nth-child(even) td{background:#f7f5ef}
 #print.p2 .t2 tfoot td,#print.p2 .t2 tbody.tot td{border-top:1.2pt solid #000}
 #print td,#print th{height:auto}   /* the screen's 40 px row is for fingers, not paper: printed rows are as tall as their text */
+/* paper text never under 10 pt on A4 (labels, column titles, small notes); thermal rolls keep 9 pt bold (KI-34) */
+#print.p2 .lbl,#print.p2 .lh2-ct,#print.p2 .lh2-meta,#print.p2 .psub,#print.p2 .sum2 dt,#print.p2 .t2 th,#print.p2 .t2 td.idx,#print.p2 .tag,#print.p2 .bal small,
+#print.p2 .t2.jb .mut,#print.p2 .t2.jb td.acc small,#print.p2 .words2 span,#print.p2.lg .xtile span,#print.p2.lg .sb span,#print.p2.lg .stat .k,#print.p2.lg .kpi .k,
+#print.p2 .t2 td small,#print.p2 .t2 td .muted,#print.p2 .t2.jb td.jt{font-size:10pt}
+#print.p2 .t2.dense,#print.p2 .t2.dense th{font-size:10pt}
+#print.p2-r58 .rc{font-size:9pt}
+

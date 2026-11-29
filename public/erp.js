@@ -26,7 +26,7 @@
     }
     const t = shift.totals;
     const head = h('div', { class: 'row between' }, h('div', null, h('h2', null, T('shift'), ' #', shift.id, ' ', pill(shift.status, T('st.' + shift.status))),
-      h('div', { class: 'muted small' }, T('openedBy'), ': ', shift.opened_by_name, ' · ', fdt(shift.opened_at), ' · ', T('float'), ': ', money(shift.float_amount))));
+      h('div', { class: 'muted small' }, T('openedBy'), ': ', h('bdi', null, shift.opened_by_name), ' · ', h('bdi', null, fdt(shift.opened_at)), ' · ', T('float'), ': ', money(shift.float_amount))));
     const card = h('section', { class: 'card' }, head,
       h('div', { class: 'grid' }, F.statN(T('expectedCash'), t.expected_cash, money), F.statN(T('cashSales'), t.cash_sales, money), F.statN(T('creditSales'), t.credit_sales, money), F.statN(T('collections'), t.collections_cash, money),
         stat(T('cashExp'), money(t.expenses_cash + t.purchases_cash + t.supplier_payments_cash)), stat(T('withdrawals'), money(t.withdrawals - t.deposits)), stat(T('salesCount'), String(t.sales_count)), stat(T('qty'), vol(t.qty_ml, 0))),

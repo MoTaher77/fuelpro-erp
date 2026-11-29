@@ -60,7 +60,7 @@ const PAIRS = [
   ['menu text', 'var(--side-ink)', 'var(--side1)', 4.5], ['menu secondary text', 'var(--side-muted)', 'var(--side1)', 4.5], ['menu group titles', 'var(--gold2)', 'var(--side1)', 4.5],
   ['toast text', 'var(--bg)', 'var(--ink)', 4.5], ['error toast text', 'var(--on-bad)', 'var(--bad)', 4.5],
   ['field border (where to type)', 'var(--field-line)', 'var(--surface2)', 3], ['field border on cards', 'var(--field-line)', 'var(--surface)', 3],
-  ['focus ring', 'var(--gold-strong)', 'var(--surface)', 3], ['focus ring on the page', 'var(--gold-strong)', 'var(--bg)', 3], ['focus ring in fields', 'var(--gold-strong)', 'var(--surface2)', 3]
+  ['gold button text (outline buttons)', 'var(--gold-strong)', 'var(--surface)', 4.5], ['cell rules', 'var(--line2)', 'var(--surface)', 1.3], ['focus ring', 'var(--gold-strong)', 'var(--surface)', 3], ['focus ring on the page', 'var(--gold-strong)', 'var(--bg)', 3], ['focus ring in fields', 'var(--gold-strong)', 'var(--surface2)', 3]
 ];
 const res = [];
 for (const [theme, t] of [['light', light], ['dark', dark]]) {

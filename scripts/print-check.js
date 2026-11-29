@@ -131,7 +131,7 @@ const DOCS = {
           r.pdf = pdf;
           if (has('pdfinfo')) { const info = execFileSync('pdfinfo', [pdf]).toString(); r.pages = Number((/Pages:\s+(\d+)/.exec(info) || [])[1]); r.size = (/Page size:\s+(.+)/.exec(info) || [])[1]; }
           if (has('pdffonts')) { const f = execFileSync('pdffonts', [pdf]).toString().split('\n').slice(2).filter(Boolean).map(l => l.split(/\s+/)[0]); r.fonts = [...new Set(f.map(n => n.replace(/^[A-Z]{6}\+/, '')))];  r.badFonts = r.fonts.filter(n => !/^(Arimo|NotoSansArabic|Arial)/i.test(n)); }   // only the house face (ADR-43): Arial, or the open Arimo + Noto Sans Arabic, all embedded
-          if (has('pdftotext')) { const txt = execFileSync('pdftotext', ['-layout', pdf, '-']).toString(); const plain = txt.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ''); r.pageNumbers = /(صفحة|Page|page)\s*[\d٠-٩]+\s*(من|of|sur)\s*[\d٠-٩]+/.test(plain); r.tofu = (txt.match(/[\uFFFD\u25A1]/g) || []).length; }
+          if (has('pdftotext')) { const txt = execFileSync('pdftotext', ['-layout', pdf, '-']).toString(); const plain = txt.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ''); r.pageNumbers = /(ص\s*ف\s*ح\s*ة|Page|page)\s*[\d٠-٩]+\s*(م\s*ن|of|sur)\s*[\d٠-٩]+/.test(plain); /* pdftotext may split Arabic words («صف حة 2من 2») */ r.tofu = (txt.match(/[\uFFFD\u25A1]/g) || []).length; }
           if (has('pdftoppm')) { execFileSync('pdftoppm', ['-r', String(DPI), '-png', ...(size ? ['-f', '1', '-l', '1'] : []), pdf, path.join(OUT, tag)]); r.png = fs.readdirSync(OUT).filter(n => n.startsWith(tag + '-') && n.endsWith('.png')).sort(); }
           await page.emulateMedia({ media: 'screen' });
           return r;

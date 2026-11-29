@@ -17,7 +17,7 @@
   --grad:linear-gradient(180deg,#0d5a46 0%,#0a4d3c 100%);
   --grad-gold:linear-gradient(180deg,var(--surface) 0%,var(--surface2) 100%);
   --hero:radial-gradient(120% 140% at 100% 0%,#0f5a47 0%,#073d30 50%,#04241c 100%);
-  --fuel-a:#13775d;--fuel-b:#0a4d3c;--dsl-a:#c9a65a;--dsl-b:#8f6d25;
+  --fuel-a:#13775d;--fuel-b:#0a4d3c;--dsl-a:#7d6a3e;--dsl-b:#5a4b2a;
   --font:'FP Sans','FP Sans Open',system-ui,sans-serif;
   --ease:var(--ease-out);color-scheme:light;
   /* scales (docs/UI-AUDIT.md): type, space, radius, layers, table rows, motion */
@@ -174,7 +174,7 @@ button.btn:disabled{opacity:.5;cursor:not-allowed}
 table{width:100%;border-collapse:separate;border-spacing:0;font-size:var(--fs-15);font-weight:700}   /* M7: every figure bold, every cell outlined */
 th{position:sticky;top:0;z-index:var(--z-sticky);font-size:var(--fs-13);font-weight:700;color:var(--accent);text-align:start;padding:var(--sp-2) var(--sp-3);white-space:nowrap;background:var(--surface2);border-bottom:1px solid var(--line2);border-inline-end:1px solid var(--line)}
 th:first-child{border-start-start-radius:8px}th:last-child{border-start-end-radius:8px}
-td{border-bottom:1px solid var(--line);border-inline-end:1px solid var(--line);padding:var(--sp-2) var(--sp-3);height:var(--row);font-variant-numeric:tabular-nums;vertical-align:middle}
+td{border-bottom:1px solid var(--line2);border-inline-end:1px solid var(--line2);padding:var(--sp-2) var(--sp-3);height:var(--row);font-variant-numeric:tabular-nums;vertical-align:middle}
 th:last-child,td:last-child{border-inline-end:0}
 tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--surface2) 55%,transparent)}
 td[rowspan]{vertical-align:top}   /* a journal's date and number sit on its first line */
@@ -187,7 +187,7 @@ tr.click{cursor:pointer}
 
 /* ---------- dashboard ---------- */
 .hero{position:relative;overflow:hidden;border-radius:12px;padding:24px 24px 24px;color:var(--emerald-25b);background:var(--hero);box-shadow:var(--shadow-lg);isolation:isolate}
-.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;filter:blur(40px);z-index:-1;animation:float 14s ease-in-out infinite}
+.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;filter:blur(40px);z-index:-1}
 .hero::before{width:260px;height:260px;background:color-mix(in srgb,var(--gold-300) 35%,transparent);top:-90px;inset-inline-start:-60px}
 .hero::after{width:220px;height:220px;background:color-mix(in srgb,var(--emerald-400) 35%,transparent);bottom:-110px;inset-inline-end:10%;animation-delay:-6s}
 .hero .hello{font-size:var(--fs-13);color:var(--emerald-100)}.hero h2{color:var(--white);font-size:var(--fs-24);margin:2px 0 4px}.hero h2::before{display:none}
@@ -212,10 +212,10 @@ tr.click{cursor:pointer}
   box-shadow:inset 0 -10px 20px -10px color-mix(in srgb,var(--black) 15%,transparent),inset 6px 0 12px -8px color-mix(in srgb,var(--white) 50%,transparent)}
 .tankviz .liquid{position:absolute;inset-inline:0;bottom:0;height:0;background:linear-gradient(180deg,var(--fuel-a),var(--fuel-b))}
 .tankviz.dsl .liquid{background:linear-gradient(180deg,var(--dsl-a),var(--dsl-b))}
-.tankviz.low{border-color:color-mix(in srgb,var(--bad) 60%,var(--line2));animation:pulse 2.4s infinite}
+.tankviz.low{border-color:color-mix(in srgb,var(--bad) 60%,var(--line2))}   /* low: the red border and the «low» pill say it; the tank itself does not blink */
 .tankviz.low .liquid{background:linear-gradient(180deg,var(--red-300),var(--red-700))}
-.tankviz .liquid::before,.tankviz .liquid::after{content:"";position:absolute;inset-inline-start:50%;top:0;width:260px;height:260px;margin-inline-start:-130px;margin-top:-250px;border-radius:42%;background:var(--surface2);animation:spin 7s linear infinite}
-.tankviz .liquid::after{border-radius:38%;opacity:.55;animation:spin 11s linear infinite;margin-top:-246px}
+.tankviz .liquid::before,.tankviz .liquid::after{content:"";position:absolute;inset-inline-start:50%;top:0;width:260px;height:260px;margin-inline-start:-130px;margin-top:-250px;border-radius:42%;background:var(--surface2)}
+.tankviz .liquid::after{border-radius:38%;opacity:.55;margin-top:-246px}
 .tankviz .pct{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;font-size:var(--fs-17);color:var(--ink);z-index:2}
 .tankviz .pct b{background:var(--surface);border:1px solid var(--line2);border-radius:var(--r-pill);padding:0 var(--sp-2);box-shadow:var(--shadow)}   /* readable over any fill */
 .tankviz .shine{position:absolute;inset-block:10px;inset-inline-start:12px;width:8px;border-radius:8px;background:linear-gradient(180deg,color-mix(in srgb,var(--white) 55%,transparent),color-mix(in srgb,var(--white) 0%,transparent));z-index:1}
@@ -248,7 +248,7 @@ tr.click{cursor:pointer}
 
 /* ---------- auth ---------- */
 .authbg{position:fixed;inset:0;z-index:-1;overflow:hidden;background:var(--hero)}
-.authbg i{position:absolute;border-radius:50%;filter:blur(60px);opacity:.55;animation:float 16s ease-in-out infinite}
+.authbg i{position:absolute;border-radius:50%;filter:blur(60px);opacity:.55}
 .authbg i:nth-child(1){width:420px;height:420px;background:var(--gold-300);top:-120px;inset-inline-end:-80px}
 .authbg i:nth-child(2){width:380px;height:380px;background:var(--emerald-500);bottom:-140px;inset-inline-start:-100px;animation-delay:-5s}
 .authbg i:nth-child(3){width:260px;height:260px;background:var(--emerald-700);top:40%;inset-inline-start:45%;animation-delay:-9s}
@@ -290,7 +290,7 @@ select.compact{width:auto;min-height:40px;padding:4px 12px;max-width:46vw;backgr
 .tabs{position:relative;display:flex;gap:4px;overflow-x:auto;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);scrollbar-width:none}
 .tabs button{flex:none;font:inherit;font-size:var(--fs-13);border:0;background:none;color:var(--muted);padding:8px 16px;cursor:pointer;border-radius:12px}
 .tabs button:hover{color:var(--ink);background:var(--surface2)}
-.tabs button[aria-selected=true]{color:var(--accent-ink);background:var(--grad);font-weight:700;box-shadow:0 6px 14px -8px color-mix(in srgb,var(--accent) 80%,transparent)}
+.tabs button[aria-selected=true]{color:var(--accent);background:var(--accent-soft);font-weight:700;box-shadow:inset 0 -2px 0 var(--gold)}   /* the open tab: a quiet emerald with a gold underline — not a second primary button */
 .search{max-width:280px}
 .sep{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:var(--fs-13)}.kv dt{color:var(--muted)}.kv dd{margin:0;font-variant-numeric:tabular-nums}
@@ -382,7 +382,7 @@ label.btn input[type=file]{display:none}
   #print .tw-print{border:1.5px solid #0b5a44;border-radius:8px;overflow:hidden}
   #print table.stmt{width:100%;border-collapse:collapse;font-size:11pt;font-weight:600}
   #print table.stmt thead{display:table-header-group}#print table.stmt tfoot{display:table-row-group}
-  #print table.stmt th{background:#0b5a44!important;color:#fff!important;font-size:10.5pt;font-weight:800;padding:6px 6px;border:0}
+  #print table.stmt th{background:#f3eee2!important;color:#0a4d3c!important;font-size:10.5pt;font-weight:700;padding:6px 6px;border:.5pt solid #6f7672;border-bottom:1pt solid #0a4d3c}   /* a light head with emerald titles (B&W first, ADR-43) */
   #print table.stmt td{padding:4.5px 6px;border-bottom:1px solid #cfd8d3;vertical-align:top;color:#000}
   #print table.stmt tbody tr:nth-child(even) td{background:#f3f7f5}
   #print table.stmt tr{break-inside:avoid}
@@ -434,7 +434,7 @@ table.stmt td.neg{color:var(--bad)}table.stmt td.pos{color:var(--ok)}
 .plv{width:70%;min-height:3px;border-radius:8px 8px 0 0;background:var(--grad)}.plv.neg{background:linear-gradient(180deg,var(--red-400),var(--red-700))}
 .plbar small{font-size:var(--fs-13);color:var(--muted)}.plbar b{font-size:var(--fs-13);font-variant-numeric:tabular-nums}
 input.yr{max-width:120px}
-@media print{ #print .vamt{background:#0b5a44!important;color:#fff!important} #print .vline.words{background:#fbf3dc!important} #print .vdoc{gap:12px} }
+@media print{ #print .vamt{background:#fff!important;color:#14201c!important;border:1.2pt solid #000!important} #print .vamt span{color:#59635e!important} #print .vline.words{background:#faf7f0!important} #print .vdoc{gap:12px} }   /* the amount: an outlined box, not a dark slab */
 
 /* ---------- printed statement: the old system's layout (boxes, full grid, نوع الحركة / رقم القيد / المرجع) with the station's identity ---------- */
 @media print{
@@ -462,7 +462,7 @@ input.yr{max-width:120px}
   #print .pt span{font-size:8.5pt;color:#555}#print .pt b{font-size:12.5pt;font-variant-numeric:tabular-nums}
   #print .pt.gold{border-color:#d4a73c;background:#fdf8ea!important}#print .pt.cr b{color:#0b5a44}
   #print .pt.main{background:#0b5a44!important;color:#fff;border-color:#0b5a44}#print .pt.main span{color:#d7ebe2}
-  #print .p-cols th{border:1px solid #0b5a44;background:#0b5a44!important;color:#fff!important;font-size:9.5pt;font-weight:900;padding:5px 4px;white-space:normal;line-height:1.2}
+  #print .p-cols th{border:.5pt solid #6f7672;border-bottom:1pt solid #0a4d3c;background:#f3eee2!important;color:#0a4d3c!important;font-size:9.5pt;font-weight:900;padding:5px 4px;white-space:normal;line-height:1.2}
   #print .cl-tbl tbody td{border:1px solid #9fb5aa;padding:3px 5px;font-size:9.8pt;vertical-align:middle}
   #print .cl-tbl tbody:not(.cl-sum):not(.p-endrow) tr:nth-child(even) td{background:#f4f8f6!important}
   #print .cl-tbl td.c{text-align:center}#print .cl-tbl td.nw{white-space:nowrap}#print .cl-tbl td.idx{color:#888;font-size:8.5pt}#print .cl-tbl td.k{font-size:9pt;color:#0b5a44}
@@ -648,7 +648,6 @@ table.fit.squeeze2 td.f-tight{white-space:normal}table.fit.squeeze2 th{font-size
 .auth .logo p{color:var(--hero-ink2)}
 .modal{background:var(--scrim)}
 @media (max-width:900px){.scrim{background:var(--scrim)}}
-button.btn.gold{color:var(--gold-ink-2)}
 /* palette picker (Preferences) */
 .swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px}
 .swatch{display:flex;align-items:center;gap:12px;padding:12px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface2);color:var(--ink);font:inherit;font-size:var(--fs-13);font-weight:600;cursor:pointer;text-align:start;transition:transform .2s var(--ease)}
