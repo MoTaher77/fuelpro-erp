@@ -221,3 +221,8 @@ public/stmt-pdf.js: optional party/summary/total, extra titled `sections`. books
 - Print: vouchers/journal entries with original + copy, 4 signatures, stamp box, black VOID stamp; print-check gained `split` and a voided voucher (15 docs, overflow 0, split 0). Visual gallery baseline test.
 - Tests: v1 98 pass + 1 skipped, e2e 10, v2 typecheck + tests green. bench-pages: no slowdown (interleaved jbook 226–236 vs 232–251 ms before). Resume: KI-29 (v2 dictionary, then v2 documents).
 
+## 2026-11-29 — 0.43.0 one face & deeper emerald/gold (cloud, branch `claude/v2-phase4`)
+- Owner's decision (ADR-43, asked as «ADR-41», taken): the M7 statements' Arial everywhere — local() only (licence), open fallback Arimo + Noto Sans Arabic with Arial's metrics; Plex/Naskh removed (fonts 193 → 119 KB). The M7 reference image did not reach the session (KI-31).
+- Palette deepened (emerald #0a4d3c, menu #063a2d, ivory #faf7f0, gold for details only, emerald night), emerald default (royal moves once); `docs/palette.html`. One motion file with transform/opacity only; the 0.01 ms reduced-motion rule turned out to cause the layout shifts — transitions are now off there.
+- Print in the M7 spirit; review fixes (dark-mode gold buttons were unreadable, dark print heads, labels drifting). Tests: v1 98 + 1 skipped, e2e 10, v2 green; bench p95 138–156 ms vs 184–189 before. Resume: owner's laptop check.
+

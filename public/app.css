@@ -287,7 +287,7 @@ select.compact{width:auto;min-height:40px;padding:4px 12px;max-width:46vw;backgr
 .note{background:var(--surface);border:1px solid var(--line);border-inline-start:3px solid var(--gold);border-radius:12px;padding:12px 16px;font-size:var(--fs-13);animation:rise var(--dur) var(--ease) both}
 .note.good{background:color-mix(in srgb,var(--ok) 11%,var(--surface));border-color:color-mix(in srgb,var(--ok) 38%,var(--line))}
 .linkbtn{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-size:var(--fs-13);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-.tabs{position:relative;display:flex;gap:4px;overflow-x:auto;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);scrollbar-width:none}
+.tabs{position:relative;display:flex;gap:4px;overflow-x:auto;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);scrollbar-width:thin}   /* a thin bar shows there are more tabs */
 .tabs button{flex:none;font:inherit;font-size:var(--fs-13);border:0;background:none;color:var(--muted);padding:8px 16px;cursor:pointer;border-radius:12px}
 .tabs button:hover{color:var(--ink);background:var(--surface2)}
 .tabs button[aria-selected=true]{color:var(--accent);background:var(--accent-soft);font-weight:700;box-shadow:inset 0 -2px 0 var(--gold)}   /* the open tab: a quiet emerald with a gold underline — not a second primary button */
@@ -378,7 +378,7 @@ label.btn input[type=file]{display:none}
   #print .partybox span{color:#444;font-size:9.5pt}#print .partybox b{font-size:12.5pt;color:#000}
   #print .sumbox{gap:8px}#print .sumbox .sb{border:1.5px solid #0b5a44;border-radius:10px;padding:6px 10px;background:#fff}
   #print .sumbox .sb span{color:#444;font-size:9.5pt}#print .sumbox .sb b{font-size:13pt;color:#000}#print .sumbox .sb em{color:#8a611a}
-  #print .sumbox .sb.main{background:#0b5a44!important;color:#fff}#print .sumbox .sb.main b,#print .sumbox .sb.main span,#print .sumbox .sb.main em{color:#fff}
+  #print .sumbox .sb.main{background:#fff!important;color:#14201c;border:1.2pt solid #000}#print .sumbox .sb.main b,#print .sumbox .sb.main span,#print .sumbox .sb.main em{color:#14201c}
   #print .tw-print{border:1.5px solid #0b5a44;border-radius:8px;overflow:hidden}
   #print table.stmt{width:100%;border-collapse:collapse;font-size:11pt;font-weight:600}
   #print table.stmt thead{display:table-header-group}#print table.stmt tfoot{display:table-row-group}
@@ -447,7 +447,7 @@ input.yr{max-width:120px}
   #print .p-id{display:flex;align-items:center;gap:10px}#print .p-id img{width:64px;height:64px;object-fit:contain}
   #print .p-name{font-size:19pt;font-weight:900;color:#0b5a44;line-height:1.15}#print .p-act{font-size:10pt;color:#8a611a;font-weight:800}
   #print .p-ttl{text-align:center}
-  #print .p-ribbon{display:inline-block;font-size:15pt;font-weight:900;color:#fff;background:#0b5a44!important;padding:5px 22px;border-radius:10px;border-bottom:3px solid #d4a73c}
+  #print .p-ribbon{display:inline-block;font-size:15pt;font-weight:700;color:#14201c;background:#fff!important;padding:5px 22px;border:1.2pt solid #000;border-radius:10px;border-bottom:3px solid #b08d3c}
   #print .p-per{font-size:9.5pt;color:#444;margin-top:4px}
   #print .p-ct{text-align:left;font-size:9.5pt;color:#333;line-height:1.6}
   #print .p-rule{height:5px;background:linear-gradient(90deg,#0b5a44 0 66%,#d4a73c 66% 100%)!important;border-radius:3px;margin-bottom:8px}
@@ -461,7 +461,7 @@ input.yr{max-width:120px}
   #print .pt{border:1.5px solid #0b5a44;border-radius:8px;padding:4px 10px;display:flex;flex-direction:column}
   #print .pt span{font-size:8.5pt;color:#555}#print .pt b{font-size:12.5pt;font-variant-numeric:tabular-nums}
   #print .pt.gold{border-color:#d4a73c;background:#fdf8ea!important}#print .pt.cr b{color:#0b5a44}
-  #print .pt.main{background:#0b5a44!important;color:#fff;border-color:#0b5a44}#print .pt.main span{color:#d7ebe2}
+  #print .pt.main{background:#fff!important;color:#14201c;border:1.2pt solid #000}#print .pt.main span{color:#59635e}
   #print .p-cols th{border:.5pt solid #6f7672;border-bottom:1pt solid #0a4d3c;background:#f3eee2!important;color:#0a4d3c!important;font-size:9.5pt;font-weight:900;padding:5px 4px;white-space:normal;line-height:1.2}
   #print .cl-tbl tbody td{border:1px solid #9fb5aa;padding:3px 5px;font-size:9.8pt;vertical-align:middle}
   #print .cl-tbl tbody:not(.cl-sum):not(.p-endrow) tr:nth-child(even) td{background:#f4f8f6!important}
