@@ -67,7 +67,7 @@ for (const [theme, t] of [['light', light], ['dark', dark]]) {
   for (const [what, f, b, min] of PAIRS) {
     try {
       const bg = over(parse(b, t), parse('var(--bg)', t)), fg = over(parse(f, t), bg), r = ratio(fg, bg);
-      res.push({ theme, what, fg: f, bg: b, ratio: Math.round(r * 100) / 100, min, ok: r >= min });
+      res.push({ theme, what, fg: f, bg: b, ratio: Math.round(r * 100) / 100, min, ok: r >= Number(min) });
     } catch (e) { res.push({ theme, what, fg: f, bg: b, ratio: 0, min, ok: false, error: String(/** @type {Error} */ (e).message) }); }
   }
 }

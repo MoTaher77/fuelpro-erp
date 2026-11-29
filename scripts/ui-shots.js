@@ -59,7 +59,7 @@ fs.mkdirSync(out, { recursive: true });
       await page.waitForTimeout(350);
       const m = await page.evaluate((vw) => {
         const wide = [], small = [];
-        for (const el of document.querySelectorAll('main#main *, .top *, .bottom *')) {
+        for (const el of Array.from(document.querySelectorAll('main#main *, .top *, .bottom *'))) {
           const b = el.getBoundingClientRect(); if (!b.width || !b.height) continue;
           const st = getComputedStyle(el); if (st.visibility === 'hidden') continue;
           // inside a horizontal scroller (tables) it may be wider: only the page itself must not scroll sideways

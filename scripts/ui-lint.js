@@ -148,7 +148,7 @@ if (process.argv.includes('--sync-v2')) {
 /* ---- report ---- */
 if (process.argv.includes('--update-baseline')) {
   // only ever lowers the frozen counts (a file that got cleaner); it never raises them
-  const next = { arabic: Object.fromEntries(Object.entries(now).map(([f, n]) => [f, Math.min(n, base.arabic[f] ?? n)]).filter(([, n]) => n > 0)) };
+  const next = { arabic: Object.fromEntries(Object.entries(now).map(([f, n]) => [f, Math.min(n, base.arabic[f] ?? n)]).filter(([, n]) => Number(n) > 0)) };
   fs.writeFileSync(basePath, JSON.stringify(next, null, 2) + '\n');
 }
 const by = {}; for (const v of out) by[v.rule] = (by[v.rule] || 0) + 1;
