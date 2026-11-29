@@ -12,6 +12,8 @@
    7. spacing    — a gap / padding / margin between 3 and 48 px that is not 4 / 8 / 12 / 16 / 24 / 32 / 48 (1–2 px hairline
                    nudges and larger layout offsets such as the phone bar's clearance are geometry, not rhythm)
    8. radius     — a corner radius in px that is not 8 / 12 / 99
+   9. motion     — an animation or transition longer than 300 ms (loops that never end — skeleton shimmer, live pulse,
+                   spinners, background drift — and the toast's own countdown bar are not motion between states)
    Screen CSS = public/app.css and v2/packages/ui/src/style.css, minus `@media print` blocks. Printed documents (print.css)
    follow docs/PRINT-CHECKLIST.md (pt sizes, physical page boxes) and are checked by scripts/print-check.js.
    Usage: node scripts/ui-lint.js [--json] [--update-baseline]   exit 1 on any violation */
@@ -87,6 +89,10 @@ for (const f of SCREEN_CSS) {
   for (const m of css.matchAll(/(border-(?:[a-z-]*-)?radius\s*):\s*([^;}]+)/g)) {
     if (inAny(print, m.index)) continue;
     for (const n of m[2].matchAll(/([\d.]+)px/g)) if (!RADII.has(Number(n[1]))) { add('radius', f, lineOf(css, m.index), m[0].trim()); break; }
+  }
+  for (const m of css.matchAll(/(?<![\w-])(animation|transition)(?:-duration)?\s*:\s*([^;}]+)/g)) {
+    if (inAny(print, m.index) || /infinite|toastBar/.test(m[2])) continue;
+    for (const part of m[2].split(',')) { const t = /(?:^|\s)(\d*\.?\d+)(ms|s)\b/.exec(part); if (t && (t[2] === 's' ? Number(t[1]) * 1000 : Number(t[1])) > 300) { add('motion', f, lineOf(css, m.index), m[0].trim().slice(0, 80)); break; } }
   }
 }
 
