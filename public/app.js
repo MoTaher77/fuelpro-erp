@@ -102,7 +102,7 @@ window.FPFMT = (function () {
     'au.user.create': ['إضافة مستخدم', 'User added', 'Utilisateur ajouté'], 'au.user.update': ['تعديل مستخدم', 'User updated', 'Utilisateur modifié'], 'au.user.signout': ['إخراج مستخدم من كل الأجهزة', 'User signed out everywhere', 'Utilisateur déconnecté partout'], 'au.user.password': ['تغيير كلمة مرور', 'Password changed', 'Mot de passe changé'],
     'au.tank.create': ['إضافة خزان', 'Tank added', 'Cuve ajoutée'], 'au.pump.create': ['إضافة مضخة', 'Pump added', 'Pompe ajoutée'], 'au.fuel.create': ['إضافة وقود', 'Fuel added', 'Carburant ajouté'], 'au.customer.create': ['إضافة عميل', 'Customer added', 'Client ajouté'],
     'au.station.create': ['إضافة محطة', 'Station added', 'Station ajoutée'], 'au.org.register': ['إنشاء الحساب', 'Account created', 'Compte créé'],
-    kb: ['اختصارات لوحة المفاتيح', 'Keyboard shortcuts', 'Raccourcis clavier'], kbKey: ['المفتاح', 'Key', 'Touche'], kbDoes: ['ما يفعله', 'What it does', 'Action'],
+    crumbs: ['مسار التنقل', 'Breadcrumb', 'Fil d’Ariane'], kb: ['اختصارات لوحة المفاتيح', 'Keyboard shortcuts', 'Raccourcis clavier'], kbKey: ['المفتاح', 'Key', 'Touche'], kbDoes: ['ما يفعله', 'What it does', 'Action'],
     kbSave: ['حفظ النموذج الذي تكتب فيه', 'Save the form you are typing in', 'Enregistrer le formulaire en cours'], kbPrint: ['طباعة المستند أو الشاشة', 'Print the document or the screen', 'Imprimer le document ou l’écran'],
     kbClose: ['إغلاق النافذة أو القائمة', 'Close the dialog or the menu', 'Fermer la fenêtre ou le menu'], kbSearch: ['الانتقال إلى البحث', 'Go to the search box', 'Aller à la recherche'],
     kbNew: ['إدخال جديد: أول حقل في النموذج', 'New entry: the first field of the form', 'Nouvelle saisie : premier champ du formulaire'], kbNext: ['الحقل التالي (في آخر حقل: حفظ)', 'Next field (on the last one: save)', 'Champ suivant (au dernier : enregistrer)'],
@@ -118,7 +118,7 @@ window.FPFMT = (function () {
   const P = (() => {
     let o = {}; try { o = JSON.parse(localStorage.getItem('prefs') || '{}'); } catch {}
     const nav = (navigator.language || 'en').slice(0, 2);
-    return { lang: LANGS.includes(o.lang) ? o.lang : (LANGS.includes(nav) ? nav : 'en'), unit: UNITS[o.unit] ? o.unit : 'L', cal: o.cal === 'islamic-umalqura' ? o.cal : 'gregory', nums: o.nums === 'arab' ? 'arab' : 'latn', theme: ['light', 'dark'].includes(o.theme) ? o.theme : 'system', palette: PALETTES.includes(o.palette) ? o.palette : 'royal' };
+    return { lang: LANGS.includes(o.lang) ? o.lang : (LANGS.includes(nav) ? nav : 'en'), unit: UNITS[o.unit] ? o.unit : 'L', cal: o.cal === 'islamic-umalqura' ? o.cal : 'gregory', nums: o.nums === 'arab' ? 'arab' : 'latn', theme: ['light', 'dark'].includes(o.theme) ? o.theme : 'system', palette: PALETTES.includes(o.palette) && (o.palette !== 'royal' || o.pal43) ? o.palette : 'emerald', pal43: true };   // 0.43 (ADR-43): emerald & gold is the house look; «royal», the old default, moves to it once — a palette chosen after that stays
   })();
   const savePrefs = () => { try { localStorage.setItem('prefs', JSON.stringify(P)); } catch {} };
   const li = () => LANGS.indexOf(P.lang);
@@ -260,9 +260,10 @@ window.FPFMT = (function () {
     const me = await api('GET', '/api/me'); S.user = me.user; S.stations = me.stations; S.perms = me.perms || [];
     if (!S.sid || !S.stations.find(s => s.id === S.sid)) S.sid = S.stations[0] && S.stations[0].id;
     S.st = S.stations.find(s => s.id === S.sid);
-    [S.fuels, S.tanks, S.pumps, S.customers] = await Promise.all([api('GET', sp('/fuels')), api('GET', sp('/tanks')), api('GET', sp('/pumps')), api('GET', sp('/customers'))]);
+    let brand;   // the letterhead (name, activity, logo) heads the menu as it heads the printed pages: fetched with the rest, so the menu never changes after it is drawn
+    [S.fuels, S.tanks, S.pumps, S.customers, brand] = await Promise.all([api('GET', sp('/fuels')), api('GET', sp('/tanks')), api('GET', sp('/pumps')), api('GET', sp('/customers')), api('GET', '/api/brand').catch(() => null)]);
+    if (brand) S.brand = brand;
     S.salesDate = S.salesDate || todayIso(); S.expMonth = S.expMonth || todayIso().slice(0, 7);
-    if (window.FP && window.FP.loadBrand) window.FP.loadBrand();
   }
 
   /* ---------- shell ---------- */
@@ -426,7 +427,8 @@ window.FPFMT = (function () {
     if (location.hash !== '#' + S.tab) history.replaceState(null, '', '#' + S.tab);
     const link = (k) => h('a', { href: '#' + k, 'aria-current': S.tab === k ? 'page' : null, onclick: closeMenu }, icon(k), h('span', null, T(k)));
     const side = h('aside', { class: 'side', 'aria-label': T('menu') },
-      h('div', { class: 'brand' }, h('div', { class: 'mark' }, icon('sales', 22)), h('div', null, 'FuelPro', h('small', null, T('tagline2')))),
+      h('div', { class: 'brand' }, h('div', { class: 'name' }, (S.brand && S.brand.name) || (S.st && S.st.name) || 'FuelPro', h('small', null, (S.brand && S.brand.activity) || T('tagline2'))),
+        S.brand && S.brand.logo ? h('img', { class: 'mark logo', src: S.brand.logo, alt: '' }) : h('div', { class: 'mark' }, icon('sales', 22))),
       NAV.map(([g, items]) => navGroup(g, items.map(([k]) => k).filter(k => tabs.includes(k)), link)));
     const scrim = h('div', { class: 'scrim', onclick: closeMenu });
     const openMenu = () => { side.classList.add('open'); scrim.classList.add('open'); };
@@ -443,7 +445,8 @@ window.FPFMT = (function () {
       document.body.append(a2); a2.click(); setTimeout(() => { URL.revokeObjectURL(a2.href); a2.remove(); }, 1000); };
     const top = h('div', { class: 'top' },
       h('button', { class: 'iconbtn menubtn', 'aria-label': T('menu'), onclick: openMenu }, icon('menu')),
-      h('h1', null, T(S.tab), h('span', { class: 'muted small' }, ' · ', S.st ? S.st.name : '')),
+      h('div', { class: 'ttl' }, (() => { const g = (NAV.find(([, items]) => items.some(([k]) => k === S.tab)) || [])[0]; return g ? h('nav', { class: 'crumbs', 'aria-label': T('crumbs') }, h('span', null, T(g)), h('span', { 'aria-hidden': 'true' }, ' / '), h('span', { 'aria-current': 'page' }, T(S.tab))) : null; })(),
+        h('h1', null, T(S.tab), h('span', { class: 'muted small' }, ' · ', S.st ? S.st.name : ''))),
       h('div', { class: 'tools' },
         S.stations.length > 1 && h('select', { id: 'stSel', class: 'compact', 'aria-label': T('station'), onchange: guard(async (e) => { S.sid = +e.target.value; await loadBase(); render(); }) }, S.stations.map(s => h('option', { value: s.id, selected: s.id === S.sid }, s.name))),
         cd('report.read') ? h('button', { id: 'bell', class: 'iconbtn bell', 'aria-label': T('alerts'), title: T('alerts'), onclick: () => window.FP.showAlerts && window.FP.showAlerts() }, icon('bell'), h('span', { id: 'bellN', class: 'bell-n' })) : null,
@@ -501,7 +504,7 @@ window.FPFMT = (function () {
     const pct = t.capacity_ml ? Math.round(t.level_ml * 1000 / t.capacity_ml) / 10 : 0, dsl = /ديزل|diesel|gasoil|gazole|سولار/i.test(t.fuel_name || '');
     const low = t.min_ml > 0 ? t.level_ml <= t.min_ml : pct < 20;
     return h('div', { class: 'tankbox' },
-      h('div', { class: 'tankviz' + (dsl ? ' dsl' : '') + (low ? ' low' : ''), role: 'img', 'aria-label': `${t.name} ${pct}%` }, h('div', { class: 'liquid', 'data-h': Math.min(100, pct) }), h('div', { class: 'shine' }), h('div', { class: 'pct' }, nfmt(0).format(pct) + '%')),
+      h('div', { class: 'tankviz' + (dsl ? ' dsl' : '') + (low ? ' low' : ''), role: 'img', 'aria-label': `${t.name} ${pct}%` }, h('div', { class: 'liquid', 'data-h': Math.min(100, pct) }), h('div', { class: 'shine' }), h('div', { class: 'pct' }, h('b', null, nfmt(0).format(pct) + '%'))),
       h('b', null, t.name), h('div', { class: 'muted' }, t.fuel_name, ' · ', vol(t.level_ml, 0)), h('div', { class: 'muted' }, T('of'), ' ', vol(t.capacity_ml, 0)),
       t.days_left != null ? h('div', { class: 'muted' }, T('daysLeft', { n: nfmt(1).format(t.days_left) })) : null, low ? h('span', { class: 'low-pill' }, T('low')) : null);
   };

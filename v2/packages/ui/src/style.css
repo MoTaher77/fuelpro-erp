@@ -71,7 +71,7 @@
   --grad:linear-gradient(180deg,#46c09e 0%,#3fb896 100%);--hero:radial-gradient(120% 140% at 100% 0%,#0d4a3b 0%,#062e25 50%,#020c09 100%);--viz-1:#3fb896;--viz-2:#c9a65a;--viz-3:#6f93c9;--viz-ly:#5b6c66;--viz-grid:#182924;
   --age-0:#3d3118;--age-1:#6b5424;--age-2:#a3843f;--age-3:#c9a65a;--age-4:#e3c98a;color-scheme:dark}
 * { box-sizing: border-box }
-body { margin: 0; background: var(--bg); color: var(--ink); font: var(--fs-15)/var(--lh) var(--font) }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 700 var(--fs-15)/var(--lh) var(--font) }   /* bold, as the M7 statements (ADR-43) */
 .num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: var(--z-sticky) }
 .brand { display: flex; gap: 12px; align-items: baseline } .brand b { color: var(--accent); font-size: var(--fs-17) }
@@ -100,10 +100,10 @@ input:focus-visible, select:focus-visible { outline: 0 }
 .btn.link { background: none; border: 0; color: var(--bad); padding: 4px 8px; min-height: 0 }
 .btn.busy::after { content: ''; display: inline-block; width: 12px; height: 12px; margin-inline-start: 8px; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px }
 .muted { color: var(--muted) } .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0 0 12px } .kv dt { color: var(--muted) } .kv dd { margin: 0; text-align: end } .strong { font-weight: 700; color: var(--accent) }
-.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px } table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-13) } th, td { padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); text-align: start; white-space: nowrap }
-td { height: var(--row); vertical-align: middle } tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--surface2) 55%, transparent) } tbody tr:hover td { background: color-mix(in srgb, var(--gold) 6%, transparent) }
-tbody tr:last-child td { border-bottom: 0 } tfoot td { background: var(--surface2); font-weight: 700; border-top: 1px solid var(--line2) }
-th { position: sticky; top: 0; background: var(--surface2); color: var(--muted); font-weight: 700; font-size: var(--fs-13) } tr.void td { color: var(--muted); text-decoration: line-through } tr.void td:last-child { text-decoration: none }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px } table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-15); font-weight: 700 } th, td { padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); border-inline-end: 1px solid var(--line); text-align: start; white-space: nowrap }
+td { height: var(--row); vertical-align: middle } tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--surface2) 55%, transparent) } tbody tr:hover td { background: color-mix(in srgb, var(--accent) 5%, var(--surface)) } th:last-child, td:last-child { border-inline-end: 0 }
+tbody tr:last-child td { border-bottom: 0 } tfoot td { background: var(--surface2); font-weight: 700; border-top: 2px solid var(--gold) }
+th { position: sticky; top: 0; background: var(--surface2); color: var(--accent); font-weight: 700; font-size: var(--fs-13); border-bottom-color: var(--line2) } tr.void td { color: var(--muted); text-decoration: line-through } tr.void td:last-child { text-decoration: none }
 .toasts { position: fixed; inset-inline: 0; bottom: 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; z-index: var(--z-toast) }
 .toast { background: var(--ink); color: var(--bg); padding: 12px 16px; border-radius: 8px; box-shadow: var(--shadow-lg); animation: rise var(--dur) var(--ease) } .toast.err { background: var(--bad); color: var(--on-bad) }
 .boot { padding: 30vh 16px; text-align: center; color: var(--muted) } .boot.err { color: var(--bad) }
