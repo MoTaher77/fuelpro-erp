@@ -202,3 +202,5 @@ body.p2-measure #print.p2-r80{width:75mm}body.p2-measure #print.p2-r58{width:53m
 /* nothing that must be read whole is cut by a page end; column titles repeat on every page (scripts/print-check.js «split») */
 #print.p2 .sig2,#print.p2 .words,#print.p2 .words2,#print.p2 .grand2,#print.p2 .void-stamp,#print.p2 .rc-void,#print.p2 .stamp2,#print.p2 tfoot,#print.p2 tbody.tot,#print.p2 .xtiles,#print.p2 tbody tr{break-inside:avoid}
 #print.p2 thead{display:table-header-group}
+/* figures in neighbouring columns never touch (box report, daily report) */
+#print.p2 .t2 td.num,#print.p2 .t2 th.num,#print.p2 .t2 td.n,#print.p2 .t2 th.n{padding-inline-start:4mm}

@@ -1,5 +1,5 @@
 'use strict';
-/* global document */   // used inside page.evaluate (runs in the browser)
+/* global document, Image */   // used inside page.evaluate (runs in the browser)
 /* Visual regression of the design system (docs/UI-AUDIT.md): one gallery page holds every component in its states — buttons
    (primary, secondary, danger, small, disabled, busy), fields (empty, filled, error with its message, focused), a table (zebra,
    numbers, a voided row, totals), pills, tabs, a toast and a dialog — styled by the real public/app.css and print.css.

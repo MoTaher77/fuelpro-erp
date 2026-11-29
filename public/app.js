@@ -142,7 +142,7 @@ window.FPFMT = (function () {
   const ddec = () => (S.st.disp_dec ?? S.st.cur_dec);   // digits shown (amounts may be stored more precisely)
   /* amounts are shown as plain figures (the currency is in the column head / the station's base currency), like a printed ledger */
   const money = (v) => { const d = dec(), dd = Math.min(ddec(), d); try { return FPFMT.nf(base() + '-u-nu-' + P.nums, { minimumFractionDigits: dd, maximumFractionDigits: dd }).format(v / Math.pow(10, d)); } catch { return String(v / Math.pow(10, d)); } };
-  const volNum = (ml, max = 2) => nfmt(max).format(ml / U().ml);
+  const volNum = (ml, max = 2) => FPFMT.nf(base() + '-u-nu-' + P.nums, { minimumFractionDigits: max, maximumFractionDigits: max }).format(ml / U().ml);   // fixed decimals: figures line up
   const vol = (ml, max = 2) => volNum(ml, max) + ' ' + uLbl();
   const volMl = (str) => { const n = parseDec(str, 3); return n == null ? null : Math.round(n * U().ml / 1000); };           // thousandths of the display unit -> ml
   const priceE4 = (str) => { const n = parseDec(str, dec() + 4); return n == null ? null : Math.round(n * 1000 / U().ml); };       // per display unit -> per litre

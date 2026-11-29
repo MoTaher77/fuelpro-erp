@@ -1,5 +1,10 @@
 # NEXT-TASK — where to resume
 
+## 2026-11-29 — 0.42.0 UI & print quality (branch `claude/wonderful-pascal-jfuqxu`, PR open)
+- Done: tokens + guards (`scripts/ui-lint.js` 9 rules, `scripts/contrast-check.js`, `scripts/ui-shots.js`, CI step), components on the scale in v1 and v2, keyboard/dialogs/unsaved guard (`public/app.js` «keyboard and dialogs»), CLS fix (`fitTables(main)` before first paint), voucher/journal print (original + copy, 4 signatures, stamp, VOID stamp), print-check `split` + `vchVoid`, visual gallery test, `docs/UI-AUDIT.md`, ADR-42, reviewer agent `.claude/agents/fuelpro-ui-critic.md`.
+- Open: KI-28 (997 legacy Arabic strings in code, frozen), KI-29 (v2 printed documents need a v2 dictionary first; A5/80 mm voucher, expense document, period-lock report; «voided by» name needs an API field).
+- Owner checks on the laptop / thermal printer: `docs/PRINT-CHECKLIST.md` § «0.42 vouchers».
+
 ## 2026-11-28 — 0.41.0 v2 phase 7 users & sign-in (branch `claude/wonderful-pascal-jfuqxu`, PR open)
 - Done: `auth.ts` + `totp.ts` (port of v1 auth/services/logins/totp), `Ctx.secrets` (`secrets-node.ts` scrypt + AES-GCM as v1, `secrets-web.ts` PBKDF2), migration 007, server cookie sessions + `x-fp` header, local editions with in-memory sessions, UI login / first run with owner password / «المستخدمون» / «حسابي» (QR from public/qr.js); parity on 3 engines (84 v2 tests); migrate-v1 `--with-logins`. KI-24 closed, ADR-41.
 - Open: password reset by e-mail (v1 has it), passkeys (ADR-37), a v1 database on the desktop edition (scrypt hashes cannot be checked by WebCrypto).

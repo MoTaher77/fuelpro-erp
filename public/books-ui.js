@@ -674,7 +674,7 @@
   };
   /* a voided document says so across the page, with the written reason and the day (B&W: outline only) */
   const voidStamp = (at, reason) => h('div', { class: 'void-stamp', role: 'note' }, h('b', null, T('p2.void'), P.lang !== 'en' ? ' / VOID' : ''),
-    reason ? h('span', null, T('p2.reason'), ': ', reason) : null, at ? h('span', null, T('p2.voidedAt'), ': ', h('bdi', { class: 'ltr-num' }, String(at).slice(0, 16).replace('T', ' '))) : null);
+    reason ? h('span', null, T('p2.reason'), ': ', reason) : null, at ? h('span', null, T('p2.voidedAt'), ': ', h('bdi', null, F.fdt(String(at)))) : null);   // stored in UTC, shown in the station's time
   const stampBox = () => h('div', { class: 'stamp2' }, h('span', null, T('stampArea')));
   F.printJournal = async (j) => {
     if (!S.brand) await loadBrand();
@@ -700,7 +700,7 @@
     const cu = sel('srCust', [['', T('all')], ...(S.customers || []).map(c => [c.id, c.name])], S.srCust || ''), q = h('input', { type: 'search', placeholder: T('srSearch'), value: S.srQ || '' });
     const out = h('div', { class: 'stack' }); let r = null;
     /* on screen: the first 300 bills, then «show more / show all»; totals, printing and the PDF always use every bill */
-    const STEP = 300; let showN = STEP;
+    const STEP = matchMedia('(max-width:600px)').matches ? 60 : 300; let showN = STEP;   // fewer rows at a time on the phone
     const qs = () => `from=${from.value}&to=${to.value}${fu.value ? '&fuel_id=' + fu.value : ''}${pt.value ? '&pay_type=' + pt.value : ''}${cu.value ? '&customer_id=' + cu.value : ''}${q.value.trim() ? '&q=' + encodeURIComponent(q.value.trim()) : ''}`;
     const tbl = (forPrint) => h('div', { class: forPrint ? 'tw-print' : 'tw' }, h('table', { class: 'stmt' },
       h('thead', null, h('tr', null, [T('billNo'), T('date'), T('fuel'), T('pumps'), T('qty'), T('price', { u: F.uLbl() }), T('cashSales'), T('creditSales'), T('total'), T('grossProfit'), forPrint ? null : ''].filter(x => x !== null).map((x, i) => h('th', { class: i >= 4 && i <= 9 ? 'num' : '' }, x)))),
