@@ -509,6 +509,7 @@ window.FP_I18N = {
   'err.READINGS_POSTED': ['هذه القراءات مرحّلة. ألغِ الترحيل أولاً', 'These readings are posted. Undo the posting first', 'Ces relevés sont reportés. Annulez d’abord le report'],
   'err.ALREADY_CANCELLED': ['هذه القراءات ملغاة من قبل', 'These readings are already cancelled', 'Ces relevés sont déjà annulés'],
   'err.COUNTER_TAKEN': ['هذا الرقم والعداد لمضخة أخرى فعّالة', 'Another active pump has this machine and counter number', 'Une autre pompe active a ce numéro de pompe et de compteur'],
+  'err.SALE_IN_POSTING': ['هذا البيع جزء من ترحيل مبيعات المحطة. ألغِ الترحيل كله من «أرشيف المحطة»', 'This sale belongs to a daily posting. Undo the posting from the station archive', 'Cette vente fait partie d’un report journalier. Annulez le report dans les archives'],
   'au.pump.update': ['تعديل مضخة', 'Pump changed', 'Pompe modifiée'], 'au.readings.create': ['قراءات مكائن', 'Meter readings', 'Relevés des compteurs'],
   'au.readings.cancel': ['إلغاء قراءات', 'Readings cancelled', 'Relevés annulés'], 'au.posting.create': ['ترحيل مبيعات المحطة', 'Daily posting', 'Report journalier'],
   'au.posting.void': ['إلغاء ترحيل', 'Posting undone', 'Report annulé'],

@@ -192,3 +192,26 @@ test('readings and postings: permissions and isolation', async () => {
   ok(await cashier.post(`${s.p}/readings`, { client_id: cid(), date: day(0), lines: [{ pump_id: s.p2, curr_ml: L(5010) }] }), 201);
   fail(await cashier.post(`${s.p}/readings/${r.id}/cancel`, { reason: 'mine' }), 403, 'FORBIDDEN');
 });
+
+test('review fixes: a posting sale is undone only with its posting; a void never moves a meter under readings; reserved ids; limit on booked amounts', async () => {
+  const s = await station();
+  ok(await read(s, day(0), [{ pump_id: s.p1, curr_ml: L(1100) }]), 201);
+  const d = ok(await post(s, day(0), [{ customer_id: s.c1, quantity_ml: L(30) }]), 201);
+  fail(await s.c.post(`${s.p}/sales/${d.sales[0].id}/void`, { reason: 'one line' }), 409, 'SALE_IN_POSTING');
+  /* an ordinary sale, then readings after it: voiding that sale would move the meter under the readings */
+  const sale = ok(await s.c.post(`${s.p}/sales`, { client_id: cid(), pump_id: s.p2, quantity_ml: L(10) }), 201);
+  ok(await read(s, day(0), [{ pump_id: s.p2, curr_ml: L(5100) }]), 201);
+  fail(await s.c.post(`${s.p}/sales/${sale.id}/void`, { reason: 'typo' }), 409, 'READINGS_PENDING');
+  fail(await s.c.post(`${s.p}/sales`, { client_id: 'post-1-1', pump_id: s.p1, quantity_ml: L(5) }), 400, 'VALIDATION');
+  fail(await s.c.post(`${s.p}/pumps`, { name: 'dup', tank_id: s.tank, machine_no: 1, counter_no: 2 }), 409, 'COUNTER_TAKEN');
+  ok(await s.c.post(`${s.p}/postings/${d.id}/void`, { reason: 'whole posting' }));
+  assert.equal(ok(await s.c.get(`${s.p}/readings?status=pending`)).length, 2);
+  await integrity(s);
+});
+
+test('a split credit line is checked against the limit with the amounts actually booked', async () => {
+  const s = await station();
+  ok(await read(s, day(0), [{ pump_id: s.p1, curr_ml: 1_000_003 }, { pump_id: s.p2, curr_ml: 5_000_004 }]), 201);
+  ok(await s.c.patch(`${s.p}/customers/${s.c1}`, { credit_limit: 8 }));
+  fail(await post(s, day(0), [{ customer_id: s.c1, quantity_ml: 7 }]), 409, 'CREDIT_LIMIT');   // 3 ml + 4 ml book 4 + 5 = 9 > 8
+});

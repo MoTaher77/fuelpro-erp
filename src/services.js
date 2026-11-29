@@ -292,6 +292,7 @@ function createPump(db, user, sid, b) {
   const machineIn = V.int(b.machine_no, 'machine_no', { min: 1, max: 9999, optional: true }), counter = V.int(b.counter_no ?? 1, 'counter_no', { min: 1, max: 9 });
   return tx(db, () => {
     const machine = machineIn ?? 1 + (db.prepare('SELECT MAX(machine_no) m FROM pumps WHERE station_id=?').get(sid).m || 0);   // a new machine unless told
+    if (db.prepare('SELECT 1 FROM pumps WHERE station_id=? AND active=1 AND machine_no=? AND counter_no=?').get(sid, machine, counter)) throw conflict('COUNTER_TAKEN', 'Another active pump already has this machine and counter number');
     const id = Number(db.prepare('INSERT INTO pumps(station_id,name,tank_id,fuel_id,meter_ml,machine_no,counter_no) VALUES(?,?,?,?,?,?,?)').run(sid, V.str(b.name, 'name', { max: 60 }), tank.id, tank.fuel_id, meter, machine, counter).lastInsertRowid);
     audit(db, user, sid, 'pump.create', 'pump', id, { meter_ml: meter, machine_no: machine, counter_no: counter }); return { id };
   });
@@ -352,6 +353,7 @@ function createSale(db, user, sid, b) {
   need(user, 'sale.create'); V.obj(b, 'body');
   const st = station(db, user, sid);
   const clientId = V.str(b.client_id, 'client_id', { min: 8, max: 64 });
+  if (clientId.startsWith('post-')) throw bad('VALIDATION', 'client_id must not start with «post-» (kept for the daily posting)');
   const payType = V.oneOf(b.pay_type || 'cash', 'pay_type', ['cash', 'credit']);
   const date = resolveDate(st, user, b.date);
   const pumpId = V.int(b.pump_id, 'pump_id', { min: 1 });
@@ -443,8 +445,15 @@ function voidRow(db, user, sid, table, id, reason, perm, undo, { expectJournal =
     return { ok: true };
   });
 }
-function voidSale(db, user, sid, id, reason) {
+/** opts.fromPosting: called by readings.voidPosting, which undoes a whole daily posting (its sales may not be voided one by one,
+    and it puts the meters back under the readings itself). */
+function voidSale(db, user, sid, id, reason, opts = {}) {
+  if (!opts.fromPosting) {
+    const s0 = db.prepare('SELECT posting_id FROM sales WHERE id=? AND station_id=?').get(id, sid);
+    if (s0 && s0.posting_id) throw conflict('SALE_IN_POSTING', 'This sale belongs to a daily posting; undo the posting from the station archive', { posting_id: s0.posting_id });
+  }
   return voidRow(db, user, sid, 'sales', id, reason, 'sale.void', (s) => {
+    if (!opts.fromPosting) { const p0 = db.prepare('SELECT meter_ml FROM pumps WHERE id=?').get(s.pump_id); if (p0.meter_ml === s.close_ml) assertNoPendingReadings(db, s.pump_id); }
     const t = db.prepare('SELECT * FROM tanks WHERE id=?').get(s.tank_id);
     const back = Math.min(s.quantity_ml, t.capacity_ml - t.level_ml), value = back === s.quantity_ml ? s.cogs : Number(divRound(BigInt(s.cogs) * BigInt(back), BigInt(s.quantity_ml)));
     const moved = back > 0 ? L.stockMove(db, t.id, { qty: back, value, kind: 'void', ref_type: 'sale', ref_id: s.id, date: s.business_date, user_id: user.id }) : 0;

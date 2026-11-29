@@ -92,8 +92,9 @@ function listReadings(db, user, sid, q) {
   need(user, 'read'); station(db, user, sid);
   const to = V.date(q.to, 'to', { optional: true }) || '9999-12-31', from = V.date(q.from, 'from', { optional: true }) || '0000-01-01';
   const status = q.status ? V.oneOf(q.status, 'status', ['pending', 'posted', 'partial', 'cancelled']) : null;
-  return db.prepare(`${READING_TOTALS} WHERE mr.station_id=? AND mr.business_date BETWEEN ? AND ? GROUP BY mr.id ORDER BY mr.business_date DESC, mr.id DESC LIMIT 500`).all(sid, from, to)
-    .map((r) => ({ ...r, status: readingStatus(r) })).filter((r) => !status || r.status === status);
+  const ST = `CASE WHEN mr.cancelled_at IS NOT NULL THEN 'cancelled' WHEN COUNT(l.posting_id)=0 THEN 'pending' WHEN COUNT(l.posting_id)=COUNT(l.id) THEN 'posted' ELSE 'partial' END`;   // = readingStatus
+  return db.prepare(`${READING_TOTALS} WHERE mr.station_id=? AND mr.business_date BETWEEN ? AND ? GROUP BY mr.id HAVING ? IS NULL OR ${ST}=? ORDER BY mr.business_date DESC, mr.id DESC LIMIT 500`).all(sid, from, to, status, status)
+    .map((r) => ({ ...r, status: readingStatus(r) }));
 }
 
 function getReadings(db, user, sid, id) {
@@ -176,12 +177,24 @@ function createPosting(db, user, sid, b) {
     const total = segs.reduce((s, x) => s + x.rem, 0), creditQty = credit.reduce((s, l) => s + l.qty, 0);
     if (creditQty > total) throw bad('CREDIT_EXCEEDS_TOTAL', 'The credit quantity exceeds the total quantity of the readings', { total_ml: total, credit_ml: creditQty });
 
+    /* the plan: a credit line goes on the first counter that still holds its whole quantity; only when none does is it split;
+       what is left on each counter is cash. Planned first, so the credit limit is checked on the amounts that will be booked. */
+    const plan = [], rem = new Map(segs.map((s) => [s, s.rem]));
+    for (const l of credit) {
+      const whole = segs.find((s) => rem.get(s) >= l.qty);
+      if (whole) { plan.push({ seg: whole, qty: l.qty, line: l }); rem.set(whole, rem.get(whole) - l.qty); continue; }
+      let left = l.qty;
+      for (const s of segs) { if (!left) break; const take = Math.min(left, rem.get(s)); if (take > 0) { plan.push({ seg: s, qty: take, line: l }); rem.set(s, rem.get(s) - take); left -= take; } }
+    }
+    for (const s of segs) if (rem.get(s) > 0) plan.push({ seg: s, qty: rem.get(s), line: null });
+    for (const p of plan) p.money = saleMoney(st, p.qty, price);
+
     /* customers: active, and within their credit limit with everything this posting puts on them */
     const due = new Map();
-    for (const l of credit) {
-      const c = scoped(db, 'customers', l.customer_id, sid, 'Customer');
+    for (const p of plan.filter((x) => x.line)) {
+      const c = scoped(db, 'customers', p.line.customer_id, sid, 'Customer');
       if (!c.active) throw conflict('CUSTOMER_INACTIVE', 'This customer is not active', { customer: c.name });
-      const d = due.get(c.id) || { c, gross: 0 }; d.gross += saleMoney(st, l.qty, price).gross; due.set(c.id, d);
+      const d = due.get(c.id) || { c, gross: 0 }; d.gross += p.money.gross; due.set(c.id, d);
     }
     for (const { c, gross } of due.values()) if (c.credit_limit > 0) { const bal = customerBalance(db, c.id); if (bal + gross > c.credit_limit) throw conflict('CREDIT_LIMIT', 'This sale exceeds the customer credit limit', { customer: c.name, balance: bal, credit_limit: c.credit_limit, sale: gross }); }
 
@@ -196,20 +209,12 @@ function createPosting(db, user, sid, b) {
       .run(sid, clientId, no, date, fuelId, price, ref, note, user.id).lastInsertRowid);
 
     let n = 0, creditAmount = 0, cashAmount = 0;
-    const book = (seg, qty, payType, custId, bill, lineNote) => {
-      const open = seg.cursor, close = open + qty; seg.cursor = close; seg.rem -= qty;
-      const money = saleMoney(st, qty, price);
-      bookSale(db, user, st, { clientId: `post-${pid}-${++n}`, pump: seg.pump, date, qty, open, close, priceE4: price, money, payType, custId, shift, note: lineNote, ref: String(no), bill, postingId: pid });
-      return money.gross;
-    };
-    /* a credit line goes on the first counter that still holds its whole quantity; only when none does is it split */
-    for (const l of credit) {
-      const whole = segs.find((s) => s.rem >= l.qty);
-      if (whole) { creditAmount += book(whole, l.qty, 'credit', l.customer_id, l.bill, l.note); continue; }
-      let left = l.qty;
-      for (const s of segs) { if (!left) break; const take = Math.min(left, s.rem); if (take > 0) { creditAmount += book(s, take, 'credit', l.customer_id, l.bill, l.note); left -= take; } }
+    for (const p of plan) {   /* sales on one counter follow each other: each opens where the previous one closed */
+      const seg = p.seg, open = seg.cursor, close = open + p.qty; seg.cursor = close;
+      bookSale(db, user, st, { clientId: `post-${pid}-${++n}`, pump: seg.pump, date, qty: p.qty, open, close, priceE4: price, money: p.money, payType: p.line ? 'credit' : 'cash',
+        custId: p.line ? p.line.customer_id : null, shift, note: p.line ? p.line.note : null, ref: String(no), bill: p.line ? p.line.bill : null, postingId: pid });
+      if (p.line) creditAmount += p.money.gross; else cashAmount += p.money.gross;
     }
-    for (const s of segs) if (s.rem > 0) cashAmount += book(s, s.rem, 'cash', null, null, null);
     for (const s of segs) if (s.cursor !== s.end) throw new Error('posting: counter allocation does not end at the reading');   // cannot happen; guards the books
 
     db.prepare(`UPDATE meter_reading_lines SET posting_id=? WHERE id IN (${group.map(() => '?').join(',')})`).run(pid, ...group.map((g) => g.id));
@@ -263,7 +268,7 @@ function voidPosting(db, user, sid, id, reason) {
       const pump = db.prepare('SELECT * FROM pumps WHERE id=?').get(pumpId);
       if (pump.meter_ml !== close) throw conflict('LATER_SALES', 'This counter has later sales or postings; undo those first', { machine_no: pump.machine_no, counter_no: pump.counter_no, pump: pump.name });
     }
-    for (const s of sales) S.voidSale(db, user, sid, s.id, r);   // newest first: each puts its meter back to where it opened
+    for (const s of sales) S.voidSale(db, user, sid, s.id, r, { fromPosting: true });   // newest first: each puts its meter back to where it opened
     db.prepare('UPDATE meter_reading_lines SET posting_id=NULL WHERE posting_id=?').run(id);
     db.prepare("UPDATE daily_postings SET voided_at=datetime('now'), void_reason=?, void_by=? WHERE id=?").run(r, user.id, id);
     audit(db, user, sid, 'posting.void', 'daily_posting', id, { no: p.no, reason: r });
