@@ -856,7 +856,12 @@ kbd{display:inline-block;min-width:2.2em;padding:var(--sp-1) var(--sp-2);border:
   table[data-cards] td[data-label]::before{content:attr(data-label);flex:none;max-width:48%;color:var(--muted);font-size:var(--fs-13);text-align:start}
   table[data-cards] td:empty,table[data-cards] td[data-blank]{display:none!important}   /* an empty cell is not a line of the card */
   table[data-cards] td + td{border-top:1px dashed var(--line)}
+  [dir=rtl] table[data-cards] td:is(.ltr,.ltr-num){flex-direction:row-reverse}   /* a left-to-right figure keeps its title at the start */
+  table[data-cards] tr.card-cont{margin-top:calc(-1 * var(--sp-2) - 1px);border-top-style:dashed;border-start-start-radius:0;border-start-end-radius:0}
+  table[data-cards] tr:has(+ tr.card-cont){border-end-start-radius:0;border-end-end-radius:0}
 }
+@media (max-width:600px){ .card > .row.between{row-gap:var(--sp-2)} .card > .row.between > .row{flex-basis:100%} }   /* an entry's buttons on their own line */
+@media (max-width:480px){ .bars{gap:var(--sp-1)} }
 
 /* small phones: the dashboard's four figures two by two (icon above the figure), so the tanks stay near the top */
 @media (max-width:480px){

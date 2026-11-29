@@ -48,7 +48,7 @@
         r.moves.map(x => [x.doc_type || T('src.' + x.source), h('span', { class: 'ltr-num' }, x.ref || ''), x.box_name || '', h('span', null, x.party_name || x.account_name, x.party_name ? h('small', { class: 'muted' }, ' · ' + x.account_name) : null), h('span', { class: 'small' }, x.memo || ''),
           x.amount_in ? h('b', { class: 'ok' }, nf(x.amount_in)) : '', x.amount_out ? h('b', { class: 'bad' }, nf(x.amount_out)) : '']),
         [span(5, T('total')), nf(t.receipts), nf(t.payments)], forPrint));
-      if (r.expenses.length) parts.push(h('h3', { class: 'xh' }, T('exp')), grid([[T('category')], [T('note')], [T('amount'), 1]], r.expenses.map(e => [T('cat.' + e.category), e.memo || '', nf(e.amount)]), [span(2, T('total')), nf(t.expenses)], forPrint));
+      if (r.expenses.length) parts.push(h('h3', { class: 'xh' }, T('exp')), grid([[T('category')], [T('note')], [T('amount'), 1]], r.expenses.map(e => [T('cat.' + e.category), F.memoText(e.memo), nf(e.amount)]), [span(2, T('total')), nf(t.expenses)], forPrint));
       if (r.deliveries.length) parts.push(h('h3', { class: 'xh' }, T('pur')), grid([[T('docNo')], [T('supplierCol')], [T('fuel')], [T('qty'), 1], [T('total'), 1]], r.deliveries.map(x => [x.ref || '', x.supplier_name || '', x.fuel_name, volNum(x.quantity_ml, 2), nf(x.total)]), [span(4, T('total')), nf(t.deliveries)], forPrint));
       if (r.boxes.length) parts.push(h('h3', { class: 'xh' }, T('box')), grid([[T('code')], [T('boxCol')], [T('openingBal'), 1], [T('moneyIn'), 1], [T('moneyOut'), 1], [T('closingBal'), 1]],
         r.boxes.map(b => [h('span', { class: 'ltr-num' }, b.code), h('span', null, b.name_ar, b.fc ? h('small', { class: 'muted' }, ` · ${nf0(b.fc.closing)} ${b.currency}`) : null), nf(b.opening), b.debit ? nf(b.debit) : '', b.credit ? nf(b.credit) : '', h('b', null, nf(b.closing))]), null, forPrint));
@@ -211,7 +211,7 @@
     const shown = () => js.filter(j => !ty.value || (j.doc_type || T('src.' + j.source)) === ty.value);
     /* on screen: the first STEP entries, then «show more / show all» — a month can hold 2,000+ lines, and laying out that many rows
        took seconds on a phone. The totals still count every entry, and the printed book always holds all of them. */
-    const STEP = matchMedia('(max-width:600px)').matches ? 40 : 150; let showN = STEP;   // the phone shows fewer entries at a time: a long ledger opens fast there too
+    const STEP = matchMedia('(max-width:600px)').matches ? 25 : 150; let showN = STEP;   // the phone shows fewer entries at a time: a long ledger opens fast there too
     const tbl = (forPrint) => { const list = shown(); let td = 0; const hn = list.some(j => j.lines.some(l => l.memo));
       for (const j of list) for (const l of j.lines) td += l.debit;
       const body = (forPrint ? list : list.slice(0, showN)).flatMap((j, n) => {

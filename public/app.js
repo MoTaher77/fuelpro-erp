@@ -533,7 +533,7 @@ window.FPFMT = (function () {
       main.append(h('div', { class: 'grid2' },
         sec(T('tanks'), d.tanks.length ? h('div', { class: 'tanks' }, d.tanks.map(tankViz)) : h('p', { class: 'muted' }, T('addFirst'))),
         sec(T('last7'), h('div', { class: 'bars' }, series.map(x => { const i = h('i'); i.style.height = Math.max(1.5, Math.round(x.gross * 100 / max)) + '%';
-          return h('div', { class: x.date === d.today ? 'today' : null, 'data-tip': `${fdate(x.date)} · ${money(x.gross)} · ${vol(x.qty_ml, 0)}` }, h('b', null, x.gross ? nfmt(1).format(x.gross / Math.pow(10, dec()) / 1000) : ''), i, h('span', null, dtf({ day: 'numeric', month: 'numeric' }).format(new Date(x.date + 'T12:00:00Z')))); })))));
+          return h('div', { class: x.date === d.today ? 'today' : null, 'data-tip': `${fdate(x.date)} · ${money(x.gross)} · ${vol(x.qty_ml, 0)}` }, h('b', null, x.gross ? nfmt(matchMedia('(max-width:480px)').matches ? 0 : 1).format(x.gross / Math.pow(10, dec()) / 1000) : ''), i, h('span', null, dtf({ day: 'numeric', month: 'numeric' }).format(new Date(x.date + 'T12:00:00Z')))); })))));
       if (recent.length) main.append(sec(T('recentSales'), h('div', { class: 'feed' }, recent.map((s, i) => { const it = h('div', { class: 'it' }, h('div', { class: 'dot ' + s.pay_type }, icon('sales', 18)),
         h('div', { class: 'grow' }, h('b', null, s.pump_name, ' · ', s.fuel_name), h('div', { class: 'muted small' }, ftime(s.created_at), ' · ', vol(s.quantity_ml, 0), s.customer_name ? ' · ' + s.customer_name : '')),
         s.voided_at ? h('span', { class: 'struck' }, money(s.gross)) : h('span', { class: 'amt' }, money(s.gross))); it.style.setProperty('--i', i); return it; }))));
@@ -721,6 +721,7 @@ window.FPFMT = (function () {
     if (titles.length < 5 || t.querySelector('tbody input, tbody select, tbody textarea')) { delete t.dataset.cards; return; }
     const taken = [];
     [...t.tBodies, ...(t.tFoot ? [t.tFoot] : [])].forEach(sec => [...sec.rows].forEach((r) => { const ri = r.rowIndex; let c = 0;
+      r.classList.toggle('card-cont', !!(taken[ri] && taken[ri][0]));   // a line under a spanning cell (the rest of one journal entry) joins the card above
       for (const cell of r.cells) { while (taken[ri] && taken[ri][c]) c++;
         for (let dr = 0; dr < (cell.rowSpan || 1); dr++) for (let dc = 0; dc < (cell.colSpan || 1); dc++) (taken[ri + dr] ||= [])[c + dc] = true;
         if ((cell.colSpan || 1) === 1 && titles[c]) cell.dataset.label = titles[c]; else delete cell.dataset.label;
@@ -875,6 +876,8 @@ window.FPFMT = (function () {
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
   /* shared toolkit for the ERP views in erp.js (which calls FP.boot() once it has registered its views) */
   var F_STMT = (...a) => window.FP.partyStatement && window.FP.partyStatement(...a);
-  window.FP = { h, T, D, P, S, api, sp, guard, toast, field, sel, table, stat, sec, modal, askReason, voidBtn, refresh, render, loadBase, cd, money, vol, volNum, volMl, parseDec, dec,
+  /* a memo the server wrote as a bare category code («other», «maint», «rent»…) reads as its word (display only) */
+  const memoText = (m) => { const k = 'cat.' + String(m ?? '').trim(); return D[k] ? T(k) : (m || ''); };
+  window.FP = { h, T, D, P, S, api, sp, guard, toast, field, sel, table, stat, sec, modal, askReason, voidBtn, refresh, render, loadBase, cd, money, vol, volNum, volMl, parseDec, dec, memoText,
     fdate, fdt, ftime, todayIso, num, volFree: (ml) => priceFree(ml), priceShow, priceE4, uLbl, nfmt, dtf, csv, printNode, fitTables, icon, VIEWS, boot, countUp, statN, tankViz, animateIn };
 })();
