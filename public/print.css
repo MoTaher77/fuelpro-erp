@@ -203,4 +203,5 @@ body.p2-measure #print.p2-r80{width:75mm}body.p2-measure #print.p2-r58{width:53m
 #print.p2 .sig2,#print.p2 .words,#print.p2 .words2,#print.p2 .grand2,#print.p2 .void-stamp,#print.p2 .rc-void,#print.p2 .stamp2,#print.p2 tfoot,#print.p2 tbody.tot,#print.p2 .xtiles,#print.p2 tbody tr{break-inside:avoid}
 #print.p2 thead{display:table-header-group}
 /* figures in neighbouring columns never touch (box report, daily report) */
-#print.p2 .t2 td.num,#print.p2 .t2 th.num,#print.p2 .t2 td.n,#print.p2 .t2 th.n{padding-inline-start:4mm}
+#print.p2 .t2 td.num,#print.p2 .t2 th.num,#print.p2 .t2 td.n,#print.p2 .t2 th.n,#print.p2 .t2 td.f-num,#print.p2 .t2 th.f-num{padding-inline-start:4mm}
+#print.p2 .t2.t2 td + td,#print.p2 .t2.t2 th + th,#print.p2 .t2.dense.dense td + td,#print.p2 .t2.dense.dense th + th{padding-inline-start:3.5mm}   /* every column keeps a gutter from the one before, even in dense tables (class doubled to outrank «.t2.dense td») */

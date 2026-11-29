@@ -674,7 +674,7 @@
   };
   /* a voided document says so across the page, with the written reason and the day (B&W: outline only) */
   const voidStamp = (at, reason) => h('div', { class: 'void-stamp', role: 'note' }, h('b', null, T('p2.void'), P.lang !== 'en' ? ' / VOID' : ''),
-    reason ? h('span', null, T('p2.reason'), ': ', reason) : null, at ? h('span', null, T('p2.voidedAt'), ': ', h('bdi', null, F.fdt(String(at)))) : null);   // stored in UTC, shown in the station's time
+    reason ? h('span', null, T('p2.reason'), ': ', reason) : null, at ? h('span', null, T('p2.voidedAt'), ': ', h('bdi', null, (() => { try { return new Intl.DateTimeFormat(P.lang + '-u-nu-' + P.nums, { timeZone: S.st.timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(String(at).replace(' ', 'T') + 'Z')); } catch { return String(at); } })())) : null);   // stored in UTC, shown in the station's time
   const stampBox = () => h('div', { class: 'stamp2' }, h('span', null, T('stampArea')));
   F.printJournal = async (j) => {
     if (!S.brand) await loadBrand();

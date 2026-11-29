@@ -2,7 +2,7 @@
 
 ## 2026-11-29 — 0.42.0 UI & print quality (branch `claude/wonderful-pascal-jfuqxu`, PR open)
 - Done: tokens + guards (`scripts/ui-lint.js` 9 rules, `scripts/contrast-check.js`, `scripts/ui-shots.js`, CI step), components on the scale in v1 and v2, keyboard/dialogs/unsaved guard (`public/app.js` «keyboard and dialogs»), CLS fix (`fitTables(main)` before first paint), voucher/journal print (original + copy, 4 signatures, stamp, VOID stamp), print-check `split` + `vchVoid`, visual gallery test, `docs/UI-AUDIT.md`, ADR-42, reviewer agent `.claude/agents/fuelpro-ui-critic.md`.
-- Open: KI-28 (997 legacy Arabic strings in code, frozen), KI-29 (v2 printed documents need a v2 dictionary first; A5/80 mm voucher, expense document, period-lock report; «voided by» name needs an API field).
+- Open: KI-28 (997 legacy Arabic strings in code, frozen), KI-30 (reviewer 6–8/10: phone ledgers, server memos in English, litre precision), KI-29 (v2 printed documents need a v2 dictionary first; A5/80 mm voucher, expense document, period-lock report; «voided by» name needs an API field).
 - Owner checks on the laptop / thermal printer: `docs/PRINT-CHECKLIST.md` § «0.42 vouchers».
 
 ## 2026-11-28 — 0.41.0 v2 phase 7 users & sign-in (branch `claude/wonderful-pascal-jfuqxu`, PR open)
