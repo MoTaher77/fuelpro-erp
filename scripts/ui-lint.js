@@ -4,7 +4,7 @@
    Rules
    1. colour     — a hex / rgb() / hsl() colour written outside a token block (:root and its dark-theme twins) in screen CSS
    2. physical   — margin-left/right, padding-left/right, left:/right:, border-left/right, float, text-align:left/right in screen CSS
-   3. font-size  — a size outside the scale 12 / 13 / 15 / 17 / 20 / 24 / 30 px (or var(--fs-*)) in screen CSS
+   3. font-size  — a size outside the scale 13 / 15 / 17 / 20 / 24 / 30 px (or var(--fs-*)) in screen CSS
    4. arabic     — Arabic text in code outside the dictionaries (only NEW occurrences fail: legacy counts are frozen in
                    scripts/ui-lint-baseline.json and may only go down)
    5. i18n       — a dictionary entry without all three languages, or a T('key') with no entry
@@ -14,6 +14,13 @@
    8. radius     — a corner radius in px that is not 8 / 12 / 99
    9. motion     — an animation or transition longer than 300 ms (loops that never end — skeleton shimmer, live pulse,
                    spinners, background drift — and the toast's own countdown bar are not motion between states)
+  10. motion-prop — a transition or a @keyframes step that moves anything but transform / opacity (no width, height, colour…:
+                   the browser then repaints on every frame instead of only compositing)
+  11. font-family — a face named anywhere but the font tokens (--font, --text, --title) and @font-face (ADR-43)
+  12. italic     — italic outside a document title (the M7 statements use it for the title only)
+  13. font-file  — a licensed (Microsoft / Monotype …) font file in the repository, or an open one without its LICENSE file
+  14. motion-file — @keyframes outside public/motion.css, or v2's verbatim copy of it differs
+  15. print-colour — a printed colour outside the printed palette (black, white, greys, and the house emerald / gold / ivory)
    Screen CSS = public/app.css and v2/packages/ui/src/style.css, minus `@media print` blocks. Printed documents (print.css)
    follow docs/PRINT-CHECKLIST.md (pt sizes, physical page boxes) and are checked by scripts/print-check.js.
    Usage: node scripts/ui-lint.js [--json] [--update-baseline]   exit 1 on any violation */
@@ -24,8 +31,9 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 const rel = (p) => path.relative(ROOT, p).replace(/\\/g, '/');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
-const SCREEN_CSS = ['public/app.css', 'v2/packages/ui/src/style.css'];
-const SCALE = new Set([12, 13, 15, 17, 20, 24, 30]);
+const SCREEN_CSS = ['public/app.css', 'v2/packages/ui/src/style.css', ...(fs.existsSync(path.join(ROOT, 'public/motion.css')) ? ['public/motion.css'] : [])];
+const PRINT_CSS = ['public/print.css', 'v2/packages/ui/src/print.css'];
+const SCALE = new Set([13, 15, 17, 20, 24, 30]);
 const out = [];
 const add = (rule, file, line, msg) => out.push({ rule, file, line, msg });
 
@@ -91,8 +99,54 @@ for (const f of SCREEN_CSS) {
     for (const n of m[2].matchAll(/([\d.]+)px/g)) if (!RADII.has(Number(n[1]))) { add('radius', f, lineOf(css, m.index), m[0].trim()); break; }
   }
   for (const m of css.matchAll(/(?<![\w-])(animation|transition)(?:-duration)?\s*:\s*([^;}]+)/g)) {
-    if (inAny(print, m.index) || /infinite|toastBar/.test(m[2])) continue;
+    if (inAny(print, m.index) || /infinite|toast-bar/.test(m[2])) continue;
     for (const part of m[2].split(',')) { const t = /(?:^|\s)(\d*\.?\d+)(ms|s)\b/.exec(part); if (t && (t[2] === 's' ? Number(t[1]) * 1000 : Number(t[1])) > 300) { add('motion', f, lineOf(css, m.index), m[0].trim().slice(0, 80)); break; } }
+  }
+}
+
+/* ---- 10–13: quiet motion, one face, italic for titles only, no licensed font files (ADR-43) ---- */
+const MOVE_OK = new Set(['transform', 'opacity', 'visibility', 'translate', 'scale', 'rotate', 'none']);
+function selectorAt(css, i) { const open = css.lastIndexOf('{', i), close = css.lastIndexOf('}', open); return css.slice(close + 1, open).trim(); }
+for (const f of [...SCREEN_CSS, ...PRINT_CSS]) {
+  const css = stripComments(read(f)), isPrint = PRINT_CSS.includes(f), print = isPrint ? [[0, css.length]] : blocks(css, /@media\s+print\b/g);
+  const faces = blocks(css, /@font-face\s*\{/g), frames = blocks(css, /@keyframes\s+[\w-]+\s*\{/g);
+  if (!isPrint) {
+    for (const m of css.matchAll(/(?<![\w-])transition(?:-property)?\s*:\s*([^;}]+)/g)) {
+      if (inAny(print, m.index)) continue;
+      for (const part of m[1].split(/,(?![^(]*\))/)) {
+        const first = part.replace(/!important/, '').trim().split(/\s+/)[0];
+        const prop = /^[\d.]+m?s$|^var\(|^cubic|^ease|^linear|^step/.test(first) ? 'all' : first;
+        if (!MOVE_OK.has(prop)) { add('motion-prop', f, lineOf(css, m.index), m[0].trim().slice(0, 90)); break; }
+      }
+    }
+    for (const [a, b] of frames) {
+      const body = css.slice(css.indexOf('{', a) + 1, b - 1), bad = [...body.matchAll(/(?<![\w-])([a-z-]+)\s*:/g)].map((x) => x[1]).filter((p) => !MOVE_OK.has(p));
+      if (bad.length) add('motion-prop', f, lineOf(css, a), css.slice(a, css.indexOf('{', a)).trim() + ' animates ' + [...new Set(bad)].join(', '));
+    }
+  }
+  for (const m of css.matchAll(/(?<![\w-])font-family\s*:\s*([^;}]+)/g)) {
+    if (inAny(faces, m.index)) continue;
+    if (!/^(var\(--(font|text|title)\)|inherit|initial|unset)\s*(!important)?$/.test(m[1].trim())) add('font-family', f, lineOf(css, m.index), m[0].trim().slice(0, 90));
+  }
+  for (const m of css.matchAll(/(?<![\w-])font\s*:\s*([^;}]+)/g)) {
+    if (inAny(faces, m.index)) continue;
+    if (!/(var\(--(font|text|title)\)|inherit)\s*(!important)?$/.test(m[1].trim())) add('font-family', f, lineOf(css, m.index), m[0].trim().slice(0, 90));
+  }
+  for (const m of css.matchAll(/(?<![\w-])(font-style\s*:\s*italic|font\s*:[^;}]*\bitalic\b)/g)) {
+    if (inAny(faces, m.index)) continue;
+    if (!/title/.test(selectorAt(css, m.index))) add('italic', f, lineOf(css, m.index), selectorAt(css, m.index).slice(0, 60) + ' { ' + m[0].trim() + ' }');
+  }
+}
+{
+  const PROPRIETARY = /^(arial|ariblk|times|tahoma|segoe|calibri|cambria|candara|consola|constan|corbel|verdana|georgia|trebuc|cour|comic|impact|simp|trado|majalla|andlso|arabtype|dubai|micross|sakkal|aldhabi|urdtype|msyh|helvetica|futura|frutiger|myriad|gill)/i;
+  let files = [];
+  try { files = require('child_process').execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n'); }
+  catch { const walk = (d) => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).forEach((e) => { if (e.name === 'node_modules' || e.name.startsWith('.')) return; const p = d ? d + '/' + e.name : e.name; if (e.isDirectory()) walk(p); else files.push(p); }); walk(''); }
+  for (const p of files.filter((x) => /\.(ttf|otf|ttc|woff2?|eot)$/i.test(x))) {
+    const base = path.basename(p).toLowerCase(), dir = path.dirname(p);
+    if (PROPRIETARY.test(base)) { add('font-file', p, 1, 'a licensed font file may not be shipped (use local() — ADR-43)'); continue; }
+    const lic = fs.existsSync(path.join(ROOT, dir)) ? fs.readdirSync(path.join(ROOT, dir)).filter((n) => /^LICENSE-.+\.txt$/i.test(n)).map((n) => n.slice(8, -4).toLowerCase()) : [];
+    if (!lic.some((l) => base.startsWith(l))) add('font-file', p, 1, 'no LICENSE-<family>.txt next to it');
   }
 }
 
@@ -130,10 +184,29 @@ for (const f of CODE.filter((x) => x.startsWith('public/'))) for (const m of rea
 for (const k of used) if (!D[k]) add('i18n', 'public', 0, `T('${k}') has no dictionary entry`);
 
 /* ---- 6: same tokens in v1 and v2 ---- */
-const t1 = tokens(stripComments(read('public/app.css'))), t2 = tokens(stripComments(read('v2/packages/ui/src/style.css')));
+const MOTION_MARK = '/* ---- motion: verbatim from public/motion.css ---- */\n';
+const t1 = tokens(stripComments(read('public/app.css') + '\n' + read('public/motion.css'))), t2 = tokens(stripComments(read('v2/packages/ui/src/style.css')));
 for (const kind of new Set([...Object.keys(t1), ...Object.keys(t2)])) {
   const a = t1[kind] || {}, b = t2[kind] || {};
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (a[k] !== b[k]) add('tokens', 'app.css ↔ v2 style.css', 0, `${kind} ${k}: ${a[k] ?? '(missing)'} ≠ ${b[k] ?? '(missing)'}`);
+}
+
+/* ---- 15: printed colours come from the printed palette (black and white first; ADR-43) ---- */
+{
+  const PRINT_OK = new Set(['#14201c', '#59635e', '#0a4d3c', '#0f6b53', '#b08d3c', '#7a5f22', '#f3eee2', '#faf7f0', '#f5eedd', '#f7f5ef', '#6f7672', '#d2c7af', '#e6dfcf', '#e2eee8', '#9e2f26', '#875807', '#1d6b45']);
+  const grey = (h) => { h = h.slice(1); if (h.length === 3) h = [...h].map((c) => c + c).join(''); return h.length === 6 && h.slice(0, 2) === h.slice(2, 4) && h.slice(2, 4) === h.slice(4, 6); };
+  for (const f of ['public/app.css', ...PRINT_CSS]) {
+    const css = stripComments(read(f)), zones = PRINT_CSS.includes(f) ? [[0, css.length]] : blocks(css, /@media\s+print\b/g);
+    for (const m of css.matchAll(/#[0-9a-fA-F]{3,8}\b/g)) { const h = m[0].toLowerCase(); if (inAny(zones, m.index) && !grey(h) && !PRINT_OK.has(h)) add('print-colour', f, lineOf(css, m.index), h + ' is not in the printed palette'); }
+  }
+}
+
+/* ---- 14: one motion file: v2 carries public/motion.css verbatim at the end of style.css; @keyframes live nowhere else ---- */
+{
+  const v = read('v2/packages/ui/src/style.css'), at = v.indexOf(MOTION_MARK);
+  if (at < 0 || v.slice(at + MOTION_MARK.length) !== read('public/motion.css')) add('motion-file', 'v2/packages/ui/src/style.css', 0, 'the copy of public/motion.css differs (node scripts/ui-lint.js --sync-v2)');
+  for (const [f, text] of [['public/app.css', read('public/app.css')], ['v2/packages/ui/src/style.css', at < 0 ? v : v.slice(0, at)]])
+    for (const m of stripComments(text).matchAll(/@keyframes\s+([\w-]+)/g)) add('motion-file', f, lineOf(text, m.index), `@keyframes ${m[1]} belongs in public/motion.css`);
 }
 
 /* ---- --sync-v2: copy the token blocks of app.css into v2's style.css (between its markers) ---- */
@@ -141,8 +214,10 @@ if (process.argv.includes('--sync-v2')) {
   const app = read('public/app.css'), i = app.indexOf(':root{'), k = app.indexOf('\n:root[data-theme=dark]{'), end = app.indexOf('color-scheme:dark}', k) + 'color-scheme:dark}'.length;
   const f = 'v2/packages/ui/src/style.css', v = read(f), mark = '/* ---- tokens: verbatim from public/app.css ---- */\n';
   const a = v.indexOf(mark) + mark.length, b = v.indexOf('color-scheme:dark}', v.indexOf(':root[data-theme=dark]{', a)) + 'color-scheme:dark}'.length;
-  fs.writeFileSync(path.join(ROOT, f), v.slice(0, a) + app.slice(i, end) + v.slice(b));
-  console.log('v2 tokens synced from public/app.css'); process.exit(0);
+  let next = v.slice(0, a) + app.slice(i, end) + v.slice(b);
+  const at = next.indexOf(MOTION_MARK); next = (at < 0 ? next.replace(/\s*$/, '\n') : next.slice(0, at)) + MOTION_MARK + read('public/motion.css');
+  fs.writeFileSync(path.join(ROOT, f), next);
+  console.log('v2 tokens and motion synced from public/app.css and public/motion.css'); process.exit(0);
 }
 
 /* ---- report ---- */

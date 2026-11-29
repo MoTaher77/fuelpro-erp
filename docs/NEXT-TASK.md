@@ -1,5 +1,10 @@
 # NEXT-TASK — where to resume
 
+## 2026-11-29 — 0.43.0 one face & deeper emerald/gold (branch `claude/v2-phase4`, PR open)
+- Done: ADR-43 font stack (local Arial → Arimo + Noto Sans Arabic → system-ui), palette, `public/motion.css` (+ v2 copy), components (ruled tables 15 px bold, quiet buttons, letterhead in the menu, breadcrumb), M7-style print, guards (font-family, italic, motion-prop, motion-file, font-file; print-check other-fonts + Arabic page numbers), `docs/palette.html`, reviewer rounds (UI-AUDIT §9).
+- Owner to check on the laptop: PRINT-CHECKLIST «0.43» (Arial look vs an old M7 statement — KI-31, phone size — KI-32).
+- Open: KI-28 (legacy Arabic strings), KI-29 (v2 printed documents), KI-30/KI-33 (phone ledgers as cards, server memos in English, screen date format, voided-row shrink), ui-lint does not yet check colours inside app.css `@media print` blocks.
+
 ## 2026-11-29 — 0.42.0 UI & print quality (branch `claude/wonderful-pascal-jfuqxu`, PR open)
 - Done: tokens + guards (`scripts/ui-lint.js` 9 rules, `scripts/contrast-check.js`, `scripts/ui-shots.js`, CI step), components on the scale in v1 and v2, keyboard/dialogs/unsaved guard (`public/app.js` «keyboard and dialogs»), CLS fix (`fitTables(main)` before first paint), voucher/journal print (original + copy, 4 signatures, stamp, VOID stamp), print-check `split` + `vchVoid`, visual gallery test, `docs/UI-AUDIT.md`, ADR-42, reviewer agent `.claude/agents/fuelpro-ui-critic.md`.
 - Open: KI-28 (997 legacy Arabic strings in code, frozen), KI-30 (reviewer 6–8/10: phone ledgers, server memos in English, litre precision), KI-29 (v2 printed documents need a v2 dictionary first; A5/80 mm voucher, expense document, period-lock report; «voided by» name needs an API field).

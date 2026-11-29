@@ -1,69 +1,82 @@
 /* v2 screens: the SAME design tokens as v1 (public/app.css — copied verbatim; scripts/ui-lint.js fails if they differ),
    with the system dark mode and the manual one (data-theme on <html>). Components follow v1's look on the scales. */
 /* the same self-hosted font files as v1 public/fonts (OFL, fontsource 5.3.0); Arabic and Latin subsets */
-@font-face { font-family: 'IBM Plex Sans Arabic'; src: url(fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2) format('woff2'); font-weight: 400; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; }
-@font-face { font-family: 'IBM Plex Sans Arabic'; src: url(fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2) format('woff2'); font-weight: 600 700; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; }
-@font-face { font-family: 'IBM Plex Sans Arabic'; src: url(fonts/ibm-plex-sans-arabic-latin-400-normal.woff2) format('woff2'); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
-@font-face { font-family: 'IBM Plex Sans Arabic'; src: url(fonts/ibm-plex-sans-arabic-latin-600-normal.woff2) format('woff2'); font-weight: 600 700; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
+/* ---- FuelPro font (ADR-43): the face of the old M7 statements — Arial, bold — in three layers ----
+   1. «FP Sans»: the machine's own Arial (Windows has it with its Arabic: an exact match), by every name it goes by.
+   2. «FP Sans Open», kept here for machines without Arial (phones, Linux, the v2 Android app): Arimo for Latin and figures
+      (Arial's widths and heights to the unit, SIL OFL) and Noto Sans Arabic for Arabic (SIL OFL, scaled so its letters stand
+      as tall as Arimo's capitals), both with Arial's vertical metrics so a line is as high whichever face draws it.
+   The bold italic of the titles: Arial's own on Windows; elsewhere the browser slants the bold, Latin and Arabic alike
+   (an italic face for Latin alone would send the Arabic of a title to another font).
+   3. system-ui, sans-serif. Licences: public/fonts/LICENSE-*.txt, docs/EXTERNAL-RESOURCES.md. */
+@font-face{font-family:'FP Sans';font-weight:400;font-style:normal;font-display:block;src:local('Arial'),local('ArialMT'),local('Arial Regular')}
+@font-face{font-family:'FP Sans';font-weight:700;font-style:normal;font-display:block;src:local('Arial Bold'),local('Arial-BoldMT')}
+@font-face{font-family:'FP Sans';font-weight:700;font-style:italic;font-display:block;src:local('Arial Bold Italic'),local('Arial-BoldItalicMT')}
+@font-face{font-family:'FP Sans Open';font-weight:400;font-style:normal;font-display:block;src:url(fonts/arimo-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;ascent-override:90.5%;descent-override:21.2%;line-gap-override:3.3%}
+@font-face{font-family:'FP Sans Open';font-weight:700;font-style:normal;font-display:block;src:url(fonts/arimo-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;ascent-override:90.5%;descent-override:21.2%;line-gap-override:3.3%}
+@font-face{font-family:'FP Sans Open';font-weight:400;font-style:normal;font-display:block;src:url(fonts/noto-sans-arabic-arabic-400-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC;size-adjust:93%;ascent-override:90.5%;descent-override:21.2%;line-gap-override:3.3%}
+@font-face{font-family:'FP Sans Open';font-weight:700;font-style:normal;font-display:block;src:url(fonts/noto-sans-arabic-arabic-700-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC;size-adjust:93%;ascent-override:90.5%;descent-override:21.2%;line-gap-override:3.3%}
 /* ---- tokens: verbatim from public/app.css ---- */
 :root{
-  --bg:#f3efe6;--bg2:#ebe4d6;--surface:#fffdf9;--surface2:#f8f4ec;--glass:rgba(255,253,249,.78);
-  --ink:#13211d;--muted:#5f6862;--line:#e4dccb;--line2:#d6cbb4;
-  --accent:#0c6b55;--accent2:#14a07f;--accent-ink:#fff;--accent-soft:#dff0e8;
-  --gold:#b0832f;--gold2:#e2bd6c;--gold-soft:#f6ead0;
-  --bad:#b4372c;--ok:#1b7f4d;--warn:#9a6305;
+  --bg:#faf7f0;--bg2:#f3eee2;--surface:#fffdf8;--surface2:#f6f2e8;--glass:rgba(255,253,248,.84);
+  --ink:#14201c;--muted:#59635e;--line:#e6dfcf;--line2:#d2c7af;
+  --accent:#0a4d3c;--accent2:#0f6b53;--accent-ink:#fffdf8;--accent-soft:#e2eee8;
+  --gold:#b08d3c;--gold2:#d4b46a;--gold-soft:#f5eedd;
+  --bad:#9e2f26;--ok:#1d6b45;--warn:#875807;
   /* roles: gold that must read on light paper (icons, badges, focus ring), text on an error fill, the border that shows a field */
-  --gold-strong:#8a611a;--on-bad:#fff;--field-line:color-mix(in srgb,var(--muted) 78%,var(--surface));
-  --side1:#0d2a24;--side2:#061613;--side-ink:#e4f0eb;--side-muted:#8db3a8;--side-active:rgba(226,189,108,.12);
-  --shadow:0 1px 1px rgba(40,30,10,.04),0 6px 24px -8px rgba(40,30,10,.14);
-  --shadow-lg:0 2px 4px rgba(40,30,10,.05),0 24px 48px -16px rgba(40,30,10,.28);
-  --grad:linear-gradient(135deg,#0c6b55 0%,#14a07f 100%);
-  --grad-gold:linear-gradient(135deg,#a9782a 0%,#e2bd6c 55%,#b0832f 100%);
-  --hero:radial-gradient(120% 140% at 100% 0%,#1a8a6c 0%,#0c4d40 45%,#06201b 100%);
-  --fuel-a:#16a383;--fuel-b:#0b6650;--dsl-a:#e2b45c;--dsl-b:#a87420;
-  --font:'IBM Plex Sans Arabic','Dubai','Segoe UI','Noto Sans Arabic',Tahoma,system-ui,sans-serif;
-  --ease:cubic-bezier(.2,.8,.2,1);color-scheme:light;
+  --gold-strong:#7a5f22;--on-bad:#fffdf8;--field-line:color-mix(in srgb,var(--muted) 76%,var(--surface));
+  --side1:#063a2d;--side2:#042a21;--side-ink:#eef5f1;--side-muted:#a3c3b7;--side-active:rgba(212,180,106,.14);
+  /* two shadows only: soft (cards, fields) and deep (dialogs, menus) */
+  --shadow:0 1px 2px rgba(20,32,28,.05),0 8px 24px -14px rgba(20,32,28,.16);
+  --shadow-lg:0 2px 6px rgba(20,32,28,.06),0 28px 56px -22px rgba(20,32,28,.32);
+  /* quiet fills: no shine, the same green from top to bottom with a breath of depth */
+  --grad:linear-gradient(180deg,#0d5a46 0%,#0a4d3c 100%);
+  --grad-gold:linear-gradient(180deg,var(--surface) 0%,var(--surface2) 100%);
+  --hero:radial-gradient(120% 140% at 100% 0%,#0f5a47 0%,#073d30 50%,#04241c 100%);
+  --fuel-a:#13775d;--fuel-b:#0a4d3c;--dsl-a:#7d6a3e;--dsl-b:#5a4b2a;
+  --font:'FP Sans','FP Sans Open',system-ui,sans-serif;
+  --ease:var(--ease-out);color-scheme:light;
   /* scales (docs/UI-AUDIT.md): type, space, radius, layers, table rows, motion */
-  --fs-12:12px;--fs-13:13px;--fs-15:15px;--fs-17:17px;--fs-20:20px;--fs-24:24px;--fs-30:30px;--lh:1.6;--lh-head:1.25;
+  --fs-13:13px;--fs-15:15px;--fs-17:17px;--fs-20:20px;--fs-24:24px;--fs-30:30px;--lh:1.6;--lh-head:1.25;
   --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--sp-6:32px;--sp-7:48px;
   --r-sm:8px;--r-md:12px;--r-pill:99px;
   --z-dropdown:10;--z-sticky:20;--z-modal:40;--z-toast:50;
   --row:40px;--row-dense:32px;
-  --dur-fast:160ms;--dur:200ms;--dur-slow:300ms;
+  --dur-fast:var(--dur-1);--dur:var(--dur-2);--dur-slow:var(--dur-3);
   /* charts & ageing (analytics), the dashboard hero */
-  --viz-1:#0f8a6c;--viz-2:#b0832f;--viz-3:#3b6fb6;--viz-ly:#a9a294;--viz-grid:#ece5d6;
-  --age-0:#f0dcae;--age-1:#dcb465;--age-2:#b0832f;--age-3:#86601c;--age-4:#5a3f0f;
-  --glow1:rgba(226,189,108,.35);--glow2:rgba(47,194,157,.35);--hero-ink2:#cfe3dc;--hero-ink3:#b9d3ca;--live:#5fe0bd;--scrim:rgba(4,12,10,.55);
+  --viz-1:#13775d;--viz-2:#b08d3c;--viz-3:#3d5f8c;--viz-ly:#a7a091;--viz-grid:#ece6d8;
+  --age-0:#efe2c2;--age-1:#d8bd7c;--age-2:#b08d3c;--age-3:#866a2a;--age-4:#5a4516;
+  --glow1:rgba(212,180,106,.22);--glow2:rgba(63,184,150,.20);--hero-ink2:#cfe3dc;--hero-ink3:#b9d3ca;--live:#5fe0bd;--scrim:rgba(4,12,10,.55);
   /* primitives: fixed colours the screens already used, named (theme-independent) */
   --black:#000;--blue-600:#3b6fb6;--emerald-100:#cfe3dc;--emerald-150:#c6ddd5;--emerald-200:#b9d3ca;--emerald-25:#f6fbf8;--emerald-25b:#f3f7f5;--emerald-300:#5fe0bd;--emerald-400:#2fc29d;--emerald-50:#dfeee7;--emerald-500:#14a07f;--emerald-700:#0c6b55;--emerald-800:#0b5a44;--emerald-950:#0d2a24;--gold-200:#f3d797;--gold-200b:#f3d98b;--gold-300:#e2bd6c;--gold-300b:#e0bf73;--gold-300c:#e3c07a;--gold-300d:#dcb766;--gold-50:#fbf3dc;--gold-500:#d4a73c;--gold-550:#c8962e;--gold-600:#b0832f;--gold-700:#8a611a;--gold-950:#2a1d04;--gold-ink:#1d1606;--gold-ink-2:#1e1606;--gray-500:#7f7f7f;--gray-600:#555;--gray-800:#333;--gray-950:#111;--night:#040c0a;--onyx-900:#1c1c20;--red-300:#f08a7b;--red-400:#e0786c;--red-650:#c2412d;--red-700:#b4372c;--rose-950:#3a1020;--sapphire-900:#13224a;--whatsapp:#25d366;--whatsapp-dark:#128c4a;--white:#ffffff}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){
-  --bg:#08110f;--bg2:#0c1916;--surface:#0f1c19;--surface2:#13231f;--glass:rgba(13,26,23,.72);
-  --ink:#eaf2ee;--muted:#93a69f;--line:#1f332e;--line2:#2b443d;
-  --accent:#2fc29d;--accent2:#5fe0bd;--accent-ink:#04201a;--accent-soft:#123a31;
-  --gold:#e2bd6c;--gold2:#f3d797;--gold-soft:#2c2614;
-  --bad:#ff8a7d;--ok:#5fd59a;--warn:#f0bf5a;
-  --gold-strong:#e2bd6c;--on-bad:#08110f;--field-line:color-mix(in srgb,var(--muted) 62%,var(--surface));
-  --side1:#0b1d19;--side2:#040b09;--side-active:rgba(226,189,108,.10);
-  --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 30px -12px rgba(0,0,0,.6);--shadow-lg:0 30px 60px -20px rgba(0,0,0,.75);
-  --grad:linear-gradient(135deg,#1aa583 0%,#4ad8b3 100%);--hero:radial-gradient(120% 140% at 100% 0%,#17705a 0%,#0a3a31 45%,#030d0b 100%);--viz-1:#1fa07e;--viz-2:#bb8c34;--viz-3:#5a8ce0;--viz-ly:#5d6f69;--viz-grid:#1c2e29;
-  --age-0:#4d3c1c;--age-1:#7d5f27;--age-2:#b88a38;--age-3:#d9ae5c;--age-4:#f0d08e;color-scheme:dark}}
+  --bg:#07120f;--bg2:#0a1814;--surface:#0c1a16;--surface2:#10221d;--glass:rgba(10,22,18,.8);
+  --ink:#ecf3ef;--muted:#9db0a8;--line:#1a2e28;--line2:#264038;
+  --accent:#3fb896;--accent2:#6fd3b4;--accent-ink:#04201a;--accent-soft:#0f3a2f;
+  --gold:#c9a65a;--gold2:#e3c98a;--gold-soft:#2a2312;
+  --bad:#f08a7e;--ok:#63c99a;--warn:#e6b45a;
+  --gold-strong:#e0c27a;--on-bad:#07120f;--field-line:color-mix(in srgb,var(--muted) 60%,var(--surface));
+  --side1:#051510;--side2:#020b08;--side-active:rgba(227,201,138,.10);
+  --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 30px -14px rgba(0,0,0,.65);--shadow-lg:0 30px 60px -22px rgba(0,0,0,.8);
+  --grad:linear-gradient(180deg,#46c09e 0%,#3fb896 100%);--hero:radial-gradient(120% 140% at 100% 0%,#0d4a3b 0%,#062e25 50%,#020c09 100%);--viz-1:#3fb896;--viz-2:#c9a65a;--viz-3:#6f93c9;--viz-ly:#5b6c66;--viz-grid:#182924;
+  --age-0:#3d3118;--age-1:#6b5424;--age-2:#a3843f;--age-3:#c9a65a;--age-4:#e3c98a;color-scheme:dark}}
 :root[data-theme=dark]{
-  --bg:#08110f;--bg2:#0c1916;--surface:#0f1c19;--surface2:#13231f;--glass:rgba(13,26,23,.72);
-  --ink:#eaf2ee;--muted:#93a69f;--line:#1f332e;--line2:#2b443d;
-  --accent:#2fc29d;--accent2:#5fe0bd;--accent-ink:#04201a;--accent-soft:#123a31;
-  --gold:#e2bd6c;--gold2:#f3d797;--gold-soft:#2c2614;
-  --bad:#ff8a7d;--ok:#5fd59a;--warn:#f0bf5a;
-  --gold-strong:#e2bd6c;--on-bad:#08110f;--field-line:color-mix(in srgb,var(--muted) 62%,var(--surface));
-  --side1:#0b1d19;--side2:#040b09;--side-active:rgba(226,189,108,.10);
-  --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 30px -12px rgba(0,0,0,.6);--shadow-lg:0 30px 60px -20px rgba(0,0,0,.75);
-  --grad:linear-gradient(135deg,#1aa583 0%,#4ad8b3 100%);--hero:radial-gradient(120% 140% at 100% 0%,#17705a 0%,#0a3a31 45%,#030d0b 100%);--viz-1:#1fa07e;--viz-2:#bb8c34;--viz-3:#5a8ce0;--viz-ly:#5d6f69;--viz-grid:#1c2e29;
-  --age-0:#4d3c1c;--age-1:#7d5f27;--age-2:#b88a38;--age-3:#d9ae5c;--age-4:#f0d08e;color-scheme:dark}
+  --bg:#07120f;--bg2:#0a1814;--surface:#0c1a16;--surface2:#10221d;--glass:rgba(10,22,18,.8);
+  --ink:#ecf3ef;--muted:#9db0a8;--line:#1a2e28;--line2:#264038;
+  --accent:#3fb896;--accent2:#6fd3b4;--accent-ink:#04201a;--accent-soft:#0f3a2f;
+  --gold:#c9a65a;--gold2:#e3c98a;--gold-soft:#2a2312;
+  --bad:#f08a7e;--ok:#63c99a;--warn:#e6b45a;
+  --gold-strong:#e0c27a;--on-bad:#07120f;--field-line:color-mix(in srgb,var(--muted) 60%,var(--surface));
+  --side1:#051510;--side2:#020b08;--side-active:rgba(227,201,138,.10);
+  --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 30px -14px rgba(0,0,0,.65);--shadow-lg:0 30px 60px -22px rgba(0,0,0,.8);
+  --grad:linear-gradient(180deg,#46c09e 0%,#3fb896 100%);--hero:radial-gradient(120% 140% at 100% 0%,#0d4a3b 0%,#062e25 50%,#020c09 100%);--viz-1:#3fb896;--viz-2:#c9a65a;--viz-3:#6f93c9;--viz-ly:#5b6c66;--viz-grid:#182924;
+  --age-0:#3d3118;--age-1:#6b5424;--age-2:#a3843f;--age-3:#c9a65a;--age-4:#e3c98a;color-scheme:dark}
 * { box-sizing: border-box }
-body { margin: 0; background: var(--bg); color: var(--ink); font: var(--fs-15)/var(--lh) var(--font) }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 700 var(--fs-15)/var(--lh) var(--font) }   /* bold, as the M7 statements (ADR-43) */
 .num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: var(--z-sticky) }
 .brand { display: flex; gap: 12px; align-items: baseline } .brand b { color: var(--accent); font-size: var(--fs-17) }
-.chip { font-size: 12px; padding: 4px 12px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); white-space: nowrap }
+.chip { font-size: 13px; padding: 4px 12px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); white-space: nowrap }
 .wrap { max-width: 1100px; margin: 0 auto; padding: 16px }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px } .grid > .tiles, .grid > .wide { grid-column: 1 / -1 }
 @media (max-width: 760px) { .grid { grid-template-columns: 1fr } }
@@ -73,7 +86,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: var(--fs-15)/v
 .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 12px; display: flex; flex-direction: column }
 .tile span { color: var(--muted); font-size: 13px } .tile b { font-size: var(--fs-20); text-align: end }
 .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; flex: 1; min-width: 0 } .field > span { font-size: 13px; color: var(--muted) }
-input, select { font: inherit; color: inherit; background: var(--surface2); border: 1px solid var(--field-line); border-radius: 12px; padding: 8px 12px; min-height: 46px; width: 100%; transition: border-color var(--dur-fast), box-shadow var(--dur-fast) }
+input, select { font: inherit; color: inherit; background: var(--surface2); border: 1px solid var(--field-line); border-radius: 12px; padding: 8px 12px; min-height: 46px; width: 100%; }
 input:hover, select:hover { border-color: var(--muted) }
 input:focus, select:focus { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent) }
 input[aria-invalid=true], select[aria-invalid=true] { border-color: var(--bad) }
@@ -81,27 +94,24 @@ input[aria-invalid=true], select[aria-invalid=true] { border-color: var(--bad) }
 input:focus-visible, select:focus-visible { outline: 0 }
 .row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap } .stack { display: flex; flex-direction: column }
 /* buttons as in v1: primary = the gradient (one per screen), secondary = ghost on the card, danger and link without a box */
-.btn { font: inherit; font-weight: 700; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 8px 24px; min-height: 46px; cursor: pointer; transition: transform var(--dur-fast) var(--ease), border-color var(--dur-fast), box-shadow var(--dur-fast) }
+.btn { font: inherit; font-weight: 700; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 8px 24px; min-height: 46px; cursor: pointer; transition:transform var(--dur-fast) var(--ease)}
 .btn:hover { border-color: var(--gold) } .btn:active { transform: scale(.98) }
 .btn.primary { background: var(--grad); border-color: transparent; color: var(--accent-ink); box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--accent) 80%, transparent) }
 .btn.primary:hover { transform: translateY(-1px) } .btn:disabled { opacity: .5; cursor: not-allowed; transform: none } .btn.busy { cursor: progress }
 .btn.link { background: none; border: 0; color: var(--bad); padding: 4px 8px; min-height: 0 }
 .btn.busy::after { content: ''; display: inline-block; width: 12px; height: 12px; margin-inline-start: 8px; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px }
-@keyframes spin { to { transform: rotate(360deg) } }
 .muted { color: var(--muted) } .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0 0 12px } .kv dt { color: var(--muted) } .kv dd { margin: 0; text-align: end } .strong { font-weight: 700; color: var(--accent) }
-.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px } table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-13) } th, td { padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); text-align: start; white-space: nowrap }
-td { height: var(--row); vertical-align: middle } tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--surface2) 55%, transparent) } tbody tr:hover td { background: color-mix(in srgb, var(--gold) 6%, transparent) }
-tbody tr:last-child td { border-bottom: 0 } tfoot td { background: var(--surface2); font-weight: 700; border-top: 1px solid var(--line2) }
-th { position: sticky; top: 0; background: var(--surface2); color: var(--muted); font-weight: 700; font-size: var(--fs-12) } tr.void td { color: var(--muted); text-decoration: line-through } tr.void td:last-child { text-decoration: none }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px } table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-15); font-weight: 700 } th, td { padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); border-inline-end: 1px solid var(--line); text-align: start; white-space: nowrap }
+td { height: var(--row); vertical-align: middle } tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--surface2) 55%, transparent) } tbody tr:hover td { background: color-mix(in srgb, var(--accent) 5%, var(--surface)) } th:last-child, td:last-child { border-inline-end: 0 }
+tbody tr:last-child td { border-bottom: 0 } tfoot td { background: var(--surface2); font-weight: 700; border-top: 2px solid var(--gold) }
+th { position: sticky; top: 0; background: var(--surface2); color: var(--accent); font-weight: 700; font-size: var(--fs-13); border-bottom-color: var(--line2) } tr.void td { color: var(--muted); text-decoration: line-through } tr.void td:last-child { text-decoration: none }
 .toasts { position: fixed; inset-inline: 0; bottom: 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; z-index: var(--z-toast) }
-.toast { background: var(--ink); color: var(--bg); padding: 12px 16px; border-radius: 8px; box-shadow: var(--shadow-lg); animation: up var(--dur) var(--ease) } .toast.err { background: var(--bad); color: var(--on-bad) }
-@keyframes up { from { transform: translateY(8px); opacity: 0 } }
+.toast { background: var(--ink); color: var(--bg); padding: 12px 16px; border-radius: 8px; box-shadow: var(--shadow-lg); animation: rise var(--dur) var(--ease) } .toast.err { background: var(--bad); color: var(--on-bad) }
 .boot { padding: 30vh 16px; text-align: center; color: var(--muted) } .boot.err { color: var(--bad) }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important } }
 .tabs { display: flex; gap: 8px; max-width: 1100px; margin: 12px auto 0; padding: 0 16px; overflow-x: auto }
 .tabs button { font: inherit; font-weight: 600; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 99px; padding: 8px 16px; cursor: pointer; white-space: nowrap }
 .tabs button:hover { color: var(--ink); border-color: var(--gold) }
-.tabs button[aria-selected=true] { background: var(--grad); border-color: transparent; color: var(--accent-ink) }
+.tabs button[aria-selected=true] { background: var(--accent-soft); border-color: var(--gold); color: var(--accent) }
 /* the phone: every control at least 44 × 44 px */
 @media (max-width: 760px) { .tabs button, .btn, .btn.link, .who .btn { min-height: 44px } .check { min-height: 44px } }
 .tile.tank .bar { height: 8px; border-radius: 99px; background: var(--surface2); border: 1px solid var(--line); margin: 8px 0 4px; overflow: hidden }
@@ -119,7 +129,7 @@ th { position: sticky; top: 0; background: var(--surface2); color: var(--muted);
 .paper .lh2-name { font-weight: 700; font-size: var(--fs-17); color: var(--accent) } .paper .lh2-act, .paper .lh2-ct, .paper .lh2-sub { color: var(--muted); font-size: 13px } .paper .lh2-ct { display: flex; gap: 12px }
 .paper .lh2-title { font-weight: 700; font-size: 17px } .paper .lh2-meta { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 4px 0 0; font-size: 13px } .paper .lh2-meta dt { color: var(--muted) } .paper .lh2-meta dd { margin: 0 }
 .paper .xtiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px }
-.paper .xtile { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column } .paper .xtile span { color: var(--muted); font-size: 12px } .paper .xtile b { font-size: var(--fs-15); text-align: end }
+.paper .xtile { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column } .paper .xtile span { color: var(--muted); font-size: 13px } .paper .xtile b { font-size: var(--fs-15); text-align: end }
 .paper .xtile.gold { background: var(--accent); border-color: var(--accent); color: var(--accent-ink) } .paper .xtile.gold span { color: inherit; opacity: .85 }
 .paper .xh { font-size: 15px; margin: 8px 0 0; color: var(--accent) }
 .paper .t2 td.n, .paper .t2 th.n { text-align: end } .paper .t2 .c { text-align: center } .paper .t2 td.d { white-space: normal; min-width: 160px }
@@ -132,3 +142,76 @@ th { position: sticky; top: 0; background: var(--surface2); color: var(--muted);
 .checks { gap: 16px } .checks .check { margin: 0 }
 .codes { background: var(--surface2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; font-size: 15px; line-height: 1.8 }
 .qr svg { display: block; background: var(--white); padding: 8px; border-radius: 8px }
+/* ---- motion: verbatim from public/motion.css ---- */
+/* FuelPro motion (ADR-43) — calm, sure and quick: nothing bounces, shines or asks to be looked at.
+   One file for v1 and v2 (v2/packages/ui/src/style.css holds a verbatim copy; scripts/ui-lint.js fails if they differ).
+   Rules kept by ui-lint: every @keyframes lives here, only transform and opacity move, nothing lasts more than 300 ms
+   (the dashboard's one-time count-up is 600 ms of text, not of layout). prefers-reduced-motion turns it all off. */
+:root{
+  --ease-out:cubic-bezier(0.16,1,0.3,1);--ease-in-out:cubic-bezier(0.65,0,0.35,1);
+  --dur-1:120ms;--dur-2:200ms;--dur-3:280ms;
+}
+
+/* ---- keyframes: transform and opacity only ---- */
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes fade-out{to{opacity:0}}
+@keyframes pop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes grow-x{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes fill-up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes float{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(30px,-40px) scale(1.08)}}
+@keyframes ripple{to{transform:scale(2.6);opacity:0}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes sheen{from{transform:translateX(-120%) skewX(-20deg)}to{transform:translateX(260%) skewX(-20deg)}}
+@keyframes shimmer{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@keyframes saved-pop{40%{transform:scale(1.03)}}
+@keyframes tick{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-5px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+@keyframes fe-in{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+@keyframes toast-bar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+
+/* ---- the screen changes (View Transitions, app.js viewTransition): the old page fades out in 120 ms and the new one in;
+   the title glides to its new text; the new screen's sections then rise 8 px one after another («reveal» below). The menu is
+   the same on both sides, so only the content seems to move. Without the API the sections' rise alone does it. ---- */
+::view-transition-old(root){animation:fade-out var(--dur-1) var(--ease-in-out) both}
+::view-transition-new(root){animation:fade var(--dur-2) var(--ease-out) both}
+::view-transition-group(fp-title){animation-duration:var(--dur-2);animation-timing-function:var(--ease-out)}
+.top h1{view-transition-name:fp-title}
+
+/* ---- entrances: sections one after another (30 ms apart, eight at most), figures pop, rows added to a list fade in ---- */
+.reveal{animation:rise var(--dur-2) var(--ease-out) both;animation-delay:calc(var(--i,0) * 30ms)}
+.row-in{animation:fade var(--dur-2) var(--ease-out) both}
+
+/* ---- the menu: one gold mark slides to the screen that is open ---- */
+.side-ink{position:absolute;inset-inline-start:var(--sp-3);top:0;width:3px;border-radius:8px;background:var(--gold2);pointer-events:none;opacity:0;
+  transition:transform var(--dur-3) var(--ease-out),opacity var(--dur-1)}
+.side-ink.on{opacity:1}
+
+/* ---- buttons: a short press; busy shows a turning ring inside the button ---- */
+button,.btn,.iconbtn{transition:transform var(--dur-1) var(--ease-out)}
+button:active:not(:disabled),.btn:active,.iconbtn:active{transform:scale(.98)}
+
+/* ---- dialogs and menus: scale from .97 with opacity, the page behind softly blurred ---- */
+.modal{animation:fade var(--dur-2) var(--ease-out) both}
+.modal > .card,.modal > form.card{animation:pop var(--dur-2) var(--ease-out) both}
+
+/* ---- loading: a quiet sheen across the placeholders instead of «loading…» ---- */
+.skel .sk{position:relative;overflow:hidden}
+.skel .sk::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--gold) 10%,transparent),transparent);transform:translateX(-100%);animation:shimmer 1.4s var(--ease-in-out) infinite}
+
+/* ---- fills (tanks, gauges, profit bars): their final size at once, the motion is a transform ---- */
+.tankviz .liquid{animation:fill-up var(--dur-3) var(--ease-out) both}
+.gauge i{transform-origin:0 50%;animation:grow-x var(--dur-3) var(--ease-out) both}
+[dir=rtl] .gauge i{transform-origin:100% 50%}
+.plv{transform-origin:50% 100%;animation:grow var(--dur-3) var(--ease-out) both}
+
+/* ---- reduced motion: nothing moves; things simply appear ---- */
+@media (prefers-reduced-motion:reduce){
+  /* transitions off, not «0.01 ms»: a tiny duration still turns every layout change into a transition («all» by default), and
+     the page then settles a frame later — a layout shift */
+  *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+  .skel .sk::after{display:none}
+}

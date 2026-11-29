@@ -1,16 +1,25 @@
 /* FuelPro printed documents (0.32) — «formal luxury», built for black-and-white first.
-   Faces (public/fonts, SIL OFL, docs/EXTERNAL-RESOURCES.md): IBM Plex Sans Arabic for text and figures (tabular), Noto Naskh Arabic for titles.
+   Face: the system font «FP Sans» below (Arial, bold), titles in its bold italic, as on the old M7 statements (ADR-43).
    Colour only repeats what the words already say: every amount column has a title, every balance a «مدين/دائن» word, a void receipt says «ملغى». */
-@font-face{font-family:'IBM Plex Sans Arabic';font-weight:400;font-display:block;src:url(/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200F,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFC}
-@font-face{font-family:'IBM Plex Sans Arabic';font-weight:400;font-display:block;src:url(/fonts/ibm-plex-sans-arabic-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2190-2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:'IBM Plex Sans Arabic';font-weight:500 900;font-display:block;src:url(/fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200F,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFC}
-@font-face{font-family:'IBM Plex Sans Arabic';font-weight:500 900;font-display:block;src:url(/fonts/ibm-plex-sans-arabic-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2190-2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:'Noto Naskh Arabic';font-weight:400 900;font-display:block;src:url(/fonts/noto-naskh-arabic-arabic-700-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200F,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFC}
-@font-face{font-family:'Noto Naskh Arabic';font-weight:400 900;font-display:block;src:url(/fonts/noto-naskh-arabic-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2190-2193,U+2212,U+2215,U+FEFF,U+FFFD}
+/* ---- FuelPro font (ADR-43): the face of the old M7 statements — Arial, bold — in three layers ----
+   1. «FP Sans»: the machine's own Arial (Windows has it with its Arabic: an exact match), by every name it goes by.
+   2. «FP Sans Open», kept here for machines without Arial (phones, Linux, the v2 Android app): Arimo for Latin and figures
+      (Arial's widths and heights to the unit, SIL OFL) and Noto Sans Arabic for Arabic (SIL OFL, scaled so its letters stand
+      as tall as Arimo's capitals), both with Arial's vertical metrics so a line is as high whichever face draws it.
+   The bold italic of the titles: Arial's own on Windows; elsewhere the browser slants the bold, Latin and Arabic alike
+   (an italic face for Latin alone would send the Arabic of a title to another font).
+   3. system-ui, sans-serif. Licences: public/fonts/LICENSE-*.txt, docs/EXTERNAL-RESOURCES.md. */
+@font-face{font-family:'FP Sans';font-weight:400;font-style:normal;font-display:block;src:local('Arial'),local('ArialMT'),local('Arial Regular')}
+@font-face{font-family:'FP Sans';font-weight:700;font-style:normal;font-display:block;src:local('Arial Bold'),local('Arial-BoldMT')}
+@font-face{font-family:'FP Sans';font-weight:700;font-style:italic;font-display:block;src:local('Arial Bold Italic'),local('Arial-BoldItalicMT')}
+@font-face{font-family:'FP Sans Open';font-weight:400;font-style:normal;font-display:block;src:url(/fonts/arimo-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;ascent-override:90.5%;descent-override:21.2%;line-gap-override:3.3%}
+@font-face{font-family:'FP Sans Open';font-weight:700;font-style:normal;font-display:block;src:url(/fonts/arimo-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;ascent-override:90.5%;descent-override:21.2%;line-gap-override:3.3%}
+@font-face{font-family:'FP Sans Open';font-weight:400;font-style:normal;font-display:block;src:url(/fonts/noto-sans-arabic-arabic-400-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC;size-adjust:93%;ascent-override:90.5%;descent-override:21.2%;line-gap-override:3.3%}
+@font-face{font-family:'FP Sans Open';font-weight:700;font-style:normal;font-display:block;src:url(/fonts/noto-sans-arabic-arabic-700-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC;size-adjust:93%;ascent-override:90.5%;descent-override:21.2%;line-gap-override:3.3%}
 
 #print.p2{
-  --ink:#1f2933;--mute:#55606b;--em:#0b5a44;--em2:#0f6f55;--gold:#b08d3c;--gold-t:#7d6224;--ivory:#faf6ec;--ivory2:#f3ecdb;--rule:#d9d1bf;--hair:#e7e1d3;
-  --text:'IBM Plex Sans Arabic','Dubai','Segoe UI',Tahoma,sans-serif;--title:'Noto Naskh Arabic','IBM Plex Sans Arabic','Dubai',serif;
+  --ink:#14201c;--mute:#59635e;--em:#0a4d3c;--em2:#0f6b53;--gold:#b08d3c;--gold-t:#7a5f22;--ivory:#faf7f0;--ivory2:#f3eee2;--rule:#d2c7af;--hair:#e6dfcf;
+  --text:'FP Sans','FP Sans Open',system-ui,sans-serif;--title:var(--text);
   font-family:var(--text);color:var(--ink);font-size:10pt;line-height:1.45;font-variant-numeric:tabular-nums lining-nums;
   -webkit-print-color-adjust:exact;print-color-adjust:exact;text-rendering:optimizeLegibility}
 #print.p2 .n{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
@@ -51,8 +60,8 @@ body.p2-measure #print.p2-r80{width:75mm}body.p2-measure #print.p2-r58{width:53m
 #print.p2 .sum2 > div{padding:3mm 3mm 2.6mm;border-inline-start:.6pt solid var(--hair);display:flex;flex-direction:column;justify-content:space-between;gap:1mm}
 #print.p2 .sum2 > div:first-child{border-inline-start:0}
 #print.p2 .sum2 dt{font-size:8pt;color:var(--mute)}#print.p2 .sum2 dd{margin:0;font-size:11pt;font-weight:600;text-align:end}
-#print.p2 .sum2 .grand{background:var(--em);color:#fff}#print.p2 .sum2 .grand dt{color:#d6e7df}#print.p2 .sum2 .grand dd{font-size:12pt}#print.p2 .sum2 dd .bal{flex-wrap:wrap;justify-content:flex-end}
-#print.p2 .sum2 .grand small{color:#f1dfb0}
+#print.p2 .sum2 .grand{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.2pt #000}#print.p2 .sum2 .grand dt{color:var(--mute)}#print.p2 .sum2 .grand dd{font-size:12pt}#print.p2 .sum2 dd .bal{flex-wrap:wrap;justify-content:flex-end}
+#print.p2 .sum2 .grand small{color:var(--gold-t)}
 
 /* tables: hairline rows, a header that repeats on every page, totals ruled like a ledger (single over, double under) */
 #print.p2 .t2{width:100%;border-collapse:collapse;font-size:9.6pt}
@@ -64,9 +73,9 @@ body.p2-measure #print.p2-r80{width:75mm}body.p2-measure #print.p2-r58{width:53m
 #print.p2 .t2 .c{text-align:center}#print.p2 .t2 .nw{white-space:nowrap}
 #print.p2 .t2 td.d{width:34%;overflow-wrap:anywhere}
 #print.p2 .t2 td.idx{color:var(--mute);font-size:8pt}
-#print.p2 .t2 tbody tr:nth-child(even) td{background:#fcfaf4}
+#print.p2 .t2 tbody tr:nth-child(even) td{background:#f7f5ef}
 #print.p2 .t2 tr.open td{background:var(--ivory);font-weight:600}
-#print.p2 .t2 tr.void td{color:#7b8590;text-decoration:line-through;text-decoration-thickness:.5pt}
+#print.p2 .t2 tr.void td{color:#59635e;text-decoration:line-through;text-decoration-thickness:.5pt}
 #print.p2 .t2 tr.void td:last-child{text-decoration:none}
 #print.p2 .tag{display:inline-block;border:.6pt solid currentColor;border-radius:1mm;padding:0 1.2mm;font-size:7.5pt;font-weight:600;text-decoration:none}
 #print.p2 .bal:not(td){display:inline-flex;align-items:baseline;gap:1.2mm;justify-content:flex-end}
@@ -145,8 +154,8 @@ body.p2-measure #print.p2-r80{width:75mm}body.p2-measure #print.p2-r58{width:53m
 #print.p2.lg .xtile,#print.p2.lg .sumbox .sb,#print.p2.lg .grid > .stat,#print.p2.lg .kpis > .kpi{border:0 !important;border-inline-start:.6pt solid var(--hair) !important;border-radius:0 !important;background:#fff !important;padding:2.6mm 3mm !important;display:flex;flex-direction:column;gap:.8mm;box-shadow:none}
 #print.p2.lg .xtile span,#print.p2.lg .sb span,#print.p2.lg .stat .k,#print.p2.lg .kpi .k{font-size:8pt;color:var(--mute)}
 #print.p2.lg .xtile b,#print.p2.lg .sb b,#print.p2.lg .stat .v,#print.p2.lg .kpi .v{font-size:11pt;font-weight:600;color:var(--ink);text-align:end}
-#print.p2.lg .xtile.gold,#print.p2.lg .sb.main{background:var(--em) !important}
-#print.p2.lg .xtile.gold span,#print.p2.lg .sb.main span{color:#d6e7df}#print.p2.lg .xtile.gold b,#print.p2.lg .sb.main b{color:#fff}
+#print.p2.lg .xtile.gold,#print.p2.lg .sb.main{background:#fff !important;box-shadow:inset 0 0 0 1.2pt #000 !important}#print.p2.lg .xtile.gold *,#print.p2.lg .sb.main *{color:var(--ink) !important}   /* the key figure: outlined, black on white (B&W first) */
+#print.p2.lg .xtile.gold span,#print.p2.lg .sb.main span{color:#e2eee8}#print.p2.lg .xtile.gold b,#print.p2.lg .sb.main b{color:#fff}
 #print.p2.lg .xtile.red b{color:var(--ink)}
 #print.p2.lg .stat::after,#print.p2.lg .kpi::after,#print.p2.lg .kpi .ic{display:none}
 #print.p2.lg .partybox{display:grid;grid-template-columns:repeat(auto-fit,minmax(35mm,1fr));gap:2mm 6mm;border:.6pt solid var(--rule);border-radius:2mm;padding:3mm 4mm;background:var(--ivory) !important}
@@ -155,16 +164,16 @@ body.p2-measure #print.p2-r80{width:75mm}body.p2-measure #print.p2-r58{width:53m
 #print.p2.lg .vhead{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:4mm;align-items:stretch;break-inside:avoid}
 #print.p2.lg .vhead > div{border:.6pt solid var(--rule);border-radius:2mm;padding:2.6mm 3.5mm;display:flex;flex-direction:column;gap:.8mm}
 #print.p2.lg .vhead span{font-size:8pt;color:var(--mute)}#print.p2.lg .vhead b{font-size:11pt}
-#print.p2.lg .vamt{background:var(--em) !important;border-color:var(--em) !important}#print.p2.lg .vamt span{color:#d6e7df !important}#print.p2.lg .vamt b{color:#fff !important;font-size:13pt !important}
-#print.p2.lg .vline{display:flex;gap:4mm;align-items:baseline;padding:2mm 3.5mm;border-bottom:.5pt solid var(--hair)}
-#print.p2.lg .vline span{font-size:8.5pt;color:var(--mute);white-space:nowrap;min-width:28mm}#print.p2.lg .vline b{font-weight:600}
+#print.p2.lg .vamt{background:#fff !important;border:1.2pt solid #000 !important}#print.p2.lg .vamt span{color:var(--mute) !important}#print.p2.lg .vamt b{color:var(--ink) !important;font-size:13pt !important}   /* the amount: outlined, black on white (B&W first) */
+#print.p2.lg .vline{display:flex;flex-direction:row;gap:4mm;align-items:baseline;padding:2mm 3.5mm;border-bottom:.5pt solid var(--hair)}   /* «label: value» on one line, the label at the start edge */
+#print.p2.lg .vline span{font-size:10pt;color:var(--mute);white-space:nowrap;min-width:28mm;flex:none}#print.p2.lg .vline b{font-weight:700}
 #print.p2.lg .vline.words{border:.6pt solid var(--rule);border-inline-start:2.2pt solid var(--gold);border-radius:1.5mm;background:var(--ivory) !important}
 #print.p2.lg .void-stamp{align-self:center;display:flex;flex-direction:column;align-items:center;gap:1mm;border:2pt solid var(--ink);border-radius:2mm;padding:2mm 8mm;font-size:10pt;transform:rotate(-12deg);margin-block:3mm;break-inside:avoid}
 #print.p2.lg .void-stamp,#print.p2.lg .void-stamp *{color:var(--ink)!important}#print.p2.lg .void-stamp b{font-size:22pt;font-weight:800;letter-spacing:.08em}
 /* vouchers and entries: «original» / «copy» marks, the copy on its own sheet with a watermark, a box for the stamp */
 #print.p2.lg .mark2{align-self:flex-end;margin-top:-3mm;font-size:9pt;font-weight:700;border:.5pt solid var(--ink);border-radius:1mm;padding:.5mm 3mm}
 #print.p2.lg .copy2{break-before:page;position:relative;display:flex;flex-direction:column;gap:4.5mm}
-#print.p2.lg .copy2::after{content:attr(data-mark);position:absolute;inset-inline:0;top:38%;text-align:center;font:800 90pt var(--title);color:transparent;-webkit-text-stroke:.8pt #9aa3ab;opacity:.5;transform:rotate(-24deg);pointer-events:none}
+#print.p2.lg .copy2::after{content:attr(data-mark);position:absolute;inset-inline:0;top:38%;text-align:center;font:800 90pt var(--title);color:transparent;-webkit-text-stroke:.8pt #888888;opacity:.5;transform:rotate(-24deg);pointer-events:none}
 #print.p2.lg .stamp2{align-self:flex-end;width:34mm;height:34mm;border:.5pt dashed var(--mute);border-radius:50%;display:grid;place-items:center;margin-top:-2mm;break-inside:avoid}
 #print.p2.lg .stamp2 span{font-size:8.5pt;color:var(--mute)}
 /* odds and ends */
@@ -211,3 +220,28 @@ body.p2-measure #print.p2-r80{width:75mm}body.p2-measure #print.p2-r58{width:53m
 #print.p2 .st2 th.c,#print.p2 .st2 th.n,#print.p2 .st2 th.idx{width:1%;white-space:normal}   /* «رقم القيد» may take two lines rather than widen its column */
 #print.p2 .st2 td.d,#print.p2 .st2 th.d{width:auto}
 #print.p2 .st2 tbody:not(.tot) td{padding-block:1.2mm;line-height:1.35}   /* more lines a page; ≥ 10 pt text stays */
+
+/* ===== 0.43 — the M7 statements' spirit (ADR-43): bold text, a bold-italic title, a dotted rule under the head,
+   the account in clear boxes, every table cell outlined. Black-and-white first: the rules are black or dark grey. ===== */
+#print.p2{--em:#0a4d3c;--em2:#0f6b53;--gold:#b08d3c;--ivory:#faf7f0;--ivory2:#f3eee2;--cell:#6f7672;font-weight:700}
+#print.p2 .lh2{border-bottom:1pt dotted #000}#print.p2 .lh2::after{content:none}
+#print.p2 .lh2-org{flex-direction:row-reverse;justify-content:space-between}   /* the name at the start, the logo across */
+#print.p2 .lh2-name{font-size:19pt;font-weight:700}
+#print.p2 .lh2-act,#print.p2 .lh2-meta dd{font-weight:700}
+#print.p2 .lh2-title{font-style:italic;font-weight:700;font-size:17pt}
+#print.p2 .acct2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,2fr);border:.6pt solid #000;break-inside:avoid}
+#print.p2 .acct2 > div{display:flex;flex-direction:column;gap:.6mm;min-width:0;padding:2mm 3mm;border-inline-start:.5pt solid #000}
+#print.p2 .acct2 > div:first-child{border-inline-start:0}
+#print.p2 .acct2 b{font-size:11pt;overflow-wrap:anywhere}
+#print.p2 .party2.solo{grid-template-columns:minmax(0,1fr)}
+#print.p2 .t2 th,#print.p2 .t2 td{border:.5pt solid var(--cell);font-weight:700}
+#print.p2 .t2 tbody tr:nth-child(even) td{background:#f7f5ef}
+#print.p2 .t2 tfoot td,#print.p2 .t2 tbody.tot td{border-top:1.2pt solid #000}
+#print td,#print th{height:auto}   /* the screen's 40 px row is for fingers, not paper: printed rows are as tall as their text */
+/* paper text never under 10 pt on A4 (labels, column titles, small notes); thermal rolls keep 9 pt bold (KI-34) */
+#print.p2 .lbl,#print.p2 .lh2-ct,#print.p2 .lh2-meta,#print.p2 .psub,#print.p2 .sum2 dt,#print.p2 .t2 th,#print.p2 .t2 td.idx,#print.p2 .tag,#print.p2 .bal small,
+#print.p2 .t2.jb .mut,#print.p2 .t2.jb td.acc small,#print.p2 .words2 span,#print.p2.lg .xtile span,#print.p2.lg .sb span,#print.p2.lg .stat .k,#print.p2.lg .kpi .k,
+#print.p2 .t2 td small,#print.p2 .t2 td .muted,#print.p2 .t2.jb td.jt{font-size:10pt}
+#print.p2 .t2.dense,#print.p2 .t2.dense th{font-size:10pt}
+#print.p2-r58 .rc{font-size:9pt}
+

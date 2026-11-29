@@ -26,7 +26,7 @@
     }
     const t = shift.totals;
     const head = h('div', { class: 'row between' }, h('div', null, h('h2', null, T('shift'), ' #', shift.id, ' ', pill(shift.status, T('st.' + shift.status))),
-      h('div', { class: 'muted small' }, T('openedBy'), ': ', shift.opened_by_name, ' · ', fdt(shift.opened_at), ' · ', T('float'), ': ', money(shift.float_amount))));
+      h('div', { class: 'muted small' }, T('openedBy'), ': ', h('bdi', null, shift.opened_by_name), ' · ', h('bdi', null, fdt(shift.opened_at)), ' · ', T('float'), ': ', money(shift.float_amount))));
     const card = h('section', { class: 'card' }, head,
       h('div', { class: 'grid' }, F.statN(T('expectedCash'), t.expected_cash, money), F.statN(T('cashSales'), t.cash_sales, money), F.statN(T('creditSales'), t.credit_sales, money), F.statN(T('collections'), t.collections_cash, money),
         stat(T('cashExp'), money(t.expenses_cash + t.purchases_cash + t.supplier_payments_cash)), stat(T('withdrawals'), money(t.withdrawals - t.deposits)), stat(T('salesCount'), String(t.sales_count)), stat(T('qty'), vol(t.qty_ml, 0))),
@@ -189,8 +189,8 @@
         let shownN = 0; const STEP = 25, moreBox = h('div', { class: 'row noprint' });
         const card = (j) => {
           const d = j.lines.reduce((a, l) => a + l.debit, 0);
-          return h('div', { class: 'card' }, h('div', { class: 'row between' }, h('div', null, h('b', null, j.ref ? T('docNo') + ' ' + j.ref : '#' + j.id, ' · ', fdate(j.business_date)), ' ', pill(j.status, T('js.' + j.status)), ' ', h('span', { class: 'chip' }, T('src.' + j.source)), j.reversed_by ? [' ', pill('closed', T('reversed'))] : null, j.reversal_of ? [' ', h('span', { class: 'muted small' }, T('reverse'), ' #', j.reversal_of)] : null,
-            h('div', { class: 'muted small' }, j.memo || '', j.user_name ? ' · ' + j.user_name : '')),
+          return h('div', { class: 'card' }, h('div', { class: 'row between' }, h('div', null, h('b', null, j.ref ? T('docNo') + ' ' + j.ref : '#' + j.id, ' · ', h('span', { class: 'nowrap' }, fdate(j.business_date))), ' ', pill(j.status, T('js.' + j.status)), ' ', h('span', { class: 'chip' }, T('src.' + j.source)), j.reversed_by ? [' ', pill('closed', T('reversed'))] : null, j.reversal_of ? [' ', h('span', { class: 'muted small' }, T('reverse'), ' #', j.reversal_of)] : null,
+            h('div', { class: 'muted small' }, F.memoText(j.memo), j.user_name ? ' · ' + j.user_name : '')),
             h('div', { class: 'row' }, h('button', { class: 'btn ghost sm', onclick: () => F.printJournal(j) }, '⎙ ', T('print')), h('button', { class: 'btn ghost sm', onclick: () => journalHistory(j) }, T('jHistory')), j.status === 'draft' && cd('journal.post') ? h('button', { class: 'btn sm', onclick: guard(async () => { await api('POST', `/api/journals/${j.id}/post`); toast(T('saved')); run(); }) }, T('post')) : null,
               j.status === 'draft' && cd('journal.create') ? h('button', { class: 'btn danger sm', onclick: guard(async () => { await api('DELETE', `/api/journals/${j.id}`); run(); }) }, T('delete')) : null,
               j.status === 'posted' && (j.source === 'manual' || j.source === 'import') && !j.reversed_by && !j.reversal_of && cd('journal.reverse') ? h('button', { class: 'btn ghost sm', onclick: () => F.askReason(guard(async (r) => { await api('POST', `/api/journals/${j.id}/reverse`, { reason: r }); run(); })) }, T('reverse')) : null)),

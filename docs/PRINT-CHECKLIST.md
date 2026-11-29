@@ -6,7 +6,7 @@ time to print. They run Chromium in a container — not your Chrome, not your pr
 ## Chrome on the laptop (version 131 or newer: `chrome://version`)
 - [ ] Customer statement → «طباعة / حفظ PDF»: the preview shows «صفحة 1 من N» at the bottom of every page.
 - [ ] In the print dialog, «More settings → Headers and footers» is **off** (Chrome's own header/footer would overlap ours).
-- [ ] Titles in Noto Naskh (formal), table text in IBM Plex Sans Arabic — not Arial/Tahoma. Save as PDF and open «Document properties → Fonts» if unsure.
+- [ ] (0.43) Everything in **Arial** — bold text, bold-italic titles — as on the old M7 statements. Save as PDF and open «Document properties → Fonts»: you should see Arial (on the laptop) or Arimo / Noto Sans Arabic (elsewhere), nothing else.
 - [ ] A long statement (2+ pages): the column titles repeat on each page; no row, total, «balance in words» box or signature block is cut between pages.
 - [ ] Journal book: an entry (its 2–4 lines) never splits across two pages.
 - [ ] Print once in **black and white** («Color: Black and white»): everything is still readable; the closing-balance box stays readable.
@@ -31,4 +31,11 @@ Tell Claude what failed (a photo is enough); it goes into `docs/KNOWN-ISSUES.md`
 - [ ] A voided voucher: the black diagonal «ملغى / VOID» box shows the reason and the date and stays readable in black-and-white.
 - [ ] A journal entry document (القيود → طباعة): debit and credit totals equal, amount in words, four signatures and the stamp.
 - [ ] On the screen: press «?» — the list of keyboard shortcuts opens; Esc closes it. Ctrl+P on a voucher opens its print.
+
+## 0.43 the face and the colours of the old statements (laptop Chrome, the station's printer)
+- [ ] Put one new «كشف حساب» beside an old M7 one: same face (Arial bold), the title in bold italic, a dotted line under the head, the account in boxes (من تاريخ، الى تاريخ، رقم الحساب، اسم الحساب), every cell ruled. Dates read 01-11-2026; nothing is cut (the old date column and «إلى تاريخ» were); «فاتورة 38715 قيمة 40» has its spaces.
+- [ ] Print it in **black and white**: every rule and figure is still clear; the closing balance box (dark green) prints dark grey with white figures.
+- [ ] On the screens: the menu is deep emerald with the station's name at the top and a thin gold line; gold appears only as thin lines and marks. Press «?» for the shortcuts; open a few screens — the change is a quick fade, the gold mark in the menu slides.
+- [ ] On a phone (no Arial): the Arabic looks close to the laptop's; tell us if it reads larger or smaller (KI-32).
+- [ ] Thermal 80 mm and 58 mm: bold text, nothing touches the edge, the paper ends right after the receipt.
 

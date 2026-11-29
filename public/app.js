@@ -102,7 +102,7 @@ window.FPFMT = (function () {
     'au.user.create': ['إضافة مستخدم', 'User added', 'Utilisateur ajouté'], 'au.user.update': ['تعديل مستخدم', 'User updated', 'Utilisateur modifié'], 'au.user.signout': ['إخراج مستخدم من كل الأجهزة', 'User signed out everywhere', 'Utilisateur déconnecté partout'], 'au.user.password': ['تغيير كلمة مرور', 'Password changed', 'Mot de passe changé'],
     'au.tank.create': ['إضافة خزان', 'Tank added', 'Cuve ajoutée'], 'au.pump.create': ['إضافة مضخة', 'Pump added', 'Pompe ajoutée'], 'au.fuel.create': ['إضافة وقود', 'Fuel added', 'Carburant ajouté'], 'au.customer.create': ['إضافة عميل', 'Customer added', 'Client ajouté'],
     'au.station.create': ['إضافة محطة', 'Station added', 'Station ajoutée'], 'au.org.register': ['إنشاء الحساب', 'Account created', 'Compte créé'],
-    kb: ['اختصارات لوحة المفاتيح', 'Keyboard shortcuts', 'Raccourcis clavier'], kbKey: ['المفتاح', 'Key', 'Touche'], kbDoes: ['ما يفعله', 'What it does', 'Action'],
+    crumbs: ['مسار التنقل', 'Breadcrumb', 'Fil d’Ariane'], kb: ['اختصارات لوحة المفاتيح', 'Keyboard shortcuts', 'Raccourcis clavier'], kbKey: ['المفتاح', 'Key', 'Touche'], kbDoes: ['ما يفعله', 'What it does', 'Action'],
     kbSave: ['حفظ النموذج الذي تكتب فيه', 'Save the form you are typing in', 'Enregistrer le formulaire en cours'], kbPrint: ['طباعة المستند أو الشاشة', 'Print the document or the screen', 'Imprimer le document ou l’écran'],
     kbClose: ['إغلاق النافذة أو القائمة', 'Close the dialog or the menu', 'Fermer la fenêtre ou le menu'], kbSearch: ['الانتقال إلى البحث', 'Go to the search box', 'Aller à la recherche'],
     kbNew: ['إدخال جديد: أول حقل في النموذج', 'New entry: the first field of the form', 'Nouvelle saisie : premier champ du formulaire'], kbNext: ['الحقل التالي (في آخر حقل: حفظ)', 'Next field (on the last one: save)', 'Champ suivant (au dernier : enregistrer)'],
@@ -118,7 +118,7 @@ window.FPFMT = (function () {
   const P = (() => {
     let o = {}; try { o = JSON.parse(localStorage.getItem('prefs') || '{}'); } catch {}
     const nav = (navigator.language || 'en').slice(0, 2);
-    return { lang: LANGS.includes(o.lang) ? o.lang : (LANGS.includes(nav) ? nav : 'en'), unit: UNITS[o.unit] ? o.unit : 'L', cal: o.cal === 'islamic-umalqura' ? o.cal : 'gregory', nums: o.nums === 'arab' ? 'arab' : 'latn', theme: ['light', 'dark'].includes(o.theme) ? o.theme : 'system', palette: PALETTES.includes(o.palette) ? o.palette : 'royal' };
+    return { lang: LANGS.includes(o.lang) ? o.lang : (LANGS.includes(nav) ? nav : 'en'), unit: UNITS[o.unit] ? o.unit : 'L', cal: o.cal === 'islamic-umalqura' ? o.cal : 'gregory', nums: o.nums === 'arab' ? 'arab' : 'latn', theme: ['light', 'dark'].includes(o.theme) ? o.theme : 'system', palette: PALETTES.includes(o.palette) && (o.palette !== 'royal' || o.pal43) ? o.palette : 'emerald', pal43: true };   // 0.43 (ADR-43): emerald & gold is the house look; «royal», the old default, moves to it once — a palette chosen after that stays
   })();
   const savePrefs = () => { try { localStorage.setItem('prefs', JSON.stringify(P)); } catch {} };
   const li = () => LANGS.indexOf(P.lang);
@@ -175,8 +175,10 @@ window.FPFMT = (function () {
   const stat = (k, v) => h('div', { class: 'stat' }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v));
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* numbers roll up to their value (integers in minor units / ml, so no float drift in what is finally shown) */
-  function countUp(el, to, fmt, ms = 950) {
-    if (calm() || !to) { el.textContent = fmt(to); return el; }
+  /* big figures count up from 0 the first time a screen opens in a session (600 ms), afterwards they simply show (public/motion.css) */
+  const countedTabs = new Set(); let countNow = false;
+  function countUp(el, to, fmt, ms = 600) {
+    if (calm() || !to || !countNow) { el.textContent = fmt(to); return el; }
     const t0 = performance.now(); el.textContent = fmt(0);
     const step = (t) => { const p = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - p, 3); el.textContent = fmt(p < 1 ? Math.round(to * e) : to); if (p < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step); return el;
@@ -258,9 +260,10 @@ window.FPFMT = (function () {
     const me = await api('GET', '/api/me'); S.user = me.user; S.stations = me.stations; S.perms = me.perms || [];
     if (!S.sid || !S.stations.find(s => s.id === S.sid)) S.sid = S.stations[0] && S.stations[0].id;
     S.st = S.stations.find(s => s.id === S.sid);
-    [S.fuels, S.tanks, S.pumps, S.customers] = await Promise.all([api('GET', sp('/fuels')), api('GET', sp('/tanks')), api('GET', sp('/pumps')), api('GET', sp('/customers'))]);
+    let brand;   // the letterhead (name, activity, logo) heads the menu as it heads the printed pages: fetched with the rest, so the menu never changes after it is drawn
+    [S.fuels, S.tanks, S.pumps, S.customers, brand] = await Promise.all([api('GET', sp('/fuels')), api('GET', sp('/tanks')), api('GET', sp('/pumps')), api('GET', sp('/customers')), api('GET', '/api/brand').catch(() => null)]);
+    if (brand) S.brand = brand;
     S.salesDate = S.salesDate || todayIso(); S.expMonth = S.expMonth || todayIso().slice(0, 7);
-    if (window.FP && window.FP.loadBrand) window.FP.loadBrand();
   }
 
   /* ---------- shell ---------- */
@@ -424,7 +427,8 @@ window.FPFMT = (function () {
     if (location.hash !== '#' + S.tab) history.replaceState(null, '', '#' + S.tab);
     const link = (k) => h('a', { href: '#' + k, 'aria-current': S.tab === k ? 'page' : null, onclick: closeMenu }, icon(k), h('span', null, T(k)));
     const side = h('aside', { class: 'side', 'aria-label': T('menu') },
-      h('div', { class: 'brand' }, h('div', { class: 'mark' }, icon('sales', 22)), h('div', null, 'FuelPro', h('small', null, T('tagline2')))),
+      h('div', { class: 'brand' }, h('div', { class: 'name' }, (S.brand && S.brand.name) || (S.st && S.st.name) || 'FuelPro', h('small', null, (S.brand && S.brand.activity) || T('tagline2'))),
+        S.brand && S.brand.logo ? h('img', { class: 'mark logo', src: S.brand.logo, alt: '' }) : h('div', { class: 'mark' }, icon('sales', 22))),
       NAV.map(([g, items]) => navGroup(g, items.map(([k]) => k).filter(k => tabs.includes(k)), link)));
     const scrim = h('div', { class: 'scrim', onclick: closeMenu });
     const openMenu = () => { side.classList.add('open'); scrim.classList.add('open'); };
@@ -441,7 +445,8 @@ window.FPFMT = (function () {
       document.body.append(a2); a2.click(); setTimeout(() => { URL.revokeObjectURL(a2.href); a2.remove(); }, 1000); };
     const top = h('div', { class: 'top' },
       h('button', { class: 'iconbtn menubtn', 'aria-label': T('menu'), onclick: openMenu }, icon('menu')),
-      h('h1', null, T(S.tab), h('span', { class: 'muted small' }, ' · ', S.st ? S.st.name : '')),
+      h('div', { class: 'ttl' }, (() => { const g = (NAV.find(([, items]) => items.some(([k]) => k === S.tab)) || [])[0]; return g ? h('nav', { class: 'crumbs', 'aria-label': T('crumbs') }, h('span', null, T(g)), h('span', { 'aria-hidden': 'true' }, ' / '), h('span', { 'aria-current': 'page' }, T(S.tab))) : null; })(),
+        h('h1', null, T(S.tab), h('span', { class: 'muted small' }, ' · ', S.st ? S.st.name : ''))),
       h('div', { class: 'tools' },
         S.stations.length > 1 && h('select', { id: 'stSel', class: 'compact', 'aria-label': T('station'), onchange: guard(async (e) => { S.sid = +e.target.value; await loadBase(); render(); }) }, S.stations.map(s => h('option', { value: s.id, selected: s.id === S.sid }, s.name))),
         cd('report.read') ? h('button', { id: 'bell', class: 'iconbtn bell', 'aria-label': T('alerts'), title: T('alerts'), onclick: () => window.FP.showAlerts && window.FP.showAlerts() }, icon('bell'), h('span', { id: 'bellN', class: 'bell-n' })) : null,
@@ -458,31 +463,48 @@ window.FPFMT = (function () {
       h('a', { href: '#', class: 'ph-only', onclick: (e) => { e.preventDefault(); toggleTheme(); } }, icon('theme'), h('span', null, T('theme'))),
       h('a', { href: '#', class: 'ph-only', onclick: (e) => { e.preventDefault(); closeMenu(); signOut(); } }, icon('out'), h('span', null, T('signOut'))));
     const skel = h('main', { class: 'skel', 'aria-busy': 'true' }, h('div', { class: 'sk h1' }), h('div', { class: 'row4' }, h('div', { class: 'sk' }), h('div', { class: 'sk' }), h('div', { class: 'sk' }), h('div', { class: 'sk' })), h('div', { class: 'sk big' }));
-    root.replaceChildren(h('div', { class: 'layout' }, side, h('div', { class: 'content' }, top, skel)), scrim, bottom);
-    side.scrollTop = sideTop;
-    try { await VIEWS[S.tab](main); } catch (e) { toast(e.message); }
+    countNow = !countedTabs.has(S.tab); countedTabs.add(S.tab);
+    const view = (async () => { try { await VIEWS[S.tab](main); } catch (e) { toast(e.message); } })();   // the data loads while the page changes
+    await viewTransition(() => { root.replaceChildren(h('div', { class: 'layout' }, side, h('div', { class: 'content' }, top, skel)), scrim, bottom); side.scrollTop = sideTop; placeInk(side); });
+    await view;
     if (!skel.isConnected) return;                        // another navigation replaced this screen meanwhile
     skel.replaceWith(main); fitTables(main); animateIn(main);   // columns fitted before the first paint: no jump (CLS 0)
     if (window.FP && window.FP.bellRefresh) window.FP.bellRefresh();
   }
-  /* entrance: sections rise one after another; liquids and gauges fill once visible */
+  /* entrance: sections rise one after another (30 ms apart, eight at most); fills take their size at once and grow by a
+     transform (public/motion.css) */
   function animateIn(el) {
-    [...el.children].forEach((c, i) => { c.classList.add('reveal'); c.style.setProperty('--i', Math.min(i, 8)); });
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      el.querySelectorAll('[data-h]').forEach(e => { e.style.height = e.dataset.h + '%'; });
-      el.querySelectorAll('[data-w]').forEach(e => { e.style.width = e.dataset.w + '%'; });
-    }));
+    [...el.children].forEach((c, i) => { c.classList.add('reveal'); c.style.setProperty('--i', Math.min(i, 7)); });
+    el.querySelectorAll('[data-h]').forEach(e => { e.style.height = e.dataset.h + '%'; });
+    el.querySelectorAll('[data-w]').forEach(e => { e.style.width = e.dataset.w + '%'; });
+  }
+  /* a page change through the View Transitions API (the old page fades in 120 ms, the new one comes in 200 ms, the title glides);
+     without it, or with reduced motion, the change is immediate. Resolves once the new page is in the document. */
+  function viewTransition(update) {
+    if (!document.startViewTransition || calm() || document.hidden) { update(); return Promise.resolve(); }
+    try { const t = document.startViewTransition(update); t.ready.catch(() => {}); t.finished.catch(() => {}); return t.updateCallbackDone.catch(() => {}); }   // a newer page change skips this one: not an error
+    catch { update(); return Promise.resolve(); }
+  }
+  /* the menu's gold mark slides from the screen that was open to the one that is now */
+  let inkY = null;
+  function placeInk(side) {
+    const a = side.querySelector('a[aria-current=page]'); if (!a) return;
+    const ink = h('i', { class: 'side-ink', 'aria-hidden': 'true' }); side.append(ink);
+    const sb = side.getBoundingClientRect(), ab = a.getBoundingClientRect(); if (!ab.height) return;
+    const y = ab.top - sb.top + side.scrollTop + 8;
+    ink.style.height = (ab.height - 16) + 'px'; ink.style.transition = 'none'; ink.style.transform = `translateY(${inkY == null ? y : inkY}px)`; ink.classList.add('on');
+    requestAnimationFrame(() => requestAnimationFrame(() => { ink.style.transition = ''; ink.style.transform = `translateY(${y}px)`; inkY = y; }));
   }
   function toggleTheme() {
     const flip = () => { P.theme = isDark() ? 'light' : 'dark'; applyPrefs(); };
-    if (document.startViewTransition && !calm()) return document.startViewTransition(flip);
+    if (document.startViewTransition && !calm()) return viewTransition(flip);
     document.documentElement.classList.add('theme-fade'); flip(); setTimeout(() => document.documentElement.classList.remove('theme-fade'), 600);
   }
   const tankViz = (t) => {
     const pct = t.capacity_ml ? Math.round(t.level_ml * 1000 / t.capacity_ml) / 10 : 0, dsl = /ديزل|diesel|gasoil|gazole|سولار/i.test(t.fuel_name || '');
     const low = t.min_ml > 0 ? t.level_ml <= t.min_ml : pct < 20;
     return h('div', { class: 'tankbox' },
-      h('div', { class: 'tankviz' + (dsl ? ' dsl' : '') + (low ? ' low' : ''), role: 'img', 'aria-label': `${t.name} ${pct}%` }, h('div', { class: 'liquid', 'data-h': Math.min(100, pct) }), h('div', { class: 'shine' }), h('div', { class: 'pct' }, nfmt(0).format(pct) + '%')),
+      h('div', { class: 'tankviz' + (dsl ? ' dsl' : '') + (low ? ' low' : ''), role: 'img', 'aria-label': `${t.name} ${pct}%` }, h('div', { class: 'liquid', 'data-h': Math.min(100, pct) }), h('div', { class: 'shine' }), h('div', { class: 'pct' }, h('b', null, nfmt(0).format(pct) + '%'))),
       h('b', null, t.name), h('div', { class: 'muted' }, t.fuel_name, ' · ', vol(t.level_ml, 0)), h('div', { class: 'muted' }, T('of'), ' ', vol(t.capacity_ml, 0)),
       t.days_left != null ? h('div', { class: 'muted' }, T('daysLeft', { n: nfmt(1).format(t.days_left) })) : null, low ? h('span', { class: 'low-pill' }, T('low')) : null);
   };
@@ -511,7 +533,7 @@ window.FPFMT = (function () {
       main.append(h('div', { class: 'grid2' },
         sec(T('tanks'), d.tanks.length ? h('div', { class: 'tanks' }, d.tanks.map(tankViz)) : h('p', { class: 'muted' }, T('addFirst'))),
         sec(T('last7'), h('div', { class: 'bars' }, series.map(x => { const i = h('i'); i.style.height = Math.max(1.5, Math.round(x.gross * 100 / max)) + '%';
-          return h('div', { class: x.date === d.today ? 'today' : null, 'data-tip': `${fdate(x.date)} · ${money(x.gross)} · ${vol(x.qty_ml, 0)}` }, h('b', null, x.gross ? nfmt(1).format(x.gross / Math.pow(10, dec()) / 1000) : ''), i, h('span', null, dtf({ day: 'numeric', month: 'numeric' }).format(new Date(x.date + 'T12:00:00Z')))); })))));
+          return h('div', { class: x.date === d.today ? 'today' : null, 'data-tip': `${fdate(x.date)} · ${money(x.gross)} · ${vol(x.qty_ml, 0)}` }, h('b', null, x.gross ? nfmt(matchMedia('(max-width:480px)').matches ? 0 : 1).format(x.gross / Math.pow(10, dec()) / 1000) : ''), i, h('span', null, dtf({ day: 'numeric', month: 'numeric' }).format(new Date(x.date + 'T12:00:00Z')))); })))));
       if (recent.length) main.append(sec(T('recentSales'), h('div', { class: 'feed' }, recent.map((s, i) => { const it = h('div', { class: 'it' }, h('div', { class: 'dot ' + s.pay_type }, icon('sales', 18)),
         h('div', { class: 'grow' }, h('b', null, s.pump_name, ' · ', s.fuel_name), h('div', { class: 'muted small' }, ftime(s.created_at), ' · ', vol(s.quantity_ml, 0), s.customer_name ? ' · ' + s.customer_name : '')),
         s.voided_at ? h('span', { class: 'struck' }, money(s.gross)) : h('span', { class: 'amt' }, money(s.gross))); it.style.setProperty('--i', i); return it; }))));
@@ -584,7 +606,7 @@ window.FPFMT = (function () {
           r.rows_without_cost > 0 ? h('div', { class: 'note' }, T('noCostWarn', { n: r.rows_without_cost })) : '',
           sec(T('vatH'), h('div', { class: 'grid' }, stat(T('vatOut'), money(r.vat.output)), stat(T('vatIn'), money(r.vat.input)), stat(T('vatDue'), money(r.vat.payable)))),
           h('div', { class: 'grid2' }, sec(T('byFuel'), table([T('fuel'), T('qty') + ` (${uLbl()})`, T('total'), T('margin')], Object.entries(r.by_fuel).map(([id, x]) => [(S.fuels.find(f => f.id === +id) || {}).name || id, volNum(x.qty_ml), money(x.gross), money(x.net - x.cogs)]))),
-            sec(T('byDay'), table([T('day'), T('qty') + ` (${uLbl()})`, T('total')], Object.entries(r.by_day).reverse().map(([d, x]) => [fdate(d), volNum(x.qty_ml), money(x.gross)])))));
+            sec(T('byDay'), table([T('date'), T('qty') + ` (${uLbl()})`, T('total')], Object.entries(r.by_day).reverse().map(([d, x]) => [fdate(d), volNum(x.qty_ml), money(x.gross)])))));
       });
       const fixed = (v) => (v / Math.pow(10, dec())).toFixed(dec());
       const expSales = guard(async () => { const r = await api('GET', sp(`/sales/export?from=${from.value}&to=${to.value}`)); csv(`sales-${from.value}_${to.value}.csv`, ['id', 'date', 'pump', 'fuel', 'quantity_ml', 'price_e4_per_litre', 'net', 'vat', 'gross', 'type', 'customer'], r.map(x => [x.id, x.business_date, x.pump_name, x.fuel_name, x.quantity_ml, x.price_e4, fixed(x.net), fixed(x.vat), fixed(x.gross), x.pay_type, x.customer_name || ''])); });
@@ -689,15 +711,34 @@ window.FPFMT = (function () {
       left = over;
     }
   }
+  /* phones: a wide table (5 columns or more, no fields to type in) reads as cards — one card a row, «column: value» lines —
+     so amounts are never off the side of the screen. Each cell is labelled with its column title here; app.css does the
+     rest under 600 px (screen only: paper and wide screens keep the table). Cells spanning columns keep no label. */
+  function cardify(t) {
+    if (t.dataset.cardRows === String(t.rows.length) || t.closest('#print, .tw-print, .modal') || !t.tHead) return;
+    const head = t.tHead.rows[t.tHead.rows.length - 1]; if (!head) return;
+    const titles = []; let ci = 0; for (const c of head.cells) { for (let k = 0; k < (c.colSpan || 1); k++) titles[ci + k] = k ? '' : c.textContent.replace(/\s+/g, ' ').trim(); ci += c.colSpan || 1; }
+    if (titles.length < 5 || t.querySelector('tbody input, tbody select, tbody textarea')) { delete t.dataset.cards; return; }
+    const taken = [];
+    [...t.tBodies, ...(t.tFoot ? [t.tFoot] : [])].forEach(sec => [...sec.rows].forEach((r) => { const ri = r.rowIndex; let c = 0;
+      r.classList.toggle('card-cont', !!(taken[ri] && taken[ri][0]));   // a line under a spanning cell (the rest of one journal entry) joins the card above
+      for (const cell of r.cells) { while (taken[ri] && taken[ri][c]) c++;
+        for (let dr = 0; dr < (cell.rowSpan || 1); dr++) for (let dc = 0; dc < (cell.colSpan || 1); dc++) (taken[ri + dr] ||= [])[c + dc] = true;
+        if ((cell.colSpan || 1) === 1 && titles[c]) cell.dataset.label = titles[c]; else delete cell.dataset.label;
+        cell.toggleAttribute('data-blank', !cell.textContent.trim() && !cell.querySelector('button, a, input, select, img, svg')); c += cell.colSpan || 1; } }));
+    t.dataset.cards = '1'; t.dataset.cardRows = String(t.rows.length);
+  }
   function fitTables(root) {
     const done = [];
     (root || document).querySelectorAll('table').forEach(t => { if ((t.dataset.fitRows !== String(t.rows.length) || !t.classList.contains('fit')) && fitTable(t)) done.push(t); });
+    (root || document).querySelectorAll('.tw > table').forEach(cardify);
     squeezeTables(done);
     /* a printed page whose table is too wide for portrait turns to landscape */
     if (root && root.id === 'print' && root.firstElementChild) root.firstElementChild.classList.toggle('landscape', !!root.querySelector('table[data-wide]'));
   }
   let fitQueued = false;
-  new MutationObserver(() => { if (fitQueued) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; fitTables(document.getElementById('main') || document); document.querySelectorAll('.modal').forEach(m => fitTables(m)); }); })
+  new MutationObserver((list) => { for (const r of list) if (r.target.tagName === 'TBODY' && r.target.isConnected && r.addedNodes.length < 200) r.addedNodes.forEach(n => { if (n.tagName === 'TR') n.classList.add('row-in'); });
+    if (fitQueued) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; fitTables(document.getElementById('main') || document); document.querySelectorAll('.modal').forEach(m => fitTables(m)); }); })
     .observe(document.documentElement, { childList: true, subtree: true });
   let rsz = 0; window.addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(() => { document.querySelectorAll('#main table.fit').forEach(t => { delete t.dataset.fitRows; }); fitTables(document.getElementById('main')); }, 200); });
   /* print a section as an A4 page (same official layout as every other document), or a sale as an 80 mm receipt */
@@ -735,7 +776,7 @@ window.FPFMT = (function () {
   async function salesList(box) {
     const day = h('input', { id: 'salesDate', type: 'date', value: S.salesDate, max: todayIso(), onchange: (e) => { if (e.target.value) { S.salesDate = e.target.value; render(); } } });
     const rows = await api('GET', sp(`/sales?date=${S.salesDate}&limit=200`)); const live = rows.filter(r => !r.voided_at);
-    box.replaceChildren(h('div', { class: 'row' }, h('h2', null, T('sales') + ' — ' + fdate(S.salesDate)), field(T('day'), day)),
+    box.replaceChildren(h('div', { class: 'row' }, h('h2', null, T('sales') + ' — ' + fdate(S.salesDate)), field(T('date'), day)),
       rows.length ? table([T('time'), T('pump'), T('fuel'), T('qty') + ` (${uLbl()})`, T('price', { u: uLbl() }), T('vat'), T('total'), T('payType'), ''], rows.map(s => [ftime(s.created_at), s.pump_name, s.fuel_name, volNum(s.quantity_ml), priceShow(s.price_e4), money(s.vat),
         s.voided_at ? h('span', { class: 'struck' }, money(s.gross)) : h('b', null, money(s.gross), s.discount ? h('small', { class: 'muted' }, ' (' + T('discount') + ' ' + money(s.discount) + ')') : ''), s.voided_at ? h('span', { class: 'muted' }, T('voided')) : h('span', { class: 'pill ' + s.pay_type }, T(s.pay_type) + (s.customer_name ? ' · ' + s.customer_name : '')), h('div', { class: 'row' }, h('button', { class: 'btn ghost sm', onclick: () => printReceipt(s) }, T('receipt')), !s.voided_at && cd('sale.void') ? voidBtn(() => `/sales/${s.id}/void`) : '')])) : h('p', { class: 'muted' }, T('noData')),
       rows.length ? h('p', { class: 'hint' }, T('total'), ': ', h('b', null, money(live.reduce((a, r) => a + r.gross, 0))), ' · ', vol(live.reduce((a, r) => a + r.quantity_ml, 0))) : '');
@@ -835,6 +876,10 @@ window.FPFMT = (function () {
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
   /* shared toolkit for the ERP views in erp.js (which calls FP.boot() once it has registered its views) */
   var F_STMT = (...a) => window.FP.partyStatement && window.FP.partyStatement(...a);
-  window.FP = { h, T, D, P, S, api, sp, guard, toast, field, sel, table, stat, sec, modal, askReason, voidBtn, refresh, render, loadBase, cd, money, vol, volNum, volMl, parseDec, dec,
+  /* a memo the server wrote as a bare category code («other», «maint», «rent»…) reads as its word (display only) */
+  const memoText = (m) => { const t = String(m ?? '').trim(), k = 'cat.' + t; if (D[k]) return T(k);
+    return t.replace(/^Void:\s*/, () => (window.FP_I18N && window.FP_I18N['p2.void'] ? T('p2.void') : 'VOID') + ': ');   // «Void: reason» written by the server when a document is voided
+  };
+  window.FP = { h, T, D, P, S, api, sp, guard, toast, field, sel, table, stat, sec, modal, askReason, voidBtn, refresh, render, loadBase, cd, money, vol, volNum, volMl, parseDec, dec, memoText,
     fdate, fdt, ftime, todayIso, num, volFree: (ml) => priceFree(ml), priceShow, priceE4, uLbl, nfmt, dtf, csv, printNode, fitTables, icon, VIEWS, boot, countUp, statN, tankViz, animateIn };
 })();

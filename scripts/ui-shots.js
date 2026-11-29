@@ -6,7 +6,7 @@
    - console errors (0), Cumulative Layout Shift while a screen opens (0.00), screen switch time (≤ 220 ms)
    - elements wider than the window at 360 px (0), touch targets under 44×44 px on the phone width (0)
    Usage: node scripts/ui-shots.js --db <demo copy> --password <pw> [--email demo@fuelpro.demo] [--out dir]
-          [--widths 360,768,1280,1920] [--themes light,dark] [--langs ar] [--tabs dash,sales] [--root <checkout>] [--no-png]
+          [--widths 360,768,1280,1920] [--themes light,dark] [--langs ar] [--tabs dash,sales] [--root <checkout>] [--no-png] [--motion]
    --root runs another checkout's src/ and public/ (e.g. main, for «before» pictures). Demo data only. */
 const path = require('path');
 const fs = require('fs');
@@ -19,6 +19,7 @@ const email = arg('--email', 'demo@fuelpro.demo'), password = arg('--password', 
 const out = path.resolve(arg('--out', 'ui-shots')), root = path.resolve(arg('--root', path.join(__dirname, '..')));
 const widths = arg('--widths', '360,768,1280,1920').split(',').map(Number), themes = arg('--themes', 'light,dark').split(','), langs = arg('--langs', 'ar').split(',');
 const only = arg('--tabs', '').split(',').filter(Boolean), png = !process.argv.includes('--no-png');
+const motion = process.argv.includes('--motion') ? 'no-preference' : 'reduce';   // --motion: with the animations and view transitions on
 fs.mkdirSync(out, { recursive: true });
 
 (async () => {
@@ -31,7 +32,7 @@ fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch(exe ? { executablePath: exe } : {});
   const report = [];
   for (const lang of langs) for (const theme of themes) for (const w of widths) {
-    const ctx = await browser.newContext({ viewport: { width: w, height: w < 500 ? 800 : 900 }, deviceScaleFactor: 1, locale: lang, reducedMotion: 'reduce' });
+    const ctx = await browser.newContext({ viewport: { width: w, height: w < 500 ? 800 : 900 }, deviceScaleFactor: 1, locale: lang, reducedMotion: motion });
     await ctx.addInitScript(([l, t]) => { try { localStorage.setItem('prefs', JSON.stringify({ lang: l, theme: t })); } catch { /* */ } }, [lang, theme]);
     const page = await ctx.newPage();
     const errors = [];

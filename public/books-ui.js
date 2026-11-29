@@ -450,9 +450,9 @@
   async function partyStatement(main, type) {
     const key = type === 'customer' ? 'stmt' : 'suppStmt'; const id = S[key]; if (!id) return false;
     const cust = type === 'customer';
-    const desc = (e) => e.note && (e.kind === 'sale' || e.kind === 'journal' || e.kind === 'purchase') ? e.note   // the document's own wording, as written in the source
+    const desc = (e) => e.note && (e.kind === 'sale' || e.kind === 'journal' || e.kind === 'purchase') ? F.memoText(e.note)   // the document's own wording, as written in the source
       : e.kind === 'opening' ? T('openingBal') : e.kind === 'sale' ? T('saleRow', { f: e.fuel_name, q: vol(e.quantity_ml) }) : e.kind === 'purchase' ? T('purchaseRow', { q: vol(e.quantity_ml, 0) })
-      : e.kind === 'journal' ? T('src.' + e.source) + (e.ref_no ? ' ' + e.ref_no : '') + (e.note ? ' — ' + e.note : '')
+      : e.kind === 'journal' ? T('src.' + e.source) + (e.ref_no ? ' ' + e.ref_no : '') + (e.note ? ' — ' + F.memoText(e.note) : '')
       : (cust ? T('payRow') : T('payOut') + ' · ' + T(e.method === 'bank' ? 'mBank' : 'mCash')) + (e.note ? ' — ' + e.note : '');
     return statementScreen(main, {
       title: T(cust ? 'stmtCust' : 'stmtSupp'), who: T(cust ? 'customer' : 'supplierCol'), debitNormal: cust, whatsapp: true,
@@ -486,7 +486,7 @@
         const rows = r.lines.map(l => { td += l.debit; tc += l.credit;
           const f = fcC && l.fc_code === fcC ? l.fc_amount : 0, fDr = l.debit ? f : 0, fCr = l.credit ? f : 0; fb += fDr - fCr; fd += fDr; fcr += fCr;
           return { date: l.business_date, ref: l.ref || String(l.journal_id), docRef: l.doc_ref || '', kind: l.doc_type || T('mt.' + l.source), debit: l.debit, credit: l.credit, balance: l.balance * sign, fcDr: fDr, fcCr: fCr, fcBal: fcC ? fb : null,
-            desc: [l.sale_note || l.memo || l.jmemo || T('src.' + l.source), l.party_name && !(l.sale_note || l.memo || '').includes(l.party_name) ? ' — ' + l.party_name : ''].join('') }; });
+            desc: [F.memoText(l.sale_note || l.memo || l.jmemo) || T('src.' + l.source), l.party_name && !(l.sale_note || l.memo || '').includes(l.party_name) ? ' — ' + l.party_name : ''].join('') }; });
         return { name: nm(r.account), ref: r.account.code, opening: r.opening * sign, balance: r.closing * sign, total_debit: td, total_credit: tc, from: r.from, to: r.to, rows, truncated: r.lines.length >= 30000,
           fcOpening, fcDr: fd, fcCr: fcr, fcBal: fb };
       }
@@ -674,7 +674,7 @@
   };
   /* a voided document says so across the page, with the written reason and the day (B&W: outline only) */
   const voidStamp = (at, reason) => h('div', { class: 'void-stamp', role: 'note' }, h('b', null, T('p2.void'), P.lang !== 'en' ? ' / VOID' : ''),
-    reason ? h('span', null, T('p2.reason'), ': ', reason) : null, at ? h('span', null, T('p2.voidedAt'), ': ', h('bdi', null, (() => { try { return new Intl.DateTimeFormat(P.lang + '-u-nu-' + P.nums, { timeZone: S.st.timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(String(at).replace(' ', 'T') + 'Z')); } catch { return String(at); } })())) : null);   // stored in UTC, shown in the station's time
+    reason ? h('span', null, T('p2.reason'), ': ', reason) : null, at ? h('span', null, T('p2.voidedAt'), ': ', h('bdi', { class: 'ltr-num' }, (() => { try { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: S.st.timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(String(at).replace(' ', 'T') + 'Z')).map(x => [x.type, x.value])); return `${p.day}-${p.month}-${p.year} ${p.hour}:${p.minute}`; } catch { return String(at); } })()) /* DD-MM-YYYY hh:mm in the station's time */) : null);   // stored in UTC, shown in the station's time
   const stampBox = () => h('div', { class: 'stamp2' }, h('span', null, T('stampArea')));
   F.printJournal = async (j) => {
     if (!S.brand) await loadBrand();
@@ -682,7 +682,7 @@
     printDoc(`${T('journalDoc')} ${j.ref || j.id}`, h('div', { class: 'a4 vdoc' }, letterhead(T('journalDoc'), T('src.' + j.source)),
       h('div', { class: 'vhead' }, h('div', null, h('span', null, T('docNo')), h('b', { class: 'ltr-num' }, j.ref || '#' + j.id)), h('div', null, h('span', null, T('date')), h('b', null, j.business_date.replace(/-/g, '/'))),
         h('div', { class: 'vamt' }, h('span', null, T('amount')), h('b', null, nf(d), ' ', S.st ? (S.st.currency === 'YER' ? 'ريال' : S.st.currency) : ''))),
-      j.memo ? h('div', { class: 'vline' }, h('span', null, T('memo')), h('b', null, j.memo)) : null,
+      j.memo ? h('div', { class: 'vline' }, h('span', null, T('memo')), h('b', null, F.memoText(j.memo))) : null,
       h('div', { class: 'tw-print' }, h('table', { class: 'stmt' }, h('thead', null, h('tr', null, [T('acctNo'), T('account'), T('party'), T('note'), T('debit'), T('creditCol')].map((x, i) => h('th', { class: i >= 4 ? 'num' : '' }, x)))),
         h('tbody', null, j.lines.map(l => h('tr', null, h('td', { class: 'ref' }, l.code), h('td', null, l.name_ar), h('td', null, l.party_name || ''), h('td', { class: 'desc' }, l.memo || ''), h('td', { class: 'num' }, l.debit ? nf(l.debit) : ''), h('td', { class: 'num' }, l.credit ? nf(l.credit) : '')))),
         h('tfoot', null, h('tr', null, h('td', { colspan: 4 }, T('total')), h('td', { class: 'num' }, nf(d)), h('td', { class: 'num' }, nf(d)))))),

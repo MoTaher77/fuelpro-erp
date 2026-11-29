@@ -33,14 +33,14 @@
     const body = (forPrint) => {
       const t = r.totals, m = r.meters;
       const parts = [
-        h('div', { class: 'xtiles' }, tile(T('volSold'), vol(t.qty_ml, 0)), tile(T('sales'), nf(t.amount)), tile(T('cashSales'), nf(t.cash)), tile(T('creditSales'), nf(t.credit)), tile(T('grossProfit'), nf(t.gross_profit), 'gold')),
+        h('div', { class: 'xtiles' }, tile(T('volSold'), vol(t.qty_ml, 2)), tile(T('sales'), nf(t.amount)), tile(T('cashSales'), nf(t.cash)), tile(T('creditSales'), nf(t.credit)), tile(T('grossProfit'), nf(t.gross_profit), 'gold')),
         h('h3', { class: 'xh' }, T('salesByFuel')),
         grid([[T('fuel')], [T('qty'), 1], [T('price', { u: F.uLbl() }), 1], [T('cashSales'), 1], [T('creditSales'), 1], [T('total'), 1], [T('grossProfit'), 1]],
           r.fuels.map(f => [h('b', null, f.fuel_name), volNum(f.qty_ml, 2), priceShow(f.price_e4), nf(f.cash), f.credit ? nf(f.credit) : '', h('b', null, nf(f.amount)), nf(f.amount - (f.cogs || 0))]),
           r.fuels.length > 1 ? [span(1, T('total')), volNum(t.qty_ml, 2), '', nf(t.cash), nf(t.credit), nf(t.amount), nf(t.gross_profit)] : null, forPrint)
       ];
       if (m && m.pumps.length) parts.push(h('h3', { class: 'xh' }, T('mtr')), grid([[T('pump')], [T('fuel')], [T('openMeter'), 1], [T('closeMeterCol'), 1], [T('qty'), 1], [T('total'), 1]],
-        m.pumps.map(p => [p.pump_name, p.fuel_name, volNum(p.open_ml, 3), volNum(p.close_ml, 3), volNum(p.qty_ml, 3), nf(p.amount)]), [span(4, T('total')), volNum(m.qty_ml, 3), nf(m.amount)], forPrint));
+        m.pumps.map(p => [p.pump_name, p.fuel_name, volNum(p.open_ml, 3), volNum(p.close_ml, 3), volNum(p.qty_ml, 2), nf(p.amount)]), [span(4, T('total')), volNum(m.qty_ml, 2), nf(m.amount)], forPrint));
       if (r.credit.length) parts.push(h('h3', { class: 'xh' }, T('creditByCust')), grid([['#'], [T('acctNo')], [T('customer')], [T('fuel')], [T('qty'), 1], [T('amount'), 1], [T('note')]],
         r.credit.map((c, i) => [String(i + 1), h('span', { class: 'ltr-num' }, c.ref || ''), h('b', null, c.customer_name), c.fuel_name, volNum(c.qty_ml, 2), nf(c.amount), h('span', { class: 'small' }, (c.note || '').split(',').slice(0, 3).join(' · '))]),
         [span(5, T('total')), nf(t.credit), ''], forPrint));
@@ -48,7 +48,7 @@
         r.moves.map(x => [x.doc_type || T('src.' + x.source), h('span', { class: 'ltr-num' }, x.ref || ''), x.box_name || '', h('span', null, x.party_name || x.account_name, x.party_name ? h('small', { class: 'muted' }, ' · ' + x.account_name) : null), h('span', { class: 'small' }, x.memo || ''),
           x.amount_in ? h('b', { class: 'ok' }, nf(x.amount_in)) : '', x.amount_out ? h('b', { class: 'bad' }, nf(x.amount_out)) : '']),
         [span(5, T('total')), nf(t.receipts), nf(t.payments)], forPrint));
-      if (r.expenses.length) parts.push(h('h3', { class: 'xh' }, T('exp')), grid([[T('category')], [T('note')], [T('amount'), 1]], r.expenses.map(e => [T('cat.' + e.category), e.memo || '', nf(e.amount)]), [span(2, T('total')), nf(t.expenses)], forPrint));
+      if (r.expenses.length) parts.push(h('h3', { class: 'xh' }, T('exp')), grid([[T('category')], [T('note')], [T('amount'), 1]], r.expenses.map(e => [T('cat.' + e.category), F.memoText(e.memo), nf(e.amount)]), [span(2, T('total')), nf(t.expenses)], forPrint));
       if (r.deliveries.length) parts.push(h('h3', { class: 'xh' }, T('pur')), grid([[T('docNo')], [T('supplierCol')], [T('fuel')], [T('qty'), 1], [T('total'), 1]], r.deliveries.map(x => [x.ref || '', x.supplier_name || '', x.fuel_name, volNum(x.quantity_ml, 2), nf(x.total)]), [span(4, T('total')), nf(t.deliveries)], forPrint));
       if (r.boxes.length) parts.push(h('h3', { class: 'xh' }, T('box')), grid([[T('code')], [T('boxCol')], [T('openingBal'), 1], [T('moneyIn'), 1], [T('moneyOut'), 1], [T('closingBal'), 1]],
         r.boxes.map(b => [h('span', { class: 'ltr-num' }, b.code), h('span', null, b.name_ar, b.fc ? h('small', { class: 'muted' }, ` · ${nf0(b.fc.closing)} ${b.currency}`) : null), nf(b.opening), b.debit ? nf(b.debit) : '', b.credit ? nf(b.credit) : '', h('b', null, nf(b.closing))]), null, forPrint));
@@ -61,8 +61,8 @@
     const waDay = () => {
       if (!r) return; const t = r.totals, b = S.brand || {}, cur = F.curWord ? F.curWord() : '', dd = String(r.date).split('-').reverse().join('/');
       const L = [`*${b.name || (S.st && S.st.name) || 'FuelPro'}*`, `${T('dayReport')} — ${dd}`, '',
-        `${T('volSold')}: ${vol(t.qty_ml, 0)}`, `${T('sales')}: *${nf(t.amount)} ${cur}*`, `${T('cashSales')}: ${nf(t.cash)}`, `${T('creditSales')}: ${nf(t.credit)}`, `${T('grossProfit')}: ${nf(t.gross_profit)}`];
-      if (r.fuels.length > 1) { L.push('', `${T('salesByFuel')}:`); for (const f of r.fuels) L.push(`• ${f.fuel_name}: ${volNum(f.qty_ml, 0)} — ${nf(f.amount)}`); }
+        `${T('volSold')}: ${vol(t.qty_ml, 2)}`, `${T('sales')}: *${nf(t.amount)} ${cur}*`, `${T('cashSales')}: ${nf(t.cash)}`, `${T('creditSales')}: ${nf(t.credit)}`, `${T('grossProfit')}: ${nf(t.gross_profit)}`];
+      if (r.fuels.length > 1) { L.push('', `${T('salesByFuel')}:`); for (const f of r.fuels) L.push(`• ${f.fuel_name}: ${volNum(f.qty_ml, 2)} — ${nf(f.amount)}`); }
       if (t.expenses) L.push('', `${T('exp')}: ${nf(t.expenses)}`);
       if (t.receipts || t.payments) L.push(`${T('moneyIn')}: ${nf(t.receipts || 0)} · ${T('moneyOut')}: ${nf(t.payments || 0)}`);
       if (t.deliveries) L.push(`${T('pur')}: ${nf(t.deliveries)}`);
@@ -81,7 +81,7 @@
       if (r.tanks.length) sections.push({ title: T('tankLevels'), cols: [{ k: T('tank'), w: 30 }, { k: T('fuel'), w: 16 }, { k: T('openingQty'), w: 14, num: true }, { k: T('received'), w: 13, num: true }, { k: T('soldQty'), w: 13, num: true }, { k: T('closingQty'), w: 14, num: true, bold: true }],
         rows: r.tanks.map(k => [k.tank_name, k.fuel_name, volNum(k.opening_ml, 0), k.in_ml ? volNum(k.in_ml, 0) : '', k.out_ml ? volNum(k.out_ml, 0) : '', volNum(k.closing_ml, 0)]) });
       return F.reportPdf({ title: T('dayReport'), periodText: dd, key: 'day',
-        summary: [{ k: T('volSold'), v: vol(t.qty_ml, 0) }, { k: T('cashSales'), v: nf(t.cash) }, { k: T('creditSales'), v: nf(t.credit) }, { k: T('sales'), v: nf(t.amount), main: true }],
+        summary: [{ k: T('volSold'), v: vol(t.qty_ml, 2) }, { k: T('cashSales'), v: nf(t.cash) }, { k: T('creditSales'), v: nf(t.credit) }, { k: T('sales'), v: nf(t.amount), main: true }],
         tableTitle: T('salesByFuel'), sections,
         cols: [{ k: T('fuel'), w: 16 }, { k: T('qty'), w: 12, num: true }, { k: T('price', { u: F.uLbl() }), w: 10, num: true }, { k: T('cashSales'), w: 16, num: true }, { k: T('creditSales'), w: 15, num: true }, { k: T('total'), w: 17, num: true, bold: true }, { k: T('grossProfit'), w: 14, num: true }],
         rows, total: [T('total'), volNum(t.qty_ml, 2), '', nf(t.cash), nf(t.credit), nf(t.amount), nf(t.gross_profit)], text: `${T('dayReport')} — ${dd}\n${T('sales')}: ${nf(t.amount)} · ${T('grossProfit')}: ${nf(t.gross_profit)}` });
@@ -211,7 +211,7 @@
     const shown = () => js.filter(j => !ty.value || (j.doc_type || T('src.' + j.source)) === ty.value);
     /* on screen: the first STEP entries, then «show more / show all» — a month can hold 2,000+ lines, and laying out that many rows
        took seconds on a phone. The totals still count every entry, and the printed book always holds all of them. */
-    const STEP = matchMedia('(max-width:600px)').matches ? 40 : 150; let showN = STEP;   // the phone shows fewer entries at a time: a long ledger opens fast there too
+    const STEP = matchMedia('(max-width:600px)').matches ? 25 : 150; let showN = STEP;   // the phone shows fewer entries at a time: a long ledger opens fast there too
     const tbl = (forPrint) => { const list = shown(); let td = 0; const hn = list.some(j => j.lines.some(l => l.memo));
       for (const j of list) for (const l of j.lines) td += l.debit;
       const body = (forPrint ? list : list.slice(0, showN)).flatMap((j, n) => {

@@ -1,0 +1,72 @@
+/* FuelPro motion (ADR-43) — calm, sure and quick: nothing bounces, shines or asks to be looked at.
+   One file for v1 and v2 (v2/packages/ui/src/style.css holds a verbatim copy; scripts/ui-lint.js fails if they differ).
+   Rules kept by ui-lint: every @keyframes lives here, only transform and opacity move, nothing lasts more than 300 ms
+   (the dashboard's one-time count-up is 600 ms of text, not of layout). prefers-reduced-motion turns it all off. */
+:root{
+  --ease-out:cubic-bezier(0.16,1,0.3,1);--ease-in-out:cubic-bezier(0.65,0,0.35,1);
+  --dur-1:120ms;--dur-2:200ms;--dur-3:280ms;
+}
+
+/* ---- keyframes: transform and opacity only ---- */
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes fade-out{to{opacity:0}}
+@keyframes pop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes grow-x{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes fill-up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes float{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(30px,-40px) scale(1.08)}}
+@keyframes ripple{to{transform:scale(2.6);opacity:0}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes sheen{from{transform:translateX(-120%) skewX(-20deg)}to{transform:translateX(260%) skewX(-20deg)}}
+@keyframes shimmer{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@keyframes saved-pop{40%{transform:scale(1.03)}}
+@keyframes tick{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-5px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+@keyframes fe-in{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+@keyframes toast-bar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+
+/* ---- the screen changes (View Transitions, app.js viewTransition): the old page fades out in 120 ms and the new one in;
+   the title glides to its new text; the new screen's sections then rise 8 px one after another («reveal» below). The menu is
+   the same on both sides, so only the content seems to move. Without the API the sections' rise alone does it. ---- */
+::view-transition-old(root){animation:fade-out var(--dur-1) var(--ease-in-out) both}
+::view-transition-new(root){animation:fade var(--dur-2) var(--ease-out) both}
+::view-transition-group(fp-title){animation-duration:var(--dur-2);animation-timing-function:var(--ease-out)}
+.top h1{view-transition-name:fp-title}
+
+/* ---- entrances: sections one after another (30 ms apart, eight at most), figures pop, rows added to a list fade in ---- */
+.reveal{animation:rise var(--dur-2) var(--ease-out) both;animation-delay:calc(var(--i,0) * 30ms)}
+.row-in{animation:fade var(--dur-2) var(--ease-out) both}
+
+/* ---- the menu: one gold mark slides to the screen that is open ---- */
+.side-ink{position:absolute;inset-inline-start:var(--sp-3);top:0;width:3px;border-radius:8px;background:var(--gold2);pointer-events:none;opacity:0;
+  transition:transform var(--dur-3) var(--ease-out),opacity var(--dur-1)}
+.side-ink.on{opacity:1}
+
+/* ---- buttons: a short press; busy shows a turning ring inside the button ---- */
+button,.btn,.iconbtn{transition:transform var(--dur-1) var(--ease-out)}
+button:active:not(:disabled),.btn:active,.iconbtn:active{transform:scale(.98)}
+
+/* ---- dialogs and menus: scale from .97 with opacity, the page behind softly blurred ---- */
+.modal{animation:fade var(--dur-2) var(--ease-out) both}
+.modal > .card,.modal > form.card{animation:pop var(--dur-2) var(--ease-out) both}
+
+/* ---- loading: a quiet sheen across the placeholders instead of «loading…» ---- */
+.skel .sk{position:relative;overflow:hidden}
+.skel .sk::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--gold) 10%,transparent),transparent);transform:translateX(-100%);animation:shimmer 1.4s var(--ease-in-out) infinite}
+
+/* ---- fills (tanks, gauges, profit bars): their final size at once, the motion is a transform ---- */
+.tankviz .liquid{animation:fill-up var(--dur-3) var(--ease-out) both}
+.gauge i{transform-origin:0 50%;animation:grow-x var(--dur-3) var(--ease-out) both}
+[dir=rtl] .gauge i{transform-origin:100% 50%}
+.plv{transform-origin:50% 100%;animation:grow var(--dur-3) var(--ease-out) both}
+
+/* ---- reduced motion: nothing moves; things simply appear ---- */
+@media (prefers-reduced-motion:reduce){
+  /* transitions off, not «0.01 ms»: a tiny duration still turns every layout change into a transition («all» by default), and
+     the page then settles a frame later — a layout shift */
+  *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+  .skel .sk::after{display:none}
+}
