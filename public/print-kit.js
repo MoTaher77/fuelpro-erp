@@ -141,7 +141,7 @@
           h('div', null, h('dt', null, T('p2.totalDr')), h('dd', null, num(amt(r.total_debit)))),
           h('div', null, h('dt', null, T('p2.totalCr')), h('dd', null, num(amt(r.total_credit)))),
           h('div', { class: 'grand' }, h('dt', null, T('closingBal')), h('dd', null, bal(r.balance))))),
-      h('table', { class: 't2' },
+      h('table', { class: 't2 st2' },
         h('thead', null, h('tr', null, drop(cols.slice(0, 5)).concat(cols.slice(5)).map(([c, k]) => h('th', { class: k }, c)))),
         h('tbody', null, h('tr', { class: 'open' }, ...drop([td('', 'c idx'), td(num(dshort(r.from)), 'c nw'), td(''), td(''), td('')]), td(T('openingCol'), 'd'), ...(fc ? [td(''), td('')] : []), td(''), td(''), td(bal(r.opening), 'n')), body),
         h('tbody', { class: 'tot' }, h('tr', null, h('td', { class: 'idx' }), h('td', { colspan: lead - 1 }, T('total'), ' · ', num(String(rows.length)), ' ', T('rowsN')), ...(fc ? [td(num(amt(r.fcDr || 0)), 'n'), td(num(amt(r.fcCr || 0)), 'n')] : []), td(num(amt(r.total_debit)), 'n'), td(num(amt(r.total_credit)), 'n'), td(bal(r.balance), 'n')))),
@@ -150,7 +150,8 @@
         h('p', { class: 'note2' }, (S.brand && S.brand.footer) || T('stmtObjection')),
         h('div', { class: 'end2-row' }, sigs(cfg.classicSigs || [T('receiverS'), T('accountantS'), T('managementS')]),
           qr(`FuelPro|${r.ref || ''}|${r.from}..${r.to}|BAL ${(r.balance / 10 ** dec()).toFixed(ddec())}`, 84))));
-    return print(`${cfg.title} - ${r.name} - ${r.from} - ${r.to}`, node, { paper: fc ? 'a4l' : 'a4', footer: { start: footStart(cfg.title) } });
+    const ncol = lead + 3 + (fc ? 2 : 0);   // more than 8 columns (entry numbers and references kept): turn the page, so the description has room
+    return print(`${cfg.title} - ${r.name} - ${r.from} - ${r.to}`, node, { paper: fc || ncol > 8 ? 'a4l' : 'a4', footer: { start: footStart(cfg.title) } });
   }
 
   /* ---- 3) journal book, A4, many pages: one block per entry, never split across pages ---- */

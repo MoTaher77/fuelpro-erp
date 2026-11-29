@@ -111,6 +111,10 @@ const DOCS = {
             for (const el of box.querySelectorAll('*')) { const b = el.getBoundingClientRect(); if (!b.width) continue;
               if (b.right > W.right + 1.5 || b.left < W.left - 1.5) out.push(`${el.tagName}.${String(el.className).slice(0, 24)} ${Math.round(b.left - W.left)}..${Math.round(b.right - W.left)} / ${Math.round(W.width)}`);
               const cs = getComputedStyle(el); if (/(hidden|clip)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 2) out.push(`clipped ${el.tagName}.${String(el.className).slice(0, 24)} ${el.scrollWidth}>${el.clientWidth}`); }
+            /* a table cell must stay a cell, and its figures must not spill onto the next column (0.42: «.bal» turned a total cell into a flex box) */
+            for (const c of box.querySelectorAll('td, th')) { const cs = getComputedStyle(c); if (cs.display !== 'table-cell' && cs.display !== 'none') { out.push(`${c.tagName}.${String(c.className).slice(0, 20)} is display:${cs.display}`); continue; }
+              const cb = c.getBoundingClientRect(); if (!cb.width) continue;
+              for (const k of c.children) { const kb = k.getBoundingClientRect(); if (kb.width && (kb.right > cb.right + 2 || kb.left < cb.left - 2)) { out.push(`text spills out of ${c.tagName}.${String(c.className).slice(0, 20)}`); break; } } }
             if (document.documentElement.scrollWidth > document.documentElement.clientWidth + 1) out.push('page wider than paper by ' + (document.documentElement.scrollWidth - document.documentElement.clientWidth) + 'px');
             return out.slice(0, 12); });
           /* blocks that must never be cut by a page end (totals, amount in words, signatures, stamps, void mark), and column titles
