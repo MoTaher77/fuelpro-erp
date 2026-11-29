@@ -1,10 +1,20 @@
 /* v2 screens: the SAME design tokens as v1 (public/app.css — copied verbatim; scripts/ui-lint.js fails if they differ),
    with the system dark mode and the manual one (data-theme on <html>). Components follow v1's look on the scales. */
 /* the same self-hosted font files as v1 public/fonts (OFL, fontsource 5.3.0); Arabic and Latin subsets */
-@font-face { font-family: 'IBM Plex Sans Arabic'; src: url(fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2) format('woff2'); font-weight: 400; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; }
-@font-face { font-family: 'IBM Plex Sans Arabic'; src: url(fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2) format('woff2'); font-weight: 600 700; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; }
-@font-face { font-family: 'IBM Plex Sans Arabic'; src: url(fonts/ibm-plex-sans-arabic-latin-400-normal.woff2) format('woff2'); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
-@font-face { font-family: 'IBM Plex Sans Arabic'; src: url(fonts/ibm-plex-sans-arabic-latin-600-normal.woff2) format('woff2'); font-weight: 600 700; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
+/* ---- FuelPro font (ADR-43): the face of the old M7 statements — Arial, bold — in three layers ----
+   1. «FP Sans»: the machine's own Arial (Windows has it with its Arabic: an exact match), by every name it goes by.
+   2. «FP Sans Open», kept here for machines without Arial (phones, Linux, the v2 Android app): Arimo for Latin and figures
+      (Arial's widths and heights to the unit, SIL OFL) and Noto Sans Arabic for Arabic (SIL OFL, scaled so its letters stand
+      as tall as Arimo's capitals), both with Arial's vertical metrics so a line is as high whichever face draws it.
+   3. system-ui, sans-serif. Licences: public/fonts/LICENSE-*.txt, docs/EXTERNAL-RESOURCES.md. */
+@font-face{font-family:'FP Sans';font-weight:400;font-style:normal;font-display:block;src:local('Arial'),local('ArialMT'),local('Arial Regular')}
+@font-face{font-family:'FP Sans';font-weight:700;font-style:normal;font-display:block;src:local('Arial Bold'),local('Arial-BoldMT')}
+@font-face{font-family:'FP Sans';font-weight:700;font-style:italic;font-display:block;src:local('Arial Bold Italic'),local('Arial-BoldItalicMT')}
+@font-face{font-family:'FP Sans Open';font-weight:400;font-style:normal;font-display:block;src:url(fonts/arimo-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;ascent-override:90.5%;descent-override:21.2%;line-gap-override:3.3%}
+@font-face{font-family:'FP Sans Open';font-weight:700;font-style:normal;font-display:block;src:url(fonts/arimo-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;ascent-override:90.5%;descent-override:21.2%;line-gap-override:3.3%}
+@font-face{font-family:'FP Sans Open';font-weight:700;font-style:italic;font-display:block;src:url(fonts/arimo-latin-700-italic.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;ascent-override:90.5%;descent-override:21.2%;line-gap-override:3.3%}
+@font-face{font-family:'FP Sans Open';font-weight:400;font-style:normal;font-display:block;src:url(fonts/noto-sans-arabic-arabic-400-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC;size-adjust:93%;ascent-override:90.5%;descent-override:21.2%;line-gap-override:3.3%}
+@font-face{font-family:'FP Sans Open';font-weight:700;font-style:normal;font-display:block;src:url(fonts/noto-sans-arabic-arabic-700-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC;size-adjust:93%;ascent-override:90.5%;descent-override:21.2%;line-gap-override:3.3%}
 /* ---- tokens: verbatim from public/app.css ---- */
 :root{
   --bg:#f3efe6;--bg2:#ebe4d6;--surface:#fffdf9;--surface2:#f8f4ec;--glass:rgba(255,253,249,.78);
@@ -21,7 +31,7 @@
   --grad-gold:linear-gradient(135deg,#a9782a 0%,#e2bd6c 55%,#b0832f 100%);
   --hero:radial-gradient(120% 140% at 100% 0%,#1a8a6c 0%,#0c4d40 45%,#06201b 100%);
   --fuel-a:#16a383;--fuel-b:#0b6650;--dsl-a:#e2b45c;--dsl-b:#a87420;
-  --font:'IBM Plex Sans Arabic','Dubai','Segoe UI','Noto Sans Arabic',Tahoma,system-ui,sans-serif;
+  --font:'FP Sans','FP Sans Open',system-ui,sans-serif;
   --ease:cubic-bezier(.2,.8,.2,1);color-scheme:light;
   /* scales (docs/UI-AUDIT.md): type, space, radius, layers, table rows, motion */
   --fs-12:12px;--fs-13:13px;--fs-15:15px;--fs-17:17px;--fs-20:20px;--fs-24:24px;--fs-30:30px;--lh:1.6;--lh-head:1.25;

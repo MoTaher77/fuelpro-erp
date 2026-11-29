@@ -78,14 +78,14 @@ function ensureCss() {
   });
   return cssReady;
 }
-const FACES = ['400 10pt "IBM Plex Sans Arabic"', '600 10pt "IBM Plex Sans Arabic"', '700 16pt "Noto Naskh Arabic"'];
+const FACES = ['400 10pt "FP Sans"', '700 10pt "FP Sans"', 'italic 700 16pt "FP Sans"', '400 10pt "FP Sans Open"', '700 10pt "FP Sans Open"', 'italic 700 16pt "FP Sans Open"'];
 async function fontsReady(sample: string) {
   try { await Promise.all(FACES.map((f) => document.fonts.load(f, sample || 'صفحة 0123456789'))); await document.fonts.ready; } catch { /* print with what is there */ }
 }
 const cssStr = (s: string) => '"' + String(s ?? '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]+/g, ' ') + '"';
 function frameCss(paper: Paper, foot: { start: string; center: string }, heightMm: number) {
   if (paper === 'r80' || paper === 'r58') return `@page fp-r{size:${paper === 'r80' ? 80 : 58}mm ${Math.max(60, Math.ceil(heightMm))}mm;margin:2.5mm 2.5mm 3mm}`;
-  const box = "font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;font-size:7.5pt;color:#55606b;direction:rtl;";
+  const box = "font-family:'FP Sans','FP Sans Open',sans-serif;font-size:7.5pt;color:#55606b;direction:rtl;";
   return `@page fp-${paper}{size:${paper === 'a4l' ? 'A4 landscape' : 'A4'};margin:13mm 13mm 17mm;
     @bottom-right{content:${cssStr(foot.start)};${box}text-align:right;vertical-align:top;padding-top:3mm}
     @bottom-center{content:${cssStr(foot.center)};${box}vertical-align:top;padding-top:3mm}

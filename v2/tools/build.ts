@@ -18,8 +18,8 @@ for (const ed of editions) {
     minify: true, sourcemap: false, legalComments: 'none', outdir: out, entryNames: 'app', chunkNames: 'chunks/[name]-[hash]', splitting: true, logLevel: 'warning' });
   cpSync(join(root, 'packages/ui/src/style.css'), join(out, 'app.css'));
   cpSync(join(root, 'packages/ui/src/print.css'), join(out, 'print.css'));   // fetched the first time something is printed
-  for (const f of ['ibm-plex-sans-arabic-arabic-400-normal.woff2', 'ibm-plex-sans-arabic-arabic-600-normal.woff2', 'ibm-plex-sans-arabic-latin-400-normal.woff2', 'ibm-plex-sans-arabic-latin-600-normal.woff2', 'LICENSE-ibm-plex-sans-arabic.txt',
-    'noto-naskh-arabic-arabic-700-normal.woff2', 'noto-naskh-arabic-latin-700-normal.woff2', 'LICENSE-noto-naskh-arabic.txt']) cpSync(join(root, '../public/fonts', f), join(out, 'fonts', f));
+  for (const f of ['arimo-latin-400-normal.woff2', 'arimo-latin-700-normal.woff2', 'arimo-latin-700-italic.woff2', 'LICENSE-arimo.txt',
+    'noto-sans-arabic-arabic-400-normal.woff2', 'noto-sans-arabic-arabic-700-normal.woff2', 'LICENSE-noto-sans-arabic.txt']) cpSync(join(root, '../public/fonts', f), join(out, 'fonts', f));
   // the files the first screen needs (app.js + its static imports) are preloaded in parallel; lazy screens are not
   const meta = res.metafile!.outputs, entryKey = Object.keys(meta).find((k) => k.endsWith('/app.js'))!;
   const first = [entryKey, ...meta[entryKey].imports.filter((i) => i.kind === 'import-statement').map((i) => i.path)];

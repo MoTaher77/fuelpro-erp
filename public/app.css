@@ -16,7 +16,7 @@
   --grad-gold:linear-gradient(135deg,#a9782a 0%,#e2bd6c 55%,#b0832f 100%);
   --hero:radial-gradient(120% 140% at 100% 0%,#1a8a6c 0%,#0c4d40 45%,#06201b 100%);
   --fuel-a:#16a383;--fuel-b:#0b6650;--dsl-a:#e2b45c;--dsl-b:#a87420;
-  --font:'IBM Plex Sans Arabic','Dubai','Segoe UI','Noto Sans Arabic',Tahoma,system-ui,sans-serif;
+  --font:'FP Sans','FP Sans Open',system-ui,sans-serif;
   --ease:cubic-bezier(.2,.8,.2,1);color-scheme:light;
   /* scales (docs/UI-AUDIT.md): type, space, radius, layers, table rows, motion */
   --fs-12:12px;--fs-13:13px;--fs-15:15px;--fs-17:17px;--fs-20:20px;--fs-24:24px;--fs-30:30px;--lh:1.6;--lh-head:1.25;
@@ -375,7 +375,7 @@ label.btn input[type=file]{display:none}
 /* ---------- printed documents (A4, letterhead, statements) ---------- */
 @media print{
   @page{size:A4;margin:10mm 9mm 12mm}
-  body.doc #print{display:block;font-family:'Dubai','Segoe UI',Tahoma,'Noto Naskh Arabic',Arial,sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.doc #print{display:block;font-family:var(--font);color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #print .lh{margin-bottom:10px}
   #print .a4{display:flex;flex-direction:column;gap:10px}
   #print .partybox{background:#f6fbf8!important;border:1.5px solid #0b5a44;border-radius:10px;padding:8px 12px;grid-template-columns:2fr 1fr 2fr 1fr}
@@ -442,7 +442,7 @@ input.yr{max-width:120px}
 
 /* ---------- printed statement: the old system's layout (boxes, full grid, نوع الحركة / رقم القيد / المرجع) with the station's identity ---------- */
 @media print{
-  #print .classic{position:relative;font-family:'Dubai',Arial,Tahoma,'Segoe UI',sans-serif;color:#111;font-size:10.5pt;font-weight:700}
+  #print .classic{position:relative;font-family:var(--font);color:#111;font-size:10.5pt;font-weight:700}
   #print .p-wm{position:fixed;top:38%;left:50%;width:330px;transform:translate(-50%,-50%);opacity:.045;z-index:0;pointer-events:none}
   #print .cl-tbl{position:relative;z-index:1;width:100%;border-collapse:collapse}
   #print .cl-tbl thead{display:table-header-group}#print .cl-tbl tfoot{display:table-footer-group}

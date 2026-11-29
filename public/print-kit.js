@@ -37,7 +37,7 @@
     return out.join(' ');
   }
   function frameCss(paper, foot, heightMm) {
-    const face = "'IBM Plex Sans Arabic','Dubai','Segoe UI',Tahoma,sans-serif", box = `font-family:${face};font-size:7.5pt;color:#55606b;direction:${rtl() ? 'rtl' : 'ltr'};`;
+    const face = "'FP Sans','FP Sans Open',sans-serif", box = `font-family:${face};font-size:7.5pt;color:#55606b;direction:${rtl() ? 'rtl' : 'ltr'};`;
     if (paper === 'r80' || paper === 'r58') { const w = paper === 'r80' ? 80 : 58; return `@page fp-r{size:${w}mm ${Math.max(60, Math.ceil(heightMm))}mm;margin:2.5mm 2.5mm 3mm}`; }
     const size = paper === 'a4l' ? 'A4 landscape' : 'A4', start = rtl() ? 'right' : 'left', end = rtl() ? 'left' : 'right';
     return `@page fp-${paper}{size:${size};margin:13mm 13mm 17mm;
@@ -51,7 +51,7 @@
     try { if (!frameSheet) { frameSheet = new CSSStyleSheet(); document.adoptedStyleSheets = [...document.adoptedStyleSheets, frameSheet]; } frameSheet.replaceSync(css); }
     catch { /* very old browser: the static frame in print.css still prints the document */ }
   }
-  const FACES = ['400 10pt "IBM Plex Sans Arabic"', '600 10pt "IBM Plex Sans Arabic"', '700 16pt "Noto Naskh Arabic"'];
+  const FACES = ['400 10pt "FP Sans"', '700 10pt "FP Sans"', 'italic 700 16pt "FP Sans"', '400 10pt "FP Sans Open"', '700 10pt "FP Sans Open"', 'italic 700 16pt "FP Sans Open"'];
   async function fontsReady(sample) {
     try { await Promise.all(FACES.map(f => document.fonts.load(f, sample || 'صفحة 0123456789 Page'))); await document.fonts.ready; } catch { /* print with what is there */ }
   }

@@ -8,7 +8,7 @@
 (function () {
   const W = 1240, H = 1754, M = 64;                     // A4 at 150 dpi, page margin
   const C = { green: '#0b5a44', gold: '#c9a043', ink: '#151a18', muted: '#5d6662', line: '#c9d5cf', zebra: '#f3f7f5', soft: '#fbf3dc', white: '#ffffff' };
-  const FONT = "'Dubai','Segoe UI','Noto Naskh Arabic','Noto Sans Arabic',Tahoma,Arial,sans-serif";
+  const FONT = "'FP Sans','FP Sans Open',sans-serif";   // the app's own face (public/print.css, ADR-43): Arial where the machine has it
   const f = (px, w) => `${w || 600} ${px}px ${FONT}`;
 
   function fit(ctx, text, max) {                        // shorten with … until it fits the column
@@ -118,6 +118,8 @@
   }
 
   async function statement(d) {
+    /* a canvas draws with whatever face is ready: wait for the app's own (Arial, or the open faces) first */
+    try { await Promise.all(['400 20px', '700 20px', 'italic 700 20px'].map(w => document.fonts.load(w + ' ' + FONT, '\u0645\u062d 0123'))); } catch { /* draw with what is there */ }
     const logo = await loadImg(d.brand && d.brand.logo);
     const pages = []; let pg = newPage(); pages.push(pg);
     const bottom = H - M - 40;
