@@ -877,7 +877,9 @@ window.FPFMT = (function () {
   /* shared toolkit for the ERP views in erp.js (which calls FP.boot() once it has registered its views) */
   var F_STMT = (...a) => window.FP.partyStatement && window.FP.partyStatement(...a);
   /* a memo the server wrote as a bare category code («other», «maint», «rent»…) reads as its word (display only) */
-  const memoText = (m) => { const k = 'cat.' + String(m ?? '').trim(); return D[k] ? T(k) : (m || ''); };
+  const memoText = (m) => { const t = String(m ?? '').trim(), k = 'cat.' + t; if (D[k]) return T(k);
+    return t.replace(/^Void:\s*/, () => (window.FP_I18N && window.FP_I18N['p2.void'] ? T('p2.void') : 'VOID') + ': ');   // «Void: reason» written by the server when a document is voided
+  };
   window.FP = { h, T, D, P, S, api, sp, guard, toast, field, sel, table, stat, sec, modal, askReason, voidBtn, refresh, render, loadBase, cd, money, vol, volNum, volMl, parseDec, dec, memoText,
     fdate, fdt, ftime, todayIso, num, volFree: (ml) => priceFree(ml), priceShow, priceE4, uLbl, nfmt, dtf, csv, printNode, fitTables, icon, VIEWS, boot, countUp, statN, tankViz, animateIn };
 })();
