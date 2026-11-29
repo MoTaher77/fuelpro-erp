@@ -849,3 +849,5 @@ a.btn.wa-go.sm{min-height:36px;padding:4px 12px;font-size:13px;border-radius:8px
   table.fit.squeeze2 td.f-tight{min-width:5.6em}
 }
 @media (prefers-reduced-motion:reduce){.side .gi,.side .grp svg{transition:none!important}}
+/* keyboard keys in the shortcuts list */
+kbd{display:inline-block;min-width:2.2em;padding:var(--sp-1) var(--sp-2);border:1px solid var(--field-line);border-bottom-width:2px;border-radius:var(--r-sm);background:var(--surface2);color:var(--ink);font:600 var(--fs-13)/1 var(--font);text-align:center;unicode-bidi:isolate}
