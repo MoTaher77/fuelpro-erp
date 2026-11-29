@@ -6,7 +6,7 @@
      pages, page size, «page X of Y» text, fonts embedded in the PDF (pdffonts) and any fallback face,
      content wider than the page (clipped or overflowing), time from the click to the print call.
    Usage:
-     node scripts/print-check.js [--out <dir>] [--docs receipt,stmt,day,jbook,box,col,vch,pay] [--lang ar|en|fr] [--days 90] [--dpi 110]
+     node scripts/print-check.js [--out <dir>] [--docs receipt,stmt,day,jbook,box,col,vch,pay,mread,mpost] [--lang ar|en|fr] [--days 90] [--dpi 110]
    Never touches data/: it seeds its own demo database in a temp folder (scripts/seed-demo.js) and deletes it afterwards. */
 const fs = require('node:fs');
 const os = require('node:os');
@@ -48,6 +48,8 @@ const DOCS = {
   fin: { title: 'Financial statements (printed screen)', hash: 'fin', prep: async (page, ctx) => { await ctx.open('fin'); await clickText(page, /^\s*(عرض|Run|Show|Afficher)\s*$/); await page.waitForTimeout(900); await printBtn(page); } },
   shift: { title: 'Shift details (printed from its window)', hash: 'shift', prep: async (page, ctx) => { await ctx.open('shift'); await page.evaluate(() => { const r = [...document.querySelectorAll('main#main section:last-child tbody tr')].find(x => x.offsetParent); if (!r) throw new Error('no shift row'); r.click(); }); await page.waitForSelector('.modal', { timeout: 8000 }); await clickText(page, /⎙|طباعة|Print/, '.modal'); } },
   sreg: { title: 'Sales register (wide → landscape)', hash: 'sreg', prep: async (page, ctx) => { await ctx.open('sreg'); await clickText(page, /^\s*(عرض|Run|Show|Afficher)\s*$/); await page.waitForTimeout(1200); await printBtn(page); } },
+  mread: { title: 'Meter readings report (A4, 0.44)', hash: 'mread', prep: async (page, ctx) => { await ctx.makePosting(); await ctx.open('mread'); await page.click('main#main [role=tab]:nth-child(2)'); await page.waitForTimeout(900); await page.click('main#main table.stmt tbody tr button'); await page.waitForTimeout(500); await page.click('.modal button.gold-btn'); } },
+  mpost: { title: 'Daily posting invoice (A4, 0.44)', hash: 'mpost', prep: async (page, ctx) => { await ctx.makePosting(); await ctx.open('mpost'); await page.click('main#main [role=tab]:nth-child(2)'); await page.waitForTimeout(900); await page.click('main#main table.stmt tbody tr button'); await page.waitForTimeout(500); await page.click('.modal button.gold-btn'); } },
   pur: { title: 'Purchase invoices register', hash: 'pur', prep: async (page, ctx) => { await ctx.open('pur'); await clickText(page, /^\s*(عرض|Run|Show|Afficher)\s*$/); await page.waitForTimeout(900); await printBtn(page); } }
 };
 
@@ -83,7 +85,16 @@ const DOCS = {
           const accts = await (await fetch('/api/accounts')).json(); const sys = (k) => (accts.find(a => a.sys === k) || {}).id;
           const r = await fetch(`/api/stations/${sid}/vouchers`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'receipt', box_account_id: sys('cash'), memo: 'print-check demo', lines: [{ account_id: sys('other_income') || sys('sales'), amount: 125000 }] }) });
           if (andVoid) { const v = await r.clone().json(); await fetch(`/api/stations/${sid}/vouchers/${v.id || (v.voucher && v.voucher.id)}/void`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reason: 'print-check: demo void' }) }); }
-          return r.status; }, andVoid)
+          return r.status; }, andVoid),
+        makePosting: async () => page.evaluate(async () => {   /* today's readings of every counter, posted with two credit lines (0.44 readings + daily posting) */
+          const me = await (await fetch('/api/me')).json(); const sid = (me.stations || [])[0]?.id || 1; const j = (r) => r.json();
+          const post = (u, b) => fetch(`/api/stations/${sid}${u}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then(j);
+          const pumps = await j(await fetch(`/api/stations/${sid}/readings/pumps`));
+          const rd = await post('/readings', { client_id: 'pc-r-' + Date.now(), ref: 'PC-1', note: 'print-check', lines: pumps.map((p, i) => ({ pump_id: p.id, curr_ml: p.prev_ml + 150000 + i * 25000 })) });
+          const pend = await j(await fetch(`/api/stations/${sid}/postings/pending?date=${rd.business_date}`)); const custs = await j(await fetch(`/api/stations/${sid}/customers`));
+          for (const g of pend.groups) await post('/postings', { client_id: 'pc-p-' + g.fuel_id + '-' + Date.now(), date: rd.business_date, fuel_id: g.fuel_id, price_e4: g.price_e4,
+            lines: custs.slice(0, 2).map((c, i) => ({ customer_id: c.id, quantity_ml: 20000 + i * 12500, bill: String(42110 + i), note: 'print-check' })) });
+          return rd.no; })
       };
       const t0 = Date.now(); let res = { key, title: spec.title };
       try {

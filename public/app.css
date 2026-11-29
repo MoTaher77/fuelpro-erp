@@ -295,6 +295,8 @@ select.compact{width:auto;min-height:40px;padding:4px 12px;max-width:46vw;backgr
 .sep{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:var(--fs-13)}.kv dt{color:var(--muted)}.kv dd{margin:0;font-variant-numeric:tabular-nums}
 .lines td input,.lines td select{min-height:40px}
+.lines td select.cn{min-inline-size:calc(var(--sp-7) + var(--sp-5))}
+.fe:empty{display:none}
 .qr{display:flex;justify-content:center;margin:12px 0}.qr svg{border-radius:8px;max-width:100%;height:auto}
 .key{font-family:var(--font);font-variant-numeric:tabular-nums;letter-spacing:.04em;font-size:15px;letter-spacing:.06em;word-break:break-all;direction:ltr;unicode-bidi:isolate;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:8px 12px;user-select:all}
 .codes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 12px;direction:ltr;margin:12px 0}

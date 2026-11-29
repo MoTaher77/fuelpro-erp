@@ -395,12 +395,13 @@ window.FPFMT = (function () {
     setup: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4',
     users: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM12 11a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8 16a4 4 0 0 1 8 0', audit: 'M9 6h12M9 12h12M9 18h12M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',
     day: 'M4 5h16v15H4zM4 9h16M8 3v4M16 3v4M8 13h3M8 16h6', col: 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6', box: 'M3 7h18v12H3zM3 11h18M7 15h3M16 4l-4 3-4-3', jbook: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6', yc: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4M12 15v2',
+    mread: 'M4 18a8 8 0 1 1 16 0M12 18l4-6M8 14h.01M7 10h.01M12 8h.01M17 10h.01', mpost: 'M6 3h9l4 4v14H6zM14 3v5h5M9 14l2 2 4-4',
     emp: 'M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 20v-2a4 4 0 0 0-3-3.9M16 2.1a4 4 0 0 1 0 7.8', menu: 'M3 6h18M3 12h18M3 18h18', chev: 'M6 9l6 6 6-6', xls: 'M4 4h16v16H4zM4 9h16M9 9v11M8 13l3 4M11 13l-3 4', theme: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z', out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9'
   };
   const icon = (k, size = 20) => { const v = document.createElementNS(NS, 'svg'); v.setAttribute('viewBox', '0 0 24 24'); v.setAttribute('width', size); v.setAttribute('height', size); v.setAttribute('aria-hidden', 'true');
     const p = document.createElementNS(NS, 'path'); p.setAttribute('d', PATHS[k] || PATHS.menu); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '1.8'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round'); v.append(p); return v; };
   const NAV = [
-    ['gOps', [['dash', ['read']], ['ana', ['report.read']], ['sales', ['sale.create']], ['shift', ['shift.open', 'shift.approve']], ['day', ['report.read']], ['sreg', ['report.read']], ['mtr', ['report.read']]]],
+    ['gOps', [['dash', ['read']], ['ana', ['report.read']], ['sales', ['sale.create']], ['mread', ['sale.create', 'read']], ['mpost', ['sale.create', 'read']], ['shift', ['shift.open', 'shift.approve']], ['day', ['report.read']], ['sreg', ['report.read']], ['mtr', ['report.read']]]],
     ['gStock', [['inv', ['read']], ['stock', ['delivery.create', 'adjust.create', 'report.read']], ['pur', ['report.read']], ['cnt', ['report.read']], ['prc', ['read']]]],
     ['gParties', [['cust', ['read']], ['col', ['report.read']], ['supp', ['supplier.manage', 'supplier.pay', 'report.read']], ['emp', ['payroll.manage', 'payroll.pay', 'report.read']]]],
     ['gFinance', [['exp', ['expense.create']], ['vch', ['journal.read']], ['box', ['report.read']], ['bank', ['report.read']], ['stm', ['report.read']], ['acct', ['journal.read']], ['jbook', ['journal.read']], ['cur', ['report.read']], ['fa', ['report.read']], ['fin', ['report.read']], ['rep', ['report.read']], ['yc', ['period.lock']]]],

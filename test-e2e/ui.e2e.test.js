@@ -270,3 +270,34 @@ test('keyboard: dialogs trap the focus and close on Esc, Ctrl+S saves, «?» lis
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('meter readings then the daily posting, as in the old system: machine number, counter, credit lines, cash rest, archive', async () => {
+  const { ctx, page, errors } = await signedIn();
+  page.on('dialog', (d) => d.accept());
+  const sid = await page.evaluate(async () => { const me = await (await fetch('/api/me')).json(); return (me.stations || [])[0]?.id || 1; });
+  const pumps = await page.evaluate(async (s) => (await fetch(`/api/stations/${s}/readings/pumps`)).json(), sid);
+  const p1 = pumps.find((p) => p.fuel_id === pumps[0].fuel_id);
+  await openTab(page, 'mread'); await page.waitForSelector('main#main input.m');
+  const row = page.locator('main#main .lines tbody tr').first();
+  await row.locator('input.m').fill(String(p1.machine_no)); await row.locator('input.m').press('Enter');
+  await row.locator('input.cu').fill(String((p1.prev_ml + 300000) / 1000)); await row.locator('input.cu').press('Enter');
+  assert.equal(await page.locator('main#main .lines tbody tr').count(), 2, 'Enter on the last field opens a new line');
+  assert.match(await row.locator('td').nth(5).textContent(), /300/, 'the difference is computed');
+  await page.locator('main#main form.card button[type=submit]').click();
+  await page.waitForSelector('.modal'); await page.evaluate(() => document.querySelectorAll('.modal').forEach((m) => m.remove()));
+
+  await openTab(page, 'mpost'); await page.waitForSelector('main#main input.ac');
+  await page.waitForFunction(() => document.querySelector('main#main .grid input[readonly]')?.value !== '', null, { timeout: 10000 });
+  const cust = await page.evaluate(async (s) => (await (await fetch(`/api/stations/${s}/customers`)).json())[0], sid);
+  const line = page.locator('main#main .lines tbody tr').first();
+  await line.locator('input.ac').fill(cust.ref || String(cust.id)); await line.locator('input.ac').press('Enter');
+  await line.locator('input.q').fill('40'); await line.locator('input.b').fill('77001');
+  await page.locator('main#main form.card button[type=submit]').click();
+  await page.waitForSelector('.modal');
+  const posted = await page.evaluate(async (s) => (await (await fetch(`/api/stations/${s}/postings`)).json()), sid);
+  assert.equal(posted.rows.length, 1); assert.equal(posted.rows[0].credit_ml, 40000); assert.equal(posted.rows[0].quantity_ml, 300000);
+  const integ = await page.evaluate(async () => (await fetch('/api/accounting/integrity')).json());
+  assert.ok(integ.ok, JSON.stringify(integ.checks.filter((c) => !c.ok)));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

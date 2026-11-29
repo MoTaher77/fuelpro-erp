@@ -289,16 +289,40 @@ function createPump(db, user, sid, b) {
   need(user, 'config.edit'); station(db, user, sid); V.obj(b, 'body');
   const tank = scoped(db, 'tanks', V.int(b.tank_id, 'tank_id', { min: 1 }), sid, 'Tank');
   const meter = V.int(b.meter_ml ?? 0, 'meter_ml', { min: 0, max: 10 ** 13 });
+  const machineIn = V.int(b.machine_no, 'machine_no', { min: 1, max: 9999, optional: true }), counter = V.int(b.counter_no ?? 1, 'counter_no', { min: 1, max: 9 });
   return tx(db, () => {
-    const id = Number(db.prepare('INSERT INTO pumps(station_id,name,tank_id,fuel_id,meter_ml) VALUES(?,?,?,?,?)').run(sid, V.str(b.name, 'name', { max: 60 }), tank.id, tank.fuel_id, meter).lastInsertRowid);
-    audit(db, user, sid, 'pump.create', 'pump', id, { meter_ml: meter }); return { id };
+    const machine = machineIn ?? 1 + (db.prepare('SELECT MAX(machine_no) m FROM pumps WHERE station_id=?').get(sid).m || 0);   // a new machine unless told
+    if (db.prepare('SELECT 1 FROM pumps WHERE station_id=? AND active=1 AND machine_no=? AND counter_no=?').get(sid, machine, counter)) throw conflict('COUNTER_TAKEN', 'Another active pump already has this machine and counter number');
+    const id = Number(db.prepare('INSERT INTO pumps(station_id,name,tank_id,fuel_id,meter_ml,machine_no,counter_no) VALUES(?,?,?,?,?,?,?)').run(sid, V.str(b.name, 'name', { max: 60 }), tank.id, tank.fuel_id, meter, machine, counter).lastInsertRowid);
+    audit(db, user, sid, 'pump.create', 'pump', id, { meter_ml: meter }); return { id };   // same detail as v2 (parity)
   });
+}
+/** Machine number, counter and name of a pump (the numbers people type in the meter readings screen). */
+function updatePump(db, user, sid, pid, b) {
+  need(user, 'config.edit'); station(db, user, sid); V.obj(b, 'body');
+  return tx(db, () => {
+    const p = scoped(db, 'pumps', pid, sid, 'Pump');
+    const f = { name: b.name === undefined ? p.name : V.str(b.name, 'name', { max: 60 }), machine_no: b.machine_no === undefined ? p.machine_no : V.int(b.machine_no, 'machine_no', { min: 1, max: 9999 }),
+      counter_no: b.counter_no === undefined ? p.counter_no : V.int(b.counter_no, 'counter_no', { min: 1, max: 9 }) };
+    if (db.prepare('SELECT 1 FROM pumps WHERE station_id=? AND id<>? AND active=1 AND machine_no=? AND counter_no=?').get(sid, pid, f.machine_no, f.counter_no))
+      throw conflict('COUNTER_TAKEN', 'Another active pump already has this machine and counter number');
+    db.prepare('UPDATE pumps SET name=?, machine_no=?, counter_no=? WHERE id=?').run(f.name, f.machine_no, f.counter_no, pid);
+    audit(db, user, sid, 'pump.update', 'pump', pid, { from: { name: p.name, machine_no: p.machine_no, counter_no: p.counter_no }, to: f }); return { ok: true };
+  });
+}
+/** A pump whose meter readings wait for the daily posting is moved only by that posting (src/readings.js): a sale or a
+    meter correction in between would break the chain of readings (each reading starts where the previous one ended). */
+function assertNoPendingReadings(db, pumpId) {
+  const r = db.prepare(`SELECT mr.business_date d FROM meter_reading_lines l JOIN meter_readings mr ON mr.id=l.reading_id
+    WHERE l.pump_id=? AND l.posting_id IS NULL AND mr.cancelled_at IS NULL ORDER BY mr.business_date LIMIT 1`).get(pumpId);
+  if (r) throw conflict('READINGS_PENDING', 'This pump has meter readings waiting for the daily posting; post or cancel them first', { date: r.d });
 }
 function correctMeter(db, user, sid, pid, b) {
   need(user, 'config.edit'); station(db, user, sid); V.obj(b, 'body');
   const p = scoped(db, 'pumps', pid, sid, 'Pump');
   const m = V.int(b.meter_ml, 'meter_ml', { min: 0, max: 10 ** 13 }), note = V.str(b.note, 'note', { min: 3, max: 200 });
   return tx(db, () => {
+    assertNoPendingReadings(db, pid);
     db.prepare('UPDATE pumps SET meter_ml=? WHERE id=?').run(m, pid);
     audit(db, user, sid, 'pump.meter', 'pump', pid, { from: p.meter_ml, to: m, note }); return { ok: true };
   });
@@ -329,6 +353,7 @@ function createSale(db, user, sid, b) {
   need(user, 'sale.create'); V.obj(b, 'body');
   const st = station(db, user, sid);
   const clientId = V.str(b.client_id, 'client_id', { min: 8, max: 64 });
+  if (clientId.startsWith('post-')) throw bad('VALIDATION', 'client_id must not start with «post-» (kept for the daily posting)');
   const payType = V.oneOf(b.pay_type || 'cash', 'pay_type', ['cash', 'credit']);
   const date = resolveDate(st, user, b.date);
   const pumpId = V.int(b.pump_id, 'pump_id', { min: 1 });
@@ -347,6 +372,7 @@ function createSale(db, user, sid, b) {
 
     const pump = scoped(db, 'pumps', pumpId, sid, 'Pump');
     if (!pump.active) throw conflict('PUMP_INACTIVE', 'This pump is not active');
+    assertNoPendingReadings(db, pump.id);
     const tank = db.prepare('SELECT * FROM tanks WHERE id=?').get(pump.tank_id);
     const fuel = db.prepare('SELECT * FROM fuels WHERE id=?').get(pump.fuel_id);
     if (!(fuel.price_e4 > 0)) throw new HttpError(422, 'PRICE_NOT_SET', 'Set the fuel price before recording sales');
@@ -368,8 +394,7 @@ function createSale(db, user, sid, b) {
     /* a discount comes off the amount at list price; VAT is on what the customer actually pays */
     const discount = discBp !== undefined ? Number((BigInt(amount) * BigInt(discBp) + 5000n) / 10000n) : (discIn || 0);
     if (discount >= amount && discount > 0) throw bad('DISCOUNT_TOO_LARGE', 'The discount must be less than the sale amount', { amount });
-    const list = vatSplit(amount, st.vat_bp, !!st.vat_included);
-    const { net, vat, gross } = vatSplit(amount - discount, st.vat_bp, !!st.vat_included);
+    const money = saleMoney(st, qty, fuel.price_e4, discount), gross = money.gross;
     let custId = null;
     if (payType === 'credit') {
       if (custIn === undefined) throw bad('VALIDATION', 'customer_id is required for credit sales');
@@ -378,17 +403,30 @@ function createSale(db, user, sid, b) {
       if (c.credit_limit > 0) { const bal = customerBalance(db, c.id); if (bal + gross > c.credit_limit) throw conflict('CREDIT_LIMIT', 'This sale exceeds the customer credit limit', { balance: bal, credit_limit: c.credit_limit, sale: gross }); }
       custId = c.id;
     }
-    const id = Number(db.prepare(`INSERT INTO sales(station_id,client_id,pump_id,fuel_id,tank_id,business_date,quantity_ml,price_e4,cost_e4,net,vat,gross,vat_bp,vat_included,pay_type,customer_id,open_ml,close_ml,user_id,shift_id,cogs,discount)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?)`).run(sid, clientId, pump.id, fuel.id, tank.id, date, qty, fuel.price_e4, tank.avg_cost_e4, net, vat, gross, st.vat_bp, st.vat_included, payType, custId, open, close, user.id, shift ? shift.id : null, discount).lastInsertRowid);
-    db.prepare('UPDATE pumps SET meter_ml=? WHERE id=?').run(close, pump.id);
-    const cogs = -L.stockMove(db, tank.id, { qty: -Math.min(qty, tank.level_ml), kind: 'sale', ref_type: 'sale', ref_id: id, date, user_id: user.id });
-    db.prepare('UPDATE sales SET cogs=? WHERE id=?').run(cogs, id);
-    L.post(db, { org_id: user.org_id, station_id: sid, date, source: 'sale', source_id: id, user_id: user.id, lines: [
-      { a: payType === 'cash' ? 'cash' : 'ar', dr: gross, party_type: custId ? 'customer' : null, party_id: custId },
-      { a: 'sales', cr: list.net }, { a: 'sales_disc', dr: list.net - net }, { a: 'vat_out', cr: vat }, { a: 'cogs', dr: cogs }, { a: 'inventory', cr: cogs }] });
+    const id = bookSale(db, user, st, { clientId, pump, date, qty, open, close, priceE4: fuel.price_e4, money, discount, payType, custId, shift });
     audit(db, user, sid, 'sale.create', 'sale', id, { qty_ml: qty, gross, pay_type: payType, ...(discount ? { discount } : {}) });
     return db.prepare('SELECT * FROM sales WHERE id=?').get(id);
   });
+}
+/** The money of one sale line: the amount at the price, the discount off it, VAT on what the customer pays (ACCOUNTING-RULES §5, §12). */
+function saleMoney(st, qty, priceE4, discount = 0) {
+  const amount = amountMinor(qty, priceE4);
+  return { amount, list: vatSplit(amount, st.vat_bp, !!st.vat_included), ...vatSplit(amount - discount, st.vat_bp, !!st.vat_included) };
+}
+/** Books one checked sale line: the row, the pump meter, the stock move at the average cost and the journal. One place for
+    the single sale form and the daily posting (src/readings.js); the caller has validated everything and runs it inside tx(). */
+function bookSale(db, user, st, s) {
+  const tank = db.prepare('SELECT * FROM tanks WHERE id=?').get(s.pump.tank_id), m = s.money;
+  const id = Number(db.prepare(`INSERT INTO sales(station_id,client_id,pump_id,fuel_id,tank_id,business_date,quantity_ml,price_e4,cost_e4,net,vat,gross,vat_bp,vat_included,pay_type,customer_id,open_ml,close_ml,user_id,shift_id,cogs,discount,note,ref,bill,posting_id)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?)`).run(st.id, s.clientId, s.pump.id, s.pump.fuel_id, tank.id, s.date, s.qty, s.priceE4, tank.avg_cost_e4, m.net, m.vat, m.gross, st.vat_bp, st.vat_included,
+    s.payType, s.custId, s.open, s.close, user.id, s.shift ? s.shift.id : null, s.discount || 0, s.note ?? null, s.ref ?? null, s.bill ?? null, s.postingId ?? null).lastInsertRowid);
+  db.prepare('UPDATE pumps SET meter_ml=? WHERE id=?').run(s.close, s.pump.id);
+  const cogs = -L.stockMove(db, tank.id, { qty: -Math.min(s.qty, tank.level_ml), kind: 'sale', ref_type: 'sale', ref_id: id, date: s.date, user_id: user.id });
+  db.prepare('UPDATE sales SET cogs=? WHERE id=?').run(cogs, id);
+  L.post(db, { org_id: user.org_id, station_id: st.id, date: s.date, source: 'sale', source_id: id, user_id: user.id, lines: [
+    { a: s.payType === 'cash' ? 'cash' : 'ar', dr: m.gross, party_type: s.custId ? 'customer' : null, party_id: s.custId },
+    { a: 'sales', cr: m.list.net }, { a: 'sales_disc', dr: m.list.net - m.net }, { a: 'vat_out', cr: m.vat }, { a: 'cogs', dr: cogs }, { a: 'inventory', cr: cogs }] });
+  return id;
 }
 const SOURCE = { sales: 'sale', deliveries: 'delivery', expenses: 'expense', payments: 'payment', supplier_payments: 'supplier_payment', cash_moves: 'cash_move' };
 function voidRow(db, user, sid, table, id, reason, perm, undo, { expectJournal = () => true } = {}) {
@@ -407,8 +445,15 @@ function voidRow(db, user, sid, table, id, reason, perm, undo, { expectJournal =
     return { ok: true };
   });
 }
-function voidSale(db, user, sid, id, reason) {
+/** opts.fromPosting: called by readings.voidPosting, which undoes a whole daily posting (its sales may not be voided one by one,
+    and it puts the meters back under the readings itself). */
+function voidSale(db, user, sid, id, reason, opts = {}) {
+  if (!opts.fromPosting) {
+    const s0 = db.prepare('SELECT posting_id FROM sales WHERE id=? AND station_id=?').get(id, sid);
+    if (s0 && s0.posting_id) throw conflict('SALE_IN_POSTING', 'This sale belongs to a daily posting; undo the posting from the station archive', { posting_id: s0.posting_id });
+  }
   return voidRow(db, user, sid, 'sales', id, reason, 'sale.void', (s) => {
+    if (!opts.fromPosting) { const p0 = db.prepare('SELECT meter_ml FROM pumps WHERE id=?').get(s.pump_id); if (p0.meter_ml === s.close_ml) assertNoPendingReadings(db, s.pump_id); }
     const t = db.prepare('SELECT * FROM tanks WHERE id=?').get(s.tank_id);
     const back = Math.min(s.quantity_ml, t.capacity_ml - t.level_ml), value = back === s.quantity_ml ? s.cogs : Number(divRound(BigInt(s.cogs) * BigInt(back), BigInt(s.quantity_ml)));
     const moved = back > 0 ? L.stockMove(db, t.id, { qty: back, value, kind: 'void', ref_type: 'sale', ref_id: s.id, date: s.business_date, user_id: user.id }) : 0;
@@ -737,5 +782,5 @@ function resetPassword(db, input, ip) {
   });
 }
 
-module.exports = { openShift, customerBalance, partyBalances, beforeDate, scoped, need, audit, tzToday, addDays, resolveDate, pageArgs, voidRow, forgotPassword, resetPassword, twoFactorSetup, twoFactorEnable, twoFactorDisable, twoFactorNewCodes, recoveryLeft, statement, exportSales, changePassword, registerOrg, login, listUsers, createUser, updateUser, listStations, createStation, updateStation, station, listFuels, createFuel, updateFuelPrice, listTanks, createTank, listPumps, createPump, correctMeter,
+module.exports = { openShift, customerBalance, partyBalances, beforeDate, scoped, need, audit, tzToday, addDays, resolveDate, pageArgs, voidRow, forgotPassword, resetPassword, twoFactorSetup, twoFactorEnable, twoFactorDisable, twoFactorNewCodes, recoveryLeft, statement, exportSales, changePassword, registerOrg, login, listUsers, createUser, updateUser, listStations, createStation, updateStation, station, listFuels, createFuel, updateFuelPrice, listTanks, createTank, listPumps, createPump, updatePump, correctMeter, saleMoney, bookSale, assertNoPendingReadings, MAX_SALE_ML,
   listCustomers, createCustomer, createSale, voidSale, listSales, createDelivery, voidDelivery, listDeliveries, createAdjustment, createExpense, voidExpense, listExpenses, createPayment, voidPayment, dashboard, summary, auditLog, logout, signOutUser, loginHistory };

@@ -75,6 +75,17 @@ Generated from `src/server.js` on 2026-11-23 (124 routes). VERIFIED route list; 
 | GET | `/api/stations/:sid/pumps` | services.js listPumps |  |
 | POST | `/api/stations/:sid/pumps` | services.js createPump |  |
 | POST | `/api/stations/:sid/pumps/:pid/meter` | services.js correctMeter |  |
+| PATCH | `/api/stations/:sid/pumps/:pid` | services.js updatePump | machine_no, counter_no, name (0.44) |
+| GET | `/api/stations/:sid/readings/pumps` | readings.js readingPumps | counters with the reading to start from |
+| GET | `/api/stations/:sid/readings` | readings.js listReadings | ?from&to&status |
+| POST | `/api/stations/:sid/readings` | readings.js createReadings | client_id, date, ref, note, lines[{pump_id, curr_ml, expected_prev_ml}] |
+| GET | `/api/stations/:sid/readings/:rid` | readings.js getReadings |  |
+| POST | `/api/stations/:sid/readings/:rid/cancel` | readings.js cancelReadings | reason |
+| GET | `/api/stations/:sid/postings/pending` | readings.js pendingPosting | ?date → groups by fuel and price |
+| GET | `/api/stations/:sid/postings` | readings.js listPostings | station archive ?from&to&fuel_id&status |
+| POST | `/api/stations/:sid/postings` | readings.js createPosting | client_id, date, fuel_id, price_e4, ref, note, lines[{customer_id, quantity_ml, bill, note}] |
+| GET | `/api/stations/:sid/postings/:did` | readings.js getPosting | sales + readings |
+| POST | `/api/stations/:sid/postings/:did/void` | readings.js voidPosting | reason |
 
 ### station: customers
 | Method | Path | Handler | |

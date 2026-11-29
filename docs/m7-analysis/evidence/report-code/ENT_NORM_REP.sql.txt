@@ -1,0 +1,746 @@
+function CF_DAEQFormula return Number is
+EN_CR  NUMBER;
+  SC_ER  NUMBER;
+  EQ_DA  NUMBER;
+  	C_ROU NUMBER;
+  		C_ROU_L NUMBER;
+BEGIN
+	C_ROU_L:=GET_ROUND(1);
+BEGIN
+	SELECT NVL(ENCR,1000),SCER INTO EN_CR,SC_ER
+  FROM ENTRY  WHERE ENTRY.BKID=:P_BKID  AND ENTRY.ENID=:P_ENID;
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+	EN_CR:=1000;
+	END;
+	--	if EN_CR=1000 then 
+			BEGIN
+			SELECT  SUM(NVL(ACC_MOV.AMEQ,0)) INTO EQ_DA
+FROM ACC_MOV
+WHERE ACC_MOV.AMDA!=0 AND ACC_MOV.BKID=:P_BKID  AND ACC_MOV.ENID=:P_ENID; 
+C_ROU:=GET_ROUND(1);
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	EQ_DA:=0;
+	C_ROU:=2;
+END;
+	/*	ELSE
+			
+		BEGIN
+			C_ROU:=GET_ROUND(EN_CR);
+			SELECT  SUM(ROUND(NVL(ACC_MOV.AMDA,0)*NVL(ACC_MOV.SCER,1)/NVL(SC_ER,1),C_ROU_L)) INTO EQ_DA
+FROM ACC_MOV
+WHERE  ACC_MOV.BKID=:P_BKID  AND ACC_MOV.ENID=:P_ENID; 
+C_ROU:=GET_ROUND(EN_CR);
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	EQ_DA:=0;
+	C_ROU:=2;
+END;
+		end if;*/
+	
+
+  
+  
+	
+	RETURN ROUND(EQ_DA,C_ROU_L);
+end;
+
+-----
+
+îFUNCTION GET_ROUND (F_SCID  IN NUMBER) RETURN NUMBER IS
+A NUMBER;
+BEGIN
+		if F_SCID is null then return 3;
+		end if;
+		
+	SELECT SCRU INTO A FROM SYS_CUR 
+	WHERE SCID=F_SCID;
+	RETURN A;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN 3;
+  
+END;
+
+-----
+
+yfunction CF_AMDAFormula return Number is
+C_ROU NUMBER;
+begin
+  C_ROU:=GET_ROUND(:AMCR);
+  RETURN ROUND(:AMDA,C_ROU);
+end;
+
+-----
+
+yfunction CF_AMMDFormula return Number is
+C_ROU NUMBER;
+begin
+  C_ROU:=GET_ROUND(:AMCR);
+  RETURN ROUND(:AMMD,C_ROU);
+end;
+
+-----
+
+SELECT ALL ENTRY.BKID, ENTRY.ENID, ENTRY.ENDO, 
+ENTRY.ENRE, ENTRY.ENAM, ENTRY.ENEQ, ENTRY.ENCR, ENTRY.ENIN,ENTRY.SUID 
+FROM ENTRY  WHERE ENTRY.BKID=:P_BKID  AND ENTRY.ENID=:P_ENID 
+
+
+-----
+
+SELECT ALL ACC_MOV.BKID, ACC_MOV.ENID, 
+ACC_MOV.AMDA, ACC_MOV.AMMD, ACC_MOV.AMEQ, ACC_MOV.AMIN, ACC_MOV.ACNO, ACC_MOV.AMID, 
+ACC_MOV.CIID, ACC_MOV.SCER, SYS_CUR.SCNA, ACC_MOV.AMRE, ACC_MOV.AMCR
+FROM ACC_MOV, SYS_CUR,ACCOUNT
+WHERE (ACC_MOV.AMCR = SYS_CUR.SCID) AND (ACC_MOV.ACID =ACCOUNT.ACID )
+AND (ACSE=1 OR ACSE IN (SELECT DECODE(PRID,54,2,55,3)ACSE FROM USE_PRI WHERE SUID=:P_SUID AND
+ PRID IN(54,55) ))
+ORDER BY AMIDےےےے
+
+-----
+
+
+CTION SC_NAM  RETURN  VARCHAR2 IS
+
+ 
+NAM VARCHAR2(100) ;
+BEGIN
+		if :ENCR is null then return null;
+		end if;
+		
+	SELECT SCNA INTO NAM FROM SYS_CUR 
+	WHERE SCID=:ENCR;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+END;ےےےے
+
+-----
+
+ہFUNCTION AC_NAM  RETURN  VARCHAR2 IS
+
+ 
+NAM VARCHAR2(200) ;
+BEGIN
+	
+	SELECT ACNA INTO NAM FROM ACCOUNT 
+	WHERE ACNO=:ACNO;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+END;ےےےے
+
+-----
+
+function CF_1Formula return Char is
+NAM VARCHAR2(80) ;
+BEGIN
+	
+	SELECT SONA INTO NAM FROM SYS_OWN 
+--WHERE ROW=1;
+;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+end;BERےےےے
+
+-----
+
+function CF_2Formula return Char is
+NAM VARCHAR2(100) ;
+BEGIN
+	
+	SELECT SOAD INTO NAM FROM SYS_OWN 
+--WHERE ROW=1;
+;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;yےےےے
+
+-----
+
+function BeforeReport return boolean is
+begin
+  Select sosi into     
+         :cp_img from     
+         sys_own;
+  return (TRUE);
+end;ےےےے
+
+-----
+
+function CF_RIGFormula return Char is
+begin
+   RETURN (SYS_NOTE_F(13,2,1));
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;, ےےےے
+
+-----
+
+function CF_CENFormula return Char is
+begin
+   RETURN (SYS_NOTE_F(13,3,1));
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;C_MOV.AMDA, ACC_MOV.AMMD, ACC_MOV.AMEQ, ACC_MOV.AMIN, ACC_MOV.ACNO, ACC_MOV.AMID, 
+ACC_MOV.CIID, ACC_MOV.SCER, SYS_CUR.SCNA, ACC_MOV.AMRE, ACC_MOV.AMCR
+FROM ACC_MOV, SYS_CUR,ACCOUNT
+WHERE (ACC_MOV.AMCR = SYS_CUR.SCID) AND (ACC_MOV.ACID =ACCOUNT.ACID )
+AND (ACSE=1 OR ACSE IN (SELECT DECODE(PRID,54,2,55,3)ACSE FROM USE_PRI WHERE SUID=:P_SUID AND
+ PRID IN(54,55) ))
+ORDER BY AMIDےےےے
+
+-----
+
+C_MOV.AMMD, ACC_MOV.AMEQ, ACC_MOV.AMIN, ACC_MOV.ACNO, ACC_MOV.AMID, 
+ACC_MOV.CIID, ACC_MOV.SCER, SYS_CUR.SCNA, ACC_MOV.AMRE, ACC_MOV.AMCR
+FROM ACC_MOV, SYS_CUR,ACCOUNT
+WHERE (ACC_MOV.AMCR = SYS_CUR.SCID) AND (ACC_MOV.ACID =ACCOUNT.ACID )
+AND (ACSE=1 OR ACSE IN (SELECT DECODE(PRID,54,2,55,3)ACSE FROM USE_PRI WHERE SUID=:P_SUID AND
+ PRID IN(54,55) ))
+ORDER BY AMIDےےےے
+
+-----
+
+ûfunction CF_BKNAFormula return Char is
+BK_NAM  VARCHAR2(200);
+
+begin
+	IF :BKID IS NULL THEN 
+		RETURN NULL;
+		END IF;
+  SELECT BKNA INTO BK_NAM  FROM BON_KIN 
+  WHERE BKID=:BKID;
+  RETURN BK_NAM;
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;
+
+-----
+
+SELECT BKNA   FROM BON_KIN  WHERE BKID = :b1"
+
+-----
+
+ًFUNCTION SC_NAM  RETURN  VARCHAR2 IS
+
+ 
+NAM VARCHAR2(100) ;
+BEGIN
+		if :ENCR is null then return null;
+		end if;
+		
+	SELECT SCNA INTO NAM FROM SYS_CUR 
+	WHERE SCID=:ENCR;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+END;
+
+-----
+
+SELECT SCNA   FROM SYS_CUR  WHERE SCID = :b1"
+
+-----
+
+SELECT NVL(SSACID,2)   FROM SYS_SET  WHERE SSID = 161"
+
+-----
+
+ہFUNCTION AC_NAM  RETURN  VARCHAR2 IS
+
+ 
+NAM VARCHAR2(200) ;
+BEGIN
+	
+	SELECT ACNA INTO NAM FROM ACCOUNT 
+	WHERE ACNO=:ACNO;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+END;
+
+-----
+
+SELECT ACNA   FROM ACCOUNT  WHERE ACNO = :b1"
+
+-----
+
+SELECT NVL(SSACID,2)   FROM SYS_SET  WHERE SSID = 159"
+
+-----
+
+function CF_1Formula return Char is
+NAM VARCHAR2(80) ;
+BEGIN
+	
+	SELECT SONA INTO NAM FROM SYS_OWN 
+--WHERE ROW=1;
+;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+end;
+
+-----
+
+SELECT SONA   FROM SYS_OWN"
+
+-----
+
+SELECT NVL(SSACID,2)   FROM SYS_SET  WHERE SSID = 158"
+
+-----
+
+function CF_2Formula return Char is
+NAM VARCHAR2(100) ;
+BEGIN
+	
+	SELECT SOAD INTO NAM FROM SYS_OWN 
+--WHERE ROW=1;
+;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;
+
+-----
+
+SELECT SOAD   FROM SYS_OWN"
+
+-----
+
+function BeforeReport return boolean is
+begin
+  Select sosi into     
+         :cp_img from     
+         sys_own;
+  return (TRUE);
+end;
+
+-----
+
+SELECT SOSI   FROM SYS_OWN"
+
+-----
+
+function CF_RIGFormula return Char is
+begin
+   RETURN (SYS_NOTE_F(13,2,1));
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;
+
+-----
+
+function CF_CENFormula return Char is
+begin
+   RETURN (SYS_NOTE_F(13,3,1));
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;
+
+-----
+
+function CF_LEFFormula return Char is
+begin
+   RETURN (SYS_NOTE_F(13,4,1));
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;
+
+-----
+
+ormula return Char is
+begin
+   RETURN (SYS_NOTE_F(13,3,1));
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;
+
+-----
+
+ûfunction CF_BKNAFormula return Char is
+BK_NAM  VARCHAR2(200);
+
+begin
+	IF :BKID IS NULL THEN 
+		RETURN NULL;
+		END IF;
+  SELECT BKNA INTO BK_NAM  FROM BON_KIN 
+  WHERE BKID=:BKID;
+  RETURN BK_NAM;
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end; ےےےے
+
+-----
+
+ًFUNCTION SC_NAM  RETURN  VARCHAR2 IS
+
+ 
+NAM VARCHAR2(100) ;
+BEGIN
+		if :ENCR is null then return null;
+		end if;
+		
+	SELECT SCNA INTO NAM FROM SYS_CUR 
+	WHERE SCID=:ENCR;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+END;ےےےے
+
+-----
+
+Sfunction CF_ENDOFormula return Char is
+RE VARCHAR2(50);
+S NUMBER;
+begin
+  SELECT NVL(SSACID,2) INTO S FROM SYS_SET WHERE SSID=161;
+  
+  IF S IS NULL OR S=2 THEN 
+  RE:=TO_CHAR(:ENDO,'DD-MM-YYYY');
+  ELSE
+   RE:=TO_CHAR(:ENDO,'DD-MM-YYYY HH:MI AM');
+  END IF;
+  
+  RETURN RE;
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+  	RETURN NULL;
+  	
+end;
+
+-----
+
+@function CF_P_DFormula return Char is
+RE VARCHAR2(50);
+S NUMBER;
+begin
+  SELECT NVL(SSACID,2) INTO S FROM SYS_SET WHERE SSID=159;
+  
+  IF S IS NULL OR S=2 THEN 
+  RETURN NULL;
+  ELSE
+   RE:=TO_CHAR(SYSDATE,'DD-MM-YYYY HH:MI AM');
+  END IF;
+  
+  RETURN RE;
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+  	RETURN NULL;
+  	
+end;
+
+-----
+
+1function CF_SUIDFormula return Char is
+RE VARCHAR2(50);
+S NUMBER;
+begin
+  SELECT NVL(SSACID,2) INTO S FROM SYS_SET WHERE SSID=158;
+  
+  IF S IS NULL OR S=2 THEN 
+  RETURN NULL;
+  
+  ELSE
+   RE:='المستخدم: '||:SUID;
+  END IF;
+  
+  RETURN RE;
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+  	RETURN NULL;
+  	
+end;
+
+-----
+
+function CF_INFormula return Char is
+begin
+   RETURN (SYS_NOTE_F(13,1,1));
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;
+
+-----
+
+function F_SCNAFormatTrigger return boolean is
+begin
+
+  -- مولد تلقائياً من باني التقرير.
+  if (:CF_SCNA IS NULL)
+  then
+    return (FALSE);
+  end if;
+
+  return (TRUE);
+end;
+
+-----
+
+function B_SCNAFormatTrigger return boolean is
+begin
+
+  -- مولد تلقائياً من باني التقرير.
+  if (:CF_SCNA IS NULL)
+  then
+    return (FALSE);
+  end if;
+
+  return (TRUE);
+end;
+
+-----
+
+@function CF_P_DFormula return Char is
+RE VARCHAR2(50);
+S NUMBER;
+begin
+  SELECT NVL(SSACID,2) INTO S FROM SYS_SET WHERE SSID=159;
+  
+  IF S IS NULL OR S=2 THEN 
+  RETURN NULL;
+  ELSE
+   RE:=TO_CHAR(SYSDATE,'DD-MM-YYYY HH:MI AM');
+  END IF;
+  
+  RETURN RE;
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+  	RETURN NULL;
+  	
+end;ےےےے
+
+-----
+
+function B_SCNAFormatTrigger return boolean is
+begin
+
+  -- مولد تلقائياً من باني التقرير.
+  if (:CF_SCNA IS NULL)
+  then
+    return (FALSE);
+  end if;
+
+  return (TRUE);
+end;y zےےےے
+
+-----
+
+function F_10FormatTrigger return boolean is
+begin
+    -- مولد تلقائياً من باني التقرير.
+ /* if (:CF_CSNM IS NULL)
+  then
+    return (FALSE);
+  end if;*/
+  return (TRUE);
+end;
+
+-----
+
+function CF_CSNMFormula return Char is
+
+  NAM VARCHAR2(100) ;
+  EN_CR  NUMBER;
+BEGIN
+BEGIN
+	SELECT NVL(ENCR,1000) INTO EN_CR
+FROM ENTRY  WHERE ENTRY.BKID=:P_BKID  AND ENTRY.ENID=:P_ENID;
+ EXCEPTION WHEN NO_DATA_FOUND THEN 
+	EN_CR:=1000;
+	END;
+		if EN_CR=1000 then return null;
+		end if;
+		
+	SELECT SCNA INTO NAM FROM SYS_CUR 
+	WHERE SCID=EN_CR;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+end;
+
+-----
+
+SELECT NVL(ENCR,1000)   FROM ENTRY  WHERE ENTRY.BKID = :b1  AND ENTRY.ENID = :b2"SELECT SCNA   FROM SYS_CUR  WHERE SCID = :b1"
+
+-----
+
+function F_10FormatTrigger return boolean is
+begin
+    -- مولد تلقائياً من باني التقرير.
+ /* if (:CF_CSNM IS NULL)
+  then
+    return (FALSE);
+  end if;*/
+  return (TRUE);
+end;wےےےے
+
+-----
+
+function F_11FormatTrigger return boolean is
+begin
+    -- مولد تلقائياً من باني التقرير.
+/*  if (:CF_CSNM IS NULL)
+  then
+    return (FALSE);
+  end if;*/
+  return (TRUE);
+end;
+
+-----
+
+function CF_MDEQFormula return Number is
+  NAM VARCHAR2(100) ;
+  EN_CR  NUMBER;
+  SC_ER  NUMBER;
+  EQ_MD  NUMBER;
+  C_ROU NUMBER;
+  	C_ROU_L NUMBER;
+BEGIN
+	C_ROU_L:=GET_ROUND(1);
+BEGIN
+	SELECT NVL(ENCR,1000),SCER INTO EN_CR,SC_ER
+FROM ENTRY  WHERE ENTRY.BKID=:P_BKID  AND ENTRY.ENID=:P_ENID;
+ EXCEPTION WHEN NO_DATA_FOUND THEN 
+	EN_CR:=1000;
+	END;
+	--	if EN_CR=1000 then 
+			BEGIN
+			SELECT  SUM(NVL(ACC_MOV.AMEQ,0)) INTO EQ_MD
+FROM ACC_MOV
+WHERE ACC_MOV.AMMD!=0 AND ACC_MOV.BKID=:P_BKID  AND ACC_MOV.ENID=:P_ENID; 
+C_ROU:=GET_ROUND(1);
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	EQ_MD:=0;
+	C_ROU:=2;
+END;
+	/*	ELSE
+						BEGIN
+			SELECT  SUM(ROUND(NVL(ACC_MOV.AMMD,0)*NVL(ACC_MOV.SCER,1)/NVL(SC_ER,1),C_ROU_L)) INTO EQ_MD
+FROM ACC_MOV
+WHERE  ACC_MOV.BKID=:P_BKID  AND ACC_MOV.ENID=:P_ENID; 
+C_ROU:=GET_ROUND(EN_CR);
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	EQ_MD:=0;
+	C_ROU:=2;
+END;
+		
+		end if;*/
+		
+	
+	RETURN ROUND(EQ_MD,C_ROU_L);
+
+  
+end;
+
+-----
+
+SELECT NVL(ENCR,1000),SCER   FROM ENTRY  WHERE ENTRY.BKID = :b1  AND ENTRY.ENID = :b2"SELECT SUM(NVL(ACC_MOV.AMEQ,0))   FROM ACC_MOV  WHERE ACC_MOV.AMMD != 0  AND ACC_MOV.BKID = :b1  AND ACC_MOV.ENID = :b2"
+
+-----
+
+SELECT NVL(ENCR,1000),SCER   FROM ENTRY  WHERE ENTRY.BKID = :b1  AND ENTRY.ENID = :b2"SELECT SUM(NVL(ACC_MOV.AMEQ,0))   FROM ACC_MOV  WHERE ACC_MOV.AMDA != 0  AND ACC_MOV.BKID = :b1  AND ACC_MOV.ENID = :b2"
+
+-----
+
+function F_11FormatTrigger return boolean is
+begin
+    -- مولد تلقائياً من باني التقرير.
+/*  if (:CF_CSNM IS NULL)
+  then
+    return (FALSE);
+  end if;*/
+  return (TRUE);
+end;ےےےےے
+
+-----
+
+function CF_CSNMFormula return Char is
+
+  NAM VARCHAR2(100) ;
+  EN_CR  NUMBER;
+BEGIN
+BEGIN
+	SELECT NVL(ENCR,1000) INTO EN_CR
+FROM ENTRY  WHERE ENTRY.BKID=:P_BKID  AND ENTRY.ENID=:P_ENID;
+ EXCEPTION WHEN NO_DATA_FOUND THEN 
+	EN_CR:=1000;
+	END;
+		if EN_CR=1000 then return null;
+		end if;
+		
+	SELECT SCNA INTO NAM FROM SYS_CUR 
+	WHERE SCID=EN_CR;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+end;ےےےےےے
+
+-----
+
+function CF_MDEQFormula return Number is
+  NAM VARCHAR2(100) ;
+  EN_CR  NUMBER;
+  SC_ER  NUMBER;
+  EQ_MD  NUMBER;
+  C_ROU NUMBER;
+  	C_ROU_L NUMBER;
+BEGIN
+	C_ROU_L:=GET_ROUND(1);
+BEGIN
+	SELECT NVL(ENCR,1000),SCER INTO EN_CR,SC_ER
+FROM ENTRY  WHERE ENTRY.BKID=:P_BKID  AND ENTRY.ENID=:P_ENID;
+ EXCEPTION WHEN NO_DATA_FOUND THEN 
+	EN_CR:=1000;
+	END;
+	--	if EN_CR=1000 then 
+			BEGIN
+			SELECT  SUM(NVL(ACC_MOV.AMEQ,0)) INTO EQ_MD
+FROM ACC_MOV
+WHERE ACC_MOV.AMMD!=0 AND ACC_MOV.BKID=:P_BKID  AND ACC_MOV.ENID=:P_ENID; 
+C_ROU:=GET_ROUND(1);
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	EQ_MD:=0;
+	C_ROU:=2;
+END;
+	/*	ELSE
+						BEGIN
+			SELECT  SUM(ROUND(NVL(ACC_MOV.AMMD,0)*NVL(ACC_MOV.SCER,1)/NVL(SC_ER,1),C_ROU_L)) INTO EQ_MD
+FROM ACC_MOV
+WHERE  ACC_MOV.BKID=:P_BKID  AND ACC_MOV.ENID=:P_ENID; 
+C_ROU:=GET_ROUND(EN_CR);
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	EQ_MD:=0;
+	C_ROU:=2;
+END;
+		
+		end if;*/
+		
+	
+	RETURN ROUND(EQ_MD,C_ROU_L);
+
+  
+end;	00ےےےے
+
+-----
+
+SELECT SCRU   FROM SYS_CUR  WHERE SCID = :b1"

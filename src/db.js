@@ -451,8 +451,57 @@ CREATE INDEX employees_legacy ON employees(legacy_account_id);
 CREATE INDEX login_events_org ON login_events(org_id, id);
 CREATE INDEX login_events_user ON login_events(user_id, id);
 ALTER TABLE sessions ADD COLUMN device TEXT;
-`
+`,
+/* v20 (0.44.0): meter readings and the daily posting, as the old system worked (docs/M7-GAP-ANALYSIS.md G-01,
+   src/readings.js, ACCOUNTING-RULES §16). A pump is one meter (counter) of a machine: machine_no + counter_no let people
+   type the machine number as they did. Readings change no balance; a daily posting turns the pending readings of one day,
+   fuel and price into that day's credit sales (one per customer line) and cash sales (the rest) in one transaction.
+   Existing pumps get their machine and counter from their names («… — عداد 2» = counter 2), machines numbered in order. */
+{ sql: `
+ALTER TABLE pumps ADD COLUMN machine_no INTEGER;
+ALTER TABLE pumps ADD COLUMN counter_no INTEGER NOT NULL DEFAULT 1 CHECK(counter_no BETWEEN 1 AND 9);
+CREATE TABLE daily_postings(
+  id INTEGER PRIMARY KEY, station_id INTEGER NOT NULL REFERENCES stations(id), client_id TEXT NOT NULL, no INTEGER NOT NULL,
+  business_date TEXT NOT NULL, fuel_id INTEGER NOT NULL REFERENCES fuels(id), price_e4 INTEGER NOT NULL CHECK(price_e4>0),
+  quantity_ml INTEGER NOT NULL DEFAULT 0, amount INTEGER NOT NULL DEFAULT 0, credit_ml INTEGER NOT NULL DEFAULT 0, credit_amount INTEGER NOT NULL DEFAULT 0,
+  ref TEXT, note TEXT, user_id INTEGER NOT NULL REFERENCES users(id), created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  voided_at TEXT, void_reason TEXT, void_by INTEGER REFERENCES users(id),
+  UNIQUE(station_id, no), UNIQUE(station_id, client_id)
+);
+CREATE INDEX daily_postings_day ON daily_postings(station_id, business_date);
+CREATE TABLE meter_readings(
+  id INTEGER PRIMARY KEY, station_id INTEGER NOT NULL REFERENCES stations(id), client_id TEXT NOT NULL, no INTEGER NOT NULL,
+  business_date TEXT NOT NULL, ref TEXT, note TEXT, user_id INTEGER NOT NULL REFERENCES users(id), created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  cancelled_at TEXT, cancel_reason TEXT, cancel_by INTEGER REFERENCES users(id),
+  UNIQUE(station_id, no), UNIQUE(station_id, client_id)
+);
+CREATE INDEX meter_readings_day ON meter_readings(station_id, business_date);
+CREATE TABLE meter_reading_lines(
+  id INTEGER PRIMARY KEY, reading_id INTEGER NOT NULL REFERENCES meter_readings(id), pump_id INTEGER NOT NULL REFERENCES pumps(id),
+  prev_ml INTEGER NOT NULL CHECK(prev_ml>=0), curr_ml INTEGER NOT NULL, quantity_ml INTEGER NOT NULL CHECK(quantity_ml>0 AND quantity_ml=curr_ml-prev_ml),
+  price_e4 INTEGER NOT NULL CHECK(price_e4>0), amount INTEGER NOT NULL CHECK(amount>=0), posting_id INTEGER REFERENCES daily_postings(id),
+  UNIQUE(reading_id, pump_id)
+);
+CREATE INDEX meter_reading_lines_pump ON meter_reading_lines(pump_id, posting_id);
+CREATE INDEX meter_reading_lines_posting ON meter_reading_lines(posting_id);
+ALTER TABLE sales ADD COLUMN posting_id INTEGER REFERENCES daily_postings(id);
+CREATE INDEX sales_posting ON sales(posting_id) WHERE posting_id IS NOT NULL;
+`, after: pumpMachines }
 ];
+
+/** v20: the machine and counter of each existing pump, from its name («… — عداد N» = counter N of the machine «…»);
+    machines are numbered in the order they were first added. Also used by test/readings.test.js. */
+function pumpMachines(db) {
+  const SUFFIX = / \u2014 \u0639\u062f\u0627\u062f (\d)$/;   // « — عداد N» as scripts/import-m7.js names them
+  for (const { station_id: sid } of db.prepare('SELECT DISTINCT station_id FROM pumps').all()) {
+    const machines = new Map();
+    for (const p of db.prepare('SELECT id, name FROM pumps WHERE station_id=? ORDER BY id').all(sid)) {
+      const m = SUFFIX.exec(p.name), base = m ? p.name.slice(0, m.index) : p.name;
+      if (!machines.has(base)) machines.set(base, machines.size + 1);
+      db.prepare('UPDATE pumps SET machine_no=?, counter_no=? WHERE id=?').run(machines.get(base), m ? Number(m[1]) : 1, p.id);
+    }
+  }
+}
 
 function openDb(path) {
   const db = new DatabaseSync(path);
@@ -488,4 +537,4 @@ function tx(db, fn) {
   finally { db.__inTx = false; }
 }
 
-module.exports = { openDb, tx, MIGRATIONS };
+module.exports = { openDb, tx, MIGRATIONS, pumpMachines };

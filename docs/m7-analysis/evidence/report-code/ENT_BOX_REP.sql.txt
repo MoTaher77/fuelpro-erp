@@ -1,0 +1,1144 @@
+IF;
+  SELECT ACNA INTO BK_NAM  FROM ACCOUNT 
+  WHERE ACID=:ACID;
+  RETURN BK_NAM;
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;
+
+-----
+
+GIF;
+  SELECT ACNA INTO BK_NAM  FROM ACCOUNT 
+  W
+
+-----
+
+kfunction CF_SCNAFormula return Char is
+
+NAM VARCHAR2(80) ;
+
+	
+		ENC NUMBER;
+BKR NUMBuENAM
+
+-----
+
+men return null;
+		end if;
+	
+--	SELECT NVL(ENCC,2),NVL(ENCR2,1)INTO ENC,BKR FROM ENTR
+
+-----
+
+function CF_HEA2Formula return Char is
+NAM VARCHAR2(150);
+
+begin
+  
+  SELECT HEA2 INTO NAM FROM SYS_OWN;
+  
+  RETURN NAM;
+  
+EXCEPTION WHEN NO_DATA_FOUND THEN RETURN NULL;
+	
+end;
+
+-----
+
+قFunction CF_D_TFormula return Char is
+RE VARCHAR2(200);
+S NUMBER;
+begin
+	
+  SELECT NVL(SSACID,2) INTO S FROM SYS_SET WHERE SSID=160;
+  
+   IF S IS NULL OR S=2 THEN 
+  NULL;
+  ELSE
+   RE:='المستخدم:'||:P_SUID;
+  END IF;
+  
+  
+   SELECT NVL(SSACID,2) INTO S FROM SYS_SET WHERE SSID=159;
+   
+  IF S IS NULL OR S=2 THEN 
+  NULL;
+  ELSE
+   RE:=RE||' '||TO_CHAR(SYSDATE,'DD-MM-YYYY HH:MI AM');
+  END IF;
+  
+  RETURN RE;
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+  	RETURN NULL;
+  	
+end;
+
+-----
+
+قFunction CF_D_TFormula return Char is
+RE VARCHAR2(200);
+S NUMBER;
+begin
+	
+  SELECT NVL(SSACID,2) INTO S FROM SYS_SET WHERE SSID=160;
+  
+   IF S IS NULL OR S=2 THEN 
+  NULL;
+  ELSE
+   RE:='المستخدم:'||:P_SUID;
+  END IF;
+  
+  
+   SELECT NVL(SSACID,2) INTO S FROM SYS_SET WHERE SSID=159;
+   
+  IF S IS NULL OR S=2 THEN 
+  NULL;
+  ELSE
+   RE:=RE||' '||TO_CHAR(SYSDATE,'DD-MM-YYYY HH:MI AM');
+  END IF;
+  
+  RETURN RE;
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+  	RETURN NULL;
+  	
+end;pWےےےے
+
+-----
+
+<function CF_DESCFormula return Char is
+NAM VARCHAR2(100);
+BEGIN
+		if :P_BKID is null OR :P_ENID IS NULL  then return null;
+		end if;
+	
+	IF :P_BKID IN (1,16) THEN 
+		NAM:='اصرفوا للاخ/الاخوه/ ';
+	
+	ELSE
+		NAM:='استلمنا من الاخ/الاخوه/ ';
+	END IF;
+	
+	RETURN NAM;
+	
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;ےےےے
+
+-----
+
+6function B_1FormatTrigger return boolean is
+begin
+
+  -- مولد تلقائياً من باني التقرير.
+  if (:P_BKID = '1')
+  then
+    srw.set_foreground_border_color('black');
+    srw.set_border_pattern('solid');
+    srw.set_foreground_fill_color('gray12');
+    srw.set_fill_pattern('solid');
+  end if;
+
+  return (TRUE);
+end;
+
+-----
+
+function F_BKNAFormatTrigger return boolean is
+begin
+
+  -- مولد تلقائياً من باني التقرير.
+  if (:P_BKID = '2')
+  then
+    srw.set_text_color('black');
+  end if;
+
+  return (TRUE);
+end;
+
+-----
+
+مfunction F_3FormatTrigger return boolean is
+begin
+
+  -- مولد تلقائياً من باني التقرير.
+  if (:P_BKID = '1')
+  then
+    srw.set_foreground_fill_color('gray20');
+    srw.set_fill_pattern('solid');
+  end if;
+
+  return (TRUE);
+end;
+
+-----
+
+وfunction F_ENAMFormatTrigger return boolean is
+begin
+
+  -- مولد تلقائياً من باني التقرير.
+  if (:P_BKID = '1')
+  then
+    srw.set_foreground_fill_color('gray20');
+    srw.set_fill_pattern('solid');
+  end if;
+
+  return (TRUE);
+end;ےےےےےے
+
+-----
+
+éSELECT ALL ENTRY.BKID, ENTRY.ENID, ENTRY.ENDO,ENTRY.SCID, ENTRY.ACID,
+ENTRY.ENRE, ENTRY.ENAM, ENTRY.ENEQ, ENTRY.ENCR, ENTRY.ENIN,ENTRY.SUID,ENTRY.CUNA 
+FROM ENTRY  WHERE ENTRY.BKID=:P_BKID  AND ENTRY.ENID=:P_ENID  AND ENTRY.PKID=1 
+
+
+
+-----
+
+SELECT ALL ACC_MOV.BKID, ACC_MOV.ENID, ACC_MOV.AMDA, ACC_MOV.ACID,
+ACC_MOV.AMMD, ACC_MOV.AMEQ, ACC_MOV.AMIN, ACC_MOV.ACNO, ACC_MOV.AMID
+FROM ACC_MOV 
+
+-----
+
+ْfunction CF_BKNAFormula return Char is
+BK_NAM  VARCHAR2(30);
+
+begin
+	IF :BKID IS NULL THEN 
+		RETURN NULL;
+		END IF;
+  SELECT BKNA INTO BK_NAM  FROM BON_KIN 
+  WHERE BKID=:BKID;
+  RETURN BK_NAM;
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;
+
+-----
+
+!FUNCTION AC_NAM  RETURN  VARCHAR2 IS
+
+ 
+NAM VARCHAR2(200):=NULL ;
+ENC NUMBER;
+BKR NUMBER;
+ENR NUMBER;
+BEGIN
+	
+	IF :ACID1 IS NULL THEN RETURN NULL;
+	END IF;
+	
+	SELECT NVL(CUNA,NULL) INTO NAM FROM ENTRY WHERE BKID=:BKID1 AND ENID=:ENID1;
+	
+	IF NAM IS NOT NULL  THEN
+		RETURN NAM;
+		
+	ELSE
+		
+--	SELECT NVL(ENCC,2) INTO ENC FROM ENTRY WHERE BKID=:BKID1 AND ENID=:ENID1;
+	
+--	IF ENC!=1 THEN
+	SELECT ACNA INTO NAM FROM ACCOUNT 
+	WHERE ACID=:ACID1;
+	
+--	ELSE
+		
+	--	SELECT ACCOUNT.ACNA INTO NAM FROM ACCOUNT,ACC_MOV,ENTRY 
+	--	WHERE (ACC_MOV.ACID=ACCOUNT.ACID) AND(ACC_MOV.BKID=ENTRY.BKID AND ACC_MOV.ENID=ENTRY.ENID)
+	--	AND (ENTRY.BKIDR=:BKID1 AND ENTRY.ENIDR=:ENID1 AND ENTRY.BKID=0) AND (ACC_MOV.AMID=1);
+		
+--	END IF;
+	
+	END IF;
+	
+	RETURN NAM;
+	
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+END;
+
+-----
+
+!FUNCTION AC_NAM  RETURN  VARCHAR2 IS
+
+ 
+NAM VARCHAR2(200):=NULL ;
+ENC NUMBER;
+BKR NUMBER;
+ENR NUMBER;
+BEGIN
+	
+	IF :ACID1 IS NULL THEN RETURN NULL;
+	END IF;
+	
+	SELECT NVL(CUNA,NULL) INTO NAM FROM ENTRY WHERE BKID=:BKID1 AND ENID=:ENID1;
+	
+	IF NAM IS NOT NULL  THEN
+		RETURN NAM;
+		
+	ELSE
+		
+--	SELECT NVL(ENCC,2) INTO ENC FROM ENTRY WHERE BKID=:BKID1 AND ENID=:ENID1;
+	
+--	IF ENC!=1 THEN
+	SELECT ACNA INTO NAM FROM ACCOUNT 
+	WHERE ACID=:ACID1;
+	
+--	ELSE
+		
+	--	SELECT ACCOUNT.ACNA INTO NAM FROM ACCOUNT,ACC_MOV,ENTRY 
+	--	WHERE (ACC_MOV.ACID=ACCOUNT.ACID) AND(ACC_MOV.BKID=ENTRY.BKID AND ACC_MOV.ENID=ENTRY.ENID)
+	--	AND (ENTRY.BKIDR=:BKID1 AND ENTRY.ENIDR=:ENID1 AND ENTRY.BKID=0) AND (ACC_MOV.AMID=1);
+		
+--	END IF;
+	
+	END IF;
+	
+	RETURN NAM;
+	
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+END;IS ےےےے
+
+-----
+
+function CF_1Formula return Char is
+NAM VARCHAR2(200) ;
+BEGIN
+	
+	SELECT SONA INTO NAM FROM SYS_OWN 
+--WHERE ROW=1;
+;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+end;
+
+-----
+
+function CF_1Formula return Char is
+NAM VARCHAR2(200) ;
+BEGIN
+	
+	SELECT SONA INTO NAM FROM SYS_OWN 
+--WHERE ROW=1;
+;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+end;D ےےےے
+
+-----
+
+function CF_2Formula return Char is
+NAM VARCHAR2(200) ;
+BEGIN
+	
+	SELECT SONE INTO NAM FROM SYS_OWN 
+--WHERE ROW=1;
+;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;
+
+-----
+
+جfunction CF_SCNAFormula return Char is
+
+NAM VARCHAR2(80) ;
+
+	
+		ENC NUMBER;
+BKR NUMBER;
+
+BEGIN
+		if :ENCR is null then return null;
+		end if;
+	
+--	SELECT NVL(ENCC,2),NVL(ENCR2,1)INTO ENC,BKR FROM ENTRY WHERE BKID=:BKID AND ENID=:ENID;
+	
+--	IF ENC!=1 THEN
+		SELECT SCNA INTO NAM FROM SYS_CUR 
+	WHERE SCID=:ENCR;
+	
+--	ELSE
+		
+--	SELECT SCNA INTO NAM FROM SYS_CUR 
+--	WHERE SCID=BKR;
+--	END IF;
+	
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;
+
+-----
+
+SELECT SCNA   FROM SYS_CUR  WHERE SCID = :b1"
+
+-----
+
+qfunction CF_SBNAFormula return Char is
+BK_NAM  VARCHAR2(200);
+
+begin
+/*	IF :SCID IS NULL THEN 
+		RETURN NULL;
+		END IF;
+  SELECT SCNA INTO BK_NAM  FROM SYS_CAS 
+  WHERE SCID=:SCID;*/
+  
+  IF :ACID IS NULL THEN 
+		RETURN NULL;
+		END IF;
+  SELECT ACNA INTO BK_NAM  FROM ACCOUNT 
+  WHERE ACID=:ACID;
+  RETURN BK_NAM;
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;
+
+-----
+
+جfunction CF_SCNAFormula return Char is
+
+NAM VARCHAR2(80) ;
+
+	
+		ENC NUMBER;
+BKR NUMBER;
+
+BEGIN
+		if :ENCR is null then return null;
+		end if;
+	
+--	SELECT NVL(ENCC,2),NVL(ENCR2,1)INTO ENC,BKR FROM ENTRY WHERE BKID=:BKID AND ENID=:ENID;
+	
+--	IF ENC!=1 THEN
+		SELECT SCNA INTO NAM FROM SYS_CUR 
+	WHERE SCID=:ENCR;
+	
+--	ELSE
+		
+--	SELECT SCNA INTO NAM FROM SYS_CUR 
+--	WHERE SCID=BKR;
+--	END IF;
+	
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;ےےےے
+
+-----
+
+function F_1FormatTrigger return boolean is
+begin
+
+  -- مولد تلقائياً من باني التقرير.
+  if (:CF_HEAD != '1')
+  then
+    return (FALSE);
+  end if;
+
+  return (TRUE);
+end;
+
+-----
+
+SELECT NVL(ENCC,2)   FROM ENTRY  WHERE BKID = :b1  AND ENID = :b2"
+
+-----
+
+function CF_HEA3Formula return Char is
+NAM VARCHAR2(150);
+
+begin
+  
+  SELECT HEA3 INTO NAM FROM SYS_OWN;
+  
+  RETURN NAM;
+  
+EXCEPTION WHEN NO_DATA_FOUND THEN RETURN NULL;
+	
+end;
+
+-----
+
+function CF_HEA3Formula return Char is
+NAM VARCHAR2(150);
+
+begin
+  
+  SELECT HEA3 INTO NAM FROM SYS_OWN;
+  
+  RETURN NAM;
+  
+EXCEPTION WHEN NO_DATA_FOUND THEN RETURN NULL;
+	
+end;
+<ےےےے
+
+-----
+
+function CF_HEA5Formula return Char is
+NAM VARCHAR2(150);
+
+begin
+  
+  SELECT HEA5 INTO NAM FROM SYS_OWN;
+  
+  RETURN NAM;
+  
+EXCEPTION WHEN NO_DATA_FOUND THEN RETURN NULL;
+	
+end;
+
+-----
+
+function CF_HEA5Formula return Char is
+NAM VARCHAR2(150);
+
+begin
+  
+  SELECT HEA5 INTO NAM FROM SYS_OWN;
+  
+  RETURN NAM;
+  
+EXCEPTION WHEN NO_DATA_FOUND THEN RETURN NULL;
+	
+end; $ےےےے
+
+-----
+
+function CF_HEA6Formula return Char is
+NAM VARCHAR2(150);
+
+begin
+  
+  SELECT HEA6 INTO NAM FROM SYS_OWN;
+  
+  RETURN NAM;
+  
+EXCEPTION WHEN NO_DATA_FOUND THEN RETURN NULL;
+	
+end;
+
+-----
+
+function CF_HEA6Formula return Char is
+NAM VARCHAR2(150);
+
+begin
+  
+  SELECT HEA6 INTO NAM FROM SYS_OWN;
+  
+  RETURN NAM;
+  
+EXCEPTION WHEN NO_DATA_FOUND THEN RETURN NULL;
+	
+end; &ےےےے
+
+-----
+
+function CF_HEADFormula return Number is
+A NUMBER;
+begin
+  SELECT NVL(SSACID,1) INTO A FROM SYS_SET WHERE SSID=79;
+  
+  RETURN A;
+  
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN 1;
+	
+end;
+
+-----
+
+function CF_HEADFormula return Number is
+A NUMBER;
+begin
+  SELECT NVL(SSACID,1) INTO A FROM SYS_SET WHERE SSID=79;
+  
+  RETURN A;
+  
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN 1;
+	
+end;ہہ
+
+-----
+
+function F_2FormatTrigger return boolean is
+begin
+
+  -- مولد تلقائياً من باني التقرير.
+  if (:CF_HEAD != '1')
+  then
+    return (FALSE);
+  end if;
+
+  return (TRUE);
+end;
+
+-----
+
+function F_4FormatTrigger return boolean is
+begin
+
+  -- مولد تلقائياً من باني التقرير.
+  if (:CF_HEAD != '1')
+  then
+    return (FALSE);
+  end if;
+
+  return (TRUE);
+end;
+
+-----
+
+SELECT SOSI   FROM SYS_OWN"
+
+-----
+
+function F_7FormatTrigger return boolean is
+begin
+
+  -- مولد تلقائياً من باني التقرير.
+  if (:CF_HEAD != '1')
+  then
+    return (FALSE);
+  end if;
+
+  return (TRUE);
+end;
+
+-----
+
+function F_6FormatTrigger return boolean is
+begin
+
+  -- مولد تلقائياً من باني التقرير.
+  if (:CF_HEAD != '1')
+  then
+    return (FALSE);
+  end if;
+
+  return (TRUE);
+end;
+
+-----
+
+function F_5FormatTrigger return boolean is
+begin
+
+  -- مولد تلقائياً من باني التقرير.
+  if (:CF_HEAD != '1')
+  then
+    return (FALSE);
+  end if;
+
+  return (TRUE);
+end;
+
+-----
+
+إfunction CF_ENAMFormula return Number is
+
+NAM NUMBER ;
+
+	
+		ENC NUMBER;
+
+BEGIN
+		if :BKID is null OR :ENID IS NULL  then return null;
+		end if;
+	
+		--SELECT NVL(ENCC,2) INTO ENC FROM ENTRY WHERE BKID=:P_BKID AND ENID=:ENID;
+		
+--	IF :CF_ENCC!=1 THEN
+	NAM:=:ENAM;
+	
+--	ELSE
+	--	SELECT ENAM INTO NAM FROM ENTRY 
+	--	WHERE BKID=0 AND BKIDR=:BKID AND ENIDR=:ENID;
+		
+--	END IF;
+	
+	RETURN ROUND(NAM,3);
+	
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;
+
+-----
+
+function F_1FormatTrigger return boolean is
+begin
+
+  -- مولد تلقائياً من باني التقرير.
+  if (:CF_HEAD != '1')
+  then
+    return (FALSE);
+  end if;
+
+  return (TRUE);
+end;m4
+
+-----
+
+function F_4FormatTrigger return boolean is
+begin
+
+  -- مولد تلقائياً من باني التقرير.
+  if (:CF_HEAD != '1')
+  then
+    return (FALSE);
+  end if;
+
+  return (TRUE);
+end;/
+
+-----
+
+function F_6FormatTrigger return boolean is
+begin
+
+  -- مولد تلقائياً من باني التقرير.
+  if (:CF_HEAD != '1')
+  then
+    return (FALSE);
+  end if;
+
+  return (TRUE);
+end;ےےےےےےے
+
+-----
+
+function F_5FormatTrigger return boolean is
+begin
+
+  -- مولد تلقائياً من باني التقرير.
+  if (:CF_HEAD != '1')
+  then
+    return (FALSE);
+  end if;
+
+  return (TRUE);
+end;,
+
+-----
+
+إfunction CF_ENAMFormula return Number is
+
+NAM NUMBER ;
+
+	
+		ENC NUMBER;
+
+BEGIN
+		if :BKID is null OR :ENID IS NULL  then return null;
+		end if;
+	
+		--SELECT NVL(ENCC,2) INTO ENC FROM ENTRY WHERE BKID=:P_BKID AND ENID=:ENID;
+		
+--	IF :CF_ENCC!=1 THEN
+	NAM:=:ENAM;
+	
+--	ELSE
+	--	SELECT ENAM INTO NAM FROM ENTRY 
+	--	WHERE BKID=0 AND BKIDR=:BKID AND ENIDR=:ENID;
+		
+--	END IF;
+	
+	RETURN ROUND(NAM,3);
+	
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;* ,
+
+-----
+
+function CF_ENINFormula return Char is
+
+NAM VARCHAR2(700) ;
+y VARCHAR2(10) ;
+	t_amin VARCHAR2(500):=null;
+	
+		ENC NUMBER;
+
+BEGIN
+		if :BKID is null OR :ENID IS NULL  then return null;
+		end if;
+	
+		SELECT NVL(ENCC,2) INTO ENC FROM ENTRY WHERE BKID=:BKID AND ENID=:ENID;
+		
+		
+			
+	IF ENC!=1 THEN
+	NAM:=:ENIN;
+	
+	ELSE
+		y:=null;
+		for x in (select sum(ammd)+sum(amda) amam,amcr from acc_mov where BKID=:BKID AND ENID=:ENID and amid>0
+		group by amcr )loop
+			
+			SELECT SCNA INTO NAM FROM SYS_CUR 
+	WHERE SCID=x.amcr;
+	
+	t_amin:=t_amin||y||'مقابل'||x.amam||' '||NAM;
+	y:=' و ';
+			end loop;
+		END IF;
+	
+		NAM:=:ENIN||' '||t_amin;
+	RETURN NAM;
+	
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;
+
+-----
+
+(function CF_ENCCFormula return Number is
+NAM NUMBER ;
+
+	
+		ENC NUMBER;
+
+BEGIN
+		if :P_BKID is null OR :P_ENID IS NULL  then return null;
+		end if;
+	
+		SELECT NVL(ENCC,2) INTO ENC FROM ENTRY WHERE BKID=:P_BKID AND ENID=:P_ENID;
+		
+
+	RETURN ENC;
+	
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN 2;
+end;
+
+-----
+
+(function CF_ENCCFormula return Number is
+NAM NUMBER ;
+
+	
+		ENC NUMBER;
+
+BEGIN
+		if :P_BKID is null OR :P_ENID IS NULL  then return null;
+		end if;
+	
+		SELECT NVL(ENCC,2) INTO ENC FROM ENTRY WHERE BKID=:P_BKID AND ENID=:P_ENID;
+		
+
+	RETURN ENC;
+	
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN 2;
+end;ےےےے
+
+-----
+
+function CF_4Formula return Char is
+
+   B VARCHAR2(1000):=NULL;
+  BM_D  NUMBER;
+  BM_C NUMBER;
+BEGIN
+	 	IF :ENAM IS NULL  THEN RETURN  NULL;
+	END IF;
+
+--	IF :CF_ENCC!=1 THEN
+	B:=RED_NO(:CF_ENAM,:ENCR);
+	
+--	ELSE
+	--	SELECT NVL(ENCR2,1) INTO BM_C FROM ENTRY WHERE  BKID=:BKID AND ENID=:ENID;
+		
+	--	B:=RED_NO(:CF_ENAM,BM_C);
+--	END IF;
+
+ 	
+ 	RETURN B;
+ 	
+EXCEPTION
+  		WHEN OTHERS THEN
+      RETURN NULL;
+     
+end;
+
+-----
+
+function BeforeReport return boolean is
+begin
+  Select sosi into     
+         :cp_img from     
+         sys_own;
+  return (TRUE);
+end;
+
+-----
+
+function BeforeReport return boolean is
+begin
+  Select sosi into     
+         :cp_img from     
+         sys_own;
+  return (TRUE);
+end;ےےےے
+
+-----
+
+وfunction CF_5Formula return Char is
+N NUMBER;
+begin
+	
+  IF :P_BKID=1 THEN 
+  	N:=11;
+  ELSIF :P_BKID=2 THEN 
+  		N:=12;
+  END IF;
+  
+   RETURN (SYS_NOTE_F(N,1,1));
+  
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+	
+  
+end;
+
+-----
+
+èfunction CF_REGFormula return Char is
+N NUMBER;
+begin
+	
+  IF :P_BKID=1 THEN 
+  	N:=11;
+  ELSIF :P_BKID=2 THEN 
+  		N:=12;
+  END IF;
+  
+   RETURN (SYS_NOTE_F(N,2,1));
+  
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+	
+  
+end;
+
+-----
+
+èfunction CF_REGFormula return Char is
+N NUMBER;
+begin
+	
+  IF :P_BKID=1 THEN 
+  	N:=11;
+  ELSIF :P_BKID=2 THEN 
+  		N:=12;
+  END IF;
+  
+   RETURN (SYS_NOTE_F(N,2,1));
+  
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+	
+  
+end;ےےےے
+
+-----
+
+èfunction CF_CENFormula return Char is
+N NUMBER;
+begin
+	
+  IF :P_BKID=1 THEN 
+  	N:=11;
+  ELSIF :P_BKID=2 THEN 
+  		N:=12;
+  END IF;
+  
+   RETURN (SYS_NOTE_F(N,3,1));
+  
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+	
+  
+end;
+
+-----
+
+èfunction CF_CENFormula return Char is
+N NUMBER;
+begin
+	
+  IF :P_BKID=1 THEN 
+  	N:=11;
+  ELSIF :P_BKID=2 THEN 
+  		N:=12;
+  END IF;
+  
+   RETURN (SYS_NOTE_F(N,3,1));
+  
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+	
+  
+end;ےےےے
+
+-----
+
+èfunction CF_LEFFormula return Char is
+N NUMBER;
+begin
+	
+  IF :P_BKID=1 THEN 
+  	N:=11;
+  ELSIF :P_BKID=2 THEN 
+  		N:=12;
+  END IF;
+  
+   RETURN (SYS_NOTE_F(N,4,1));
+  
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+	
+  
+end;
+
+-----
+
+èfunction CF_LEFFormula return Char is
+N NUMBER;
+begin
+	
+  IF :P_BKID=1 THEN 
+  	N:=11;
+  ELSIF :P_BKID=2 THEN 
+  		N:=12;
+  END IF;
+  
+   RETURN (SYS_NOTE_F(N,4,1));
+  
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+	
+  
+end;ےےےے
+
+-----
+
+Sfunction CF_ENDOFormula return Char is
+RE VARCHAR2(50);
+S NUMBER;
+begin
+  SELECT NVL(SSACID,2) INTO S FROM SYS_SET WHERE SSID=161;
+  
+  IF S IS NULL OR S=2 THEN 
+  RE:=TO_CHAR(:ENDO,'DD-MM-YYYY');
+  ELSE
+   RE:=TO_CHAR(:ENDO,'DD-MM-YYYY HH:MI AM');
+  END IF;
+  
+  RETURN RE;
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+  	RETURN NULL;
+  	
+end;
+
+-----
+
+function CF_ENREFormula return Char is
+S NUMBER;
+begin
+	
+  SELECT NVL(SSACID,2) INTO S FROM SYS_SET WHERE SSID=156;
+  
+  IF S IS NULL OR S=2 THEN 
+  RETURN NULL;
+  ELSE
+  RETURN ('المرجع:'||:ENRE);
+  END IF;
+  
+ 
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+  	RETURN NULL;
+  	
+end;
+
+-----
+
+function CF_SUIDFormula return Char is
+S NUMBER;
+begin
+	
+  SELECT NVL(SSACID,2) INTO S FROM SYS_SET WHERE SSID=158;
+  
+  IF S IS NULL OR S=2 THEN 
+  RETURN NULL;
+  ELSE
+  RETURN ('المستخدم:'||:SUID);
+  END IF;
+  
+ 
+  
+  EXCEPTION WHEN NO_DATA_FOUND THEN 
+  	RETURN NULL;
+  	
+end;
+
+-----
+
+<function CF_DESCFormula return Char is
+NAM VARCHAR2(100);
+BEGIN
+		if :P_BKID is null OR :P_ENID IS NULL  then return null;
+		end if;
+	
+	IF :P_BKID IN (1,16) THEN 
+		NAM:='اصرفوا للاخ/الاخوه/ ';
+	
+	ELSE
+		NAM:='استلمنا من الاخ/الاخوه/ ';
+	END IF;
+	
+	RETURN NAM;
+	
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;
+
+-----
+
+وfunction F_ENAMFormatTrigger return boolean is
+begin
+
+  -- مولد تلقائياً من باني التقرير.
+  if (:P_BKID = '1')
+  then
+    srw.set_foreground_fill_color('gray20');
+    srw.set_fill_pattern('solid');
+  end if;
+
+  return (TRUE);
+end;
