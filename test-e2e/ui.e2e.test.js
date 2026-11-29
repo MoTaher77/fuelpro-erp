@@ -243,6 +243,8 @@ test('keyboard: dialogs trap the focus and close on Esc, Ctrl+S saves, «?» lis
   // «?» opens the list of shortcuts as a labelled dialog; the focus is inside; Tab stays inside; Esc closes it
   await page.locator('body').press('?');
   await page.waitForSelector('.modal[role=dialog][aria-modal=true] kbd');
+  // the first field takes the focus on the next frame: wait for it rather than race it (a slow CI runner lost this race)
+  await page.waitForFunction(() => { const m = document.querySelector('.modal'); return !!m && m.contains(document.activeElement); }, null, { timeout: 5000 });
   assert.ok(await page.evaluate(() => { const m = document.querySelector('.modal'); return m.contains(document.activeElement) && !!document.getElementById(m.getAttribute('aria-labelledby')); }), 'focus inside, title tied');
   for (let i = 0; i < 6; i++) await page.keyboard.press('Tab');
   assert.ok(await page.evaluate(() => document.querySelector('.modal').contains(document.activeElement)), 'Tab stays in the dialog');
