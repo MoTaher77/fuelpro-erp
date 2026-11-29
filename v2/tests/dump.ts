@@ -57,8 +57,9 @@ export function norm(rows: Array<Record<string, unknown>>) {
   })));
 }
 /** v1/v2 results without timestamps (they differ by design: wall clock) */
+/* posting_id: v1's daily posting (0.44, src/readings.js) is not ported to v2 yet (KNOWN-ISSUES KI-34); always null in these scenarios */
 export function stripTimes(x: unknown): unknown {
   if (Array.isArray(x)) return x.map(stripTimes);
-  if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).filter(([k]) => !/(_at)$/.test(k)).map(([k, v]) => [k, stripTimes(v)]));
+  if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).filter(([k]) => !/(_at)$/.test(k) && k !== 'posting_id').map(([k, v]) => [k, stripTimes(v)]));
   return x;
 }

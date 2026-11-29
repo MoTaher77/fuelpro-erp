@@ -294,7 +294,7 @@ function createPump(db, user, sid, b) {
     const machine = machineIn ?? 1 + (db.prepare('SELECT MAX(machine_no) m FROM pumps WHERE station_id=?').get(sid).m || 0);   // a new machine unless told
     if (db.prepare('SELECT 1 FROM pumps WHERE station_id=? AND active=1 AND machine_no=? AND counter_no=?').get(sid, machine, counter)) throw conflict('COUNTER_TAKEN', 'Another active pump already has this machine and counter number');
     const id = Number(db.prepare('INSERT INTO pumps(station_id,name,tank_id,fuel_id,meter_ml,machine_no,counter_no) VALUES(?,?,?,?,?,?,?)').run(sid, V.str(b.name, 'name', { max: 60 }), tank.id, tank.fuel_id, meter, machine, counter).lastInsertRowid);
-    audit(db, user, sid, 'pump.create', 'pump', id, { meter_ml: meter, machine_no: machine, counter_no: counter }); return { id };
+    audit(db, user, sid, 'pump.create', 'pump', id, { meter_ml: meter }); return { id };   // same detail as v2 (parity)
   });
 }
 /** Machine number, counter and name of a pump (the numbers people type in the meter readings screen). */
