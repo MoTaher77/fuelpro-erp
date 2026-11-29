@@ -33,14 +33,14 @@
     const body = (forPrint) => {
       const t = r.totals, m = r.meters;
       const parts = [
-        h('div', { class: 'xtiles' }, tile(T('volSold'), vol(t.qty_ml, 0)), tile(T('sales'), nf(t.amount)), tile(T('cashSales'), nf(t.cash)), tile(T('creditSales'), nf(t.credit)), tile(T('grossProfit'), nf(t.gross_profit), 'gold')),
+        h('div', { class: 'xtiles' }, tile(T('volSold'), vol(t.qty_ml, 2)), tile(T('sales'), nf(t.amount)), tile(T('cashSales'), nf(t.cash)), tile(T('creditSales'), nf(t.credit)), tile(T('grossProfit'), nf(t.gross_profit), 'gold')),
         h('h3', { class: 'xh' }, T('salesByFuel')),
         grid([[T('fuel')], [T('qty'), 1], [T('price', { u: F.uLbl() }), 1], [T('cashSales'), 1], [T('creditSales'), 1], [T('total'), 1], [T('grossProfit'), 1]],
           r.fuels.map(f => [h('b', null, f.fuel_name), volNum(f.qty_ml, 2), priceShow(f.price_e4), nf(f.cash), f.credit ? nf(f.credit) : '', h('b', null, nf(f.amount)), nf(f.amount - (f.cogs || 0))]),
           r.fuels.length > 1 ? [span(1, T('total')), volNum(t.qty_ml, 2), '', nf(t.cash), nf(t.credit), nf(t.amount), nf(t.gross_profit)] : null, forPrint)
       ];
       if (m && m.pumps.length) parts.push(h('h3', { class: 'xh' }, T('mtr')), grid([[T('pump')], [T('fuel')], [T('openMeter'), 1], [T('closeMeterCol'), 1], [T('qty'), 1], [T('total'), 1]],
-        m.pumps.map(p => [p.pump_name, p.fuel_name, volNum(p.open_ml, 3), volNum(p.close_ml, 3), volNum(p.qty_ml, 3), nf(p.amount)]), [span(4, T('total')), volNum(m.qty_ml, 3), nf(m.amount)], forPrint));
+        m.pumps.map(p => [p.pump_name, p.fuel_name, volNum(p.open_ml, 3), volNum(p.close_ml, 3), volNum(p.qty_ml, 2), nf(p.amount)]), [span(4, T('total')), volNum(m.qty_ml, 2), nf(m.amount)], forPrint));
       if (r.credit.length) parts.push(h('h3', { class: 'xh' }, T('creditByCust')), grid([['#'], [T('acctNo')], [T('customer')], [T('fuel')], [T('qty'), 1], [T('amount'), 1], [T('note')]],
         r.credit.map((c, i) => [String(i + 1), h('span', { class: 'ltr-num' }, c.ref || ''), h('b', null, c.customer_name), c.fuel_name, volNum(c.qty_ml, 2), nf(c.amount), h('span', { class: 'small' }, (c.note || '').split(',').slice(0, 3).join(' · '))]),
         [span(5, T('total')), nf(t.credit), ''], forPrint));
@@ -61,8 +61,8 @@
     const waDay = () => {
       if (!r) return; const t = r.totals, b = S.brand || {}, cur = F.curWord ? F.curWord() : '', dd = String(r.date).split('-').reverse().join('/');
       const L = [`*${b.name || (S.st && S.st.name) || 'FuelPro'}*`, `${T('dayReport')} — ${dd}`, '',
-        `${T('volSold')}: ${vol(t.qty_ml, 0)}`, `${T('sales')}: *${nf(t.amount)} ${cur}*`, `${T('cashSales')}: ${nf(t.cash)}`, `${T('creditSales')}: ${nf(t.credit)}`, `${T('grossProfit')}: ${nf(t.gross_profit)}`];
-      if (r.fuels.length > 1) { L.push('', `${T('salesByFuel')}:`); for (const f of r.fuels) L.push(`• ${f.fuel_name}: ${volNum(f.qty_ml, 0)} — ${nf(f.amount)}`); }
+        `${T('volSold')}: ${vol(t.qty_ml, 2)}`, `${T('sales')}: *${nf(t.amount)} ${cur}*`, `${T('cashSales')}: ${nf(t.cash)}`, `${T('creditSales')}: ${nf(t.credit)}`, `${T('grossProfit')}: ${nf(t.gross_profit)}`];
+      if (r.fuels.length > 1) { L.push('', `${T('salesByFuel')}:`); for (const f of r.fuels) L.push(`• ${f.fuel_name}: ${volNum(f.qty_ml, 2)} — ${nf(f.amount)}`); }
       if (t.expenses) L.push('', `${T('exp')}: ${nf(t.expenses)}`);
       if (t.receipts || t.payments) L.push(`${T('moneyIn')}: ${nf(t.receipts || 0)} · ${T('moneyOut')}: ${nf(t.payments || 0)}`);
       if (t.deliveries) L.push(`${T('pur')}: ${nf(t.deliveries)}`);
@@ -81,7 +81,7 @@
       if (r.tanks.length) sections.push({ title: T('tankLevels'), cols: [{ k: T('tank'), w: 30 }, { k: T('fuel'), w: 16 }, { k: T('openingQty'), w: 14, num: true }, { k: T('received'), w: 13, num: true }, { k: T('soldQty'), w: 13, num: true }, { k: T('closingQty'), w: 14, num: true, bold: true }],
         rows: r.tanks.map(k => [k.tank_name, k.fuel_name, volNum(k.opening_ml, 0), k.in_ml ? volNum(k.in_ml, 0) : '', k.out_ml ? volNum(k.out_ml, 0) : '', volNum(k.closing_ml, 0)]) });
       return F.reportPdf({ title: T('dayReport'), periodText: dd, key: 'day',
-        summary: [{ k: T('volSold'), v: vol(t.qty_ml, 0) }, { k: T('cashSales'), v: nf(t.cash) }, { k: T('creditSales'), v: nf(t.credit) }, { k: T('sales'), v: nf(t.amount), main: true }],
+        summary: [{ k: T('volSold'), v: vol(t.qty_ml, 2) }, { k: T('cashSales'), v: nf(t.cash) }, { k: T('creditSales'), v: nf(t.credit) }, { k: T('sales'), v: nf(t.amount), main: true }],
         tableTitle: T('salesByFuel'), sections,
         cols: [{ k: T('fuel'), w: 16 }, { k: T('qty'), w: 12, num: true }, { k: T('price', { u: F.uLbl() }), w: 10, num: true }, { k: T('cashSales'), w: 16, num: true }, { k: T('creditSales'), w: 15, num: true }, { k: T('total'), w: 17, num: true, bold: true }, { k: T('grossProfit'), w: 14, num: true }],
         rows, total: [T('total'), volNum(t.qty_ml, 2), '', nf(t.cash), nf(t.credit), nf(t.amount), nf(t.gross_profit)], text: `${T('dayReport')} — ${dd}\n${T('sales')}: ${nf(t.amount)} · ${T('grossProfit')}: ${nf(t.gross_profit)}` });
