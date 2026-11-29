@@ -178,9 +178,11 @@ button.btn:disabled{opacity:.5;cursor:not-allowed}
 
 /* ---------- tables ---------- */
 table{width:100%;border-collapse:separate;border-spacing:0;font-size:var(--fs-13)}
-th{position:sticky;top:0;font-size:12px;font-weight:700;color:var(--muted);text-align:start;padding:12px;white-space:nowrap;background:var(--surface2);border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;z-index:var(--z-sticky);font-size:var(--fs-12);font-weight:700;color:var(--muted);text-align:start;padding:var(--sp-2) var(--sp-3);white-space:nowrap;background:var(--surface2);border-bottom:1px solid var(--line)}
 th:first-child{border-start-start-radius:8px}th:last-child{border-start-end-radius:8px}
-td{border-bottom:1px solid var(--line);padding:12px;font-variant-numeric:tabular-nums;vertical-align:top;transition:background .2s}
+td{border-bottom:1px solid var(--line);padding:var(--sp-2) var(--sp-3);height:var(--row);font-variant-numeric:tabular-nums;vertical-align:middle;transition:background .2s}
+tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--surface2) 55%,transparent)}
+td[rowspan]{vertical-align:top}   /* a journal's date and number sit on its first line */
 tbody tr:hover td{background:color-mix(in srgb,var(--gold) 6%,transparent)}
 tbody tr:last-child td{border-bottom:0}
 td.num,th.num{text-align:end}
@@ -353,7 +355,7 @@ table.stmt td.dr{color:var(--ink)}table.stmt td.cr{color:var(--ok)}table.stmt td
 table.stmt td.desc{min-width:220px}table.stmt td.ref{color:var(--muted);font-variant-numeric:tabular-nums}.nowrap{white-space:nowrap}
 table.stmt tr.open-row td{background:color-mix(in srgb,var(--gold) 10%,transparent);font-weight:800}
 table.stmt tr.voided td{text-decoration:line-through;opacity:.55}
-table.stmt tfoot td{font-weight:900;font-size:var(--fs-15);background:color-mix(in srgb,var(--accent) 10%,transparent);border-top:2px solid var(--accent)}
+table.stmt tfoot td{font-weight:900;font-size:var(--fs-15);background:color-mix(in srgb,var(--accent) 10%,var(--surface));border-top:2px solid var(--accent)}
 .ltr-num{direction:ltr;unicode-bidi:isolate}
 .btn.gold-btn{background:linear-gradient(135deg,var(--gold-200b),var(--gold-550));color:var(--gold-950)}
 label.btn input[type=file]{display:none}
@@ -539,7 +541,7 @@ table.fit th{vertical-align:bottom}
   #print .hint,#print .muted.small{font-size:8.5pt;color:#555}
 }
 
-table.fit.dense{font-size:var(--fs-13)}table.fit.dense td,table.fit.dense th{padding:8px 8px}
+table.fit.dense{font-size:var(--fs-13)}table.fit.dense td,table.fit.dense th{padding:var(--sp-1) var(--sp-2)}table.fit.dense td{height:var(--row-dense)}
 table.stmt.fit.dense{font-size:var(--fs-13)}
 .kpi .v{white-space:nowrap;overflow-wrap:normal;font-size:var(--fs-20)}
 
@@ -843,6 +845,7 @@ a.btn.wa-go.sm{min-height:36px;padding:4px 12px;font-size:13px;border-radius:8px
 @media screen and (min-width:901px){
   /* long tables scroll inside their frame on a computer, so the column titles stay in view */
   main .tw{max-height:min(72vh,880px);overflow:auto;overscroll-behavior:contain}
+  main .tw tfoot td{position:sticky;bottom:0;z-index:var(--z-sticky)}   /* the totals row stays in view under a long list */
 }
 @media screen{
   /* a phone-squeezed table may wrap short columns, but a date keeps at most two lines (day month / year) */
