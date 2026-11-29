@@ -1,5 +1,10 @@
 # NEXT-TASK — where to resume
 
+## 2026-11-29 — 0.44.0 meter readings + daily posting (branch `claude/wonderful-pascal-jfuqxu`, PR #39; built on 0.43.1 → merge #38 first)
+- Done: the owner chose «اول قراءة العدادات نفس النظام القديم» and answered 4 questions (no book effect until posting; readings + posting together; machine no. + counter like the old screen; saved final at once). Built `src/readings.js`, `public/readings-ui.js` (screens `mread`, `mpost`), migration v20, ADR-44, ACCOUNTING-RULES §16.
+- **Owner after merge:** `sudo fuelpro-update` (migration v20 adds tables and two pump columns; existing pumps get machine numbers 1–6 from their names). Then «قراءات المكائن» → «إعداد المكائن»: type the old machine numbers (2, 4, 5, 9, 14, 15) and counters. Try one day: readings → «ترحيل مبيعات المحطة» → compare with the old system's posting of the same day (PRINT-CHECKLIST «0.44»).
+- Open: KI-34 (no v2 port yet). Next gaps by the owner's choice: G-02 (customer search everywhere, duplicate paper numbers across days), G-03, reports.
+
 ## 2026-11-29 — 0.43.2 old-system analysis + gap list (branch `claude/wonderful-pascal-jfuqxu`, PR open; built on 0.43.1 → merge PR #38 first)
 - Done: the owner's read-only MAS/M7 analysis added as `docs/m7-analysis/` (sanitized: amounts, one customer name, one person's name, 3 screenshots masked; 32 MB raw scan left out); `docs/M7-GAP-ANALYSIS.md` = 21 gaps with priority, what FuelPro has today (file:line), proposal, size, and the decision each needs.
 - **Waiting for the owner (he asked to be asked before any implementation):** which gaps to build, in which order. Proposed order: G-02 + G-03 (paper invoice number, customer search), then G-01 + G-05 (+ G-04 drafts) daily posting screen per fuel, then small reports (G-11, G-12, G-08, G-10, G-13, G-14), then permissions (G-18/G-19).

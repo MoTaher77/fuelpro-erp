@@ -46,3 +46,9 @@ Status: ✅ VERIFIED (code + test) · 🟡 partial · ⛔ not built.
 | Module | Status | Screen → file | Server | Tests |
 |---|---|---|---|---|
 | Smart alerts | ✅ | bell in the top bar → alerts-ui.js (opens the right screen) | `GET /api/stations/:sid/alerts` (src/alerts.js, derived, nothing stored) | alerts.test |
+
+## Added in 0.44.0
+| Module | Status | Screen → file | Server | Tables | Tests |
+|---|---|---|---|---|---|
+| Meter readings (as the old system's «قراءات المكائن») | ✅ | `mread` → public/readings-ui.js (entry by machine no. + counter, readings log, machines setup) | `/api/stations/:sid/readings*`, `PATCH …/pumps/:pid` (src/readings.js, services.js updatePump) | meter_readings, meter_reading_lines, pumps.machine_no/counter_no (v20) | readings.test (7), e2e |
+| Daily posting + station archive (old «ترحيل مبيعات المحطة» / «أرشيف المحطة») | ✅ | `mpost` → public/readings-ui.js (fetch → credit lines → cash rest; archive with undo and print) | `/api/stations/:sid/postings*` (src/readings.js → S.bookSale) | daily_postings, sales.posting_id (v20) | readings.test, e2e, print-check `mread`/`mpost` |

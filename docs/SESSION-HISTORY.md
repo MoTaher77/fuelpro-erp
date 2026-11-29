@@ -237,3 +237,8 @@ public/stmt-pdf.js: optional party/summary/total, extra titled `sections`. books
 - Sanitized copy in `docs/m7-analysis/` (README lists every change): checked against the snapshot's customer/supplier/user names (read-only), no credentials; removed amounts, one customer name, one person's name; masked amounts in screenshots 08–10; left out the 32 MB raw scan and a connection log.
 - `docs/M7-GAP-ANALYSIS.md`: G-01..G-21 (daily posting screen per fuel, paper invoice number, customer search, drafts, reports, per-user control permissions, customer fields, attachments), what is already covered, deliberate differences, notes for the parallel run (FuelPro = MAS «الكل» view; MAS posting stopped 2026-10-01).
 - No code changed (eslint ignore for the analysis' Windows tools only). Tests: see the PR. Resume: the owner's choice of gaps.
+
+## 2026-11-29 — 0.44.0 meter readings + daily posting (cloud, branch `claude/wonderful-pascal-jfuqxu`)
+- Owner: «اول قراءة العدادات نفس النظام القديم»; answered: readings have no book effect until posting, both screens in one PR, entry by machine no. + counter exactly like the old screen, saved final at once.
+- Built: migration v20 (readings, postings, pump machine/counter), `src/readings.js` (readings, cancel, posting through `S.bookSale` extracted from createSale, undo by voiding the sales), screens `mread`/`mpost` with archive and prints, import keeps the old machine numbers.
+- Checks: 105 unit + 1 skipped (7 new), e2e 11, ui-shots 24 screens clean, print-check `mread`/`mpost` clean, migration on a snapshot copy; ledger-guard review (see PR). Resume: owner types the old machine numbers and compares one day with the old system.

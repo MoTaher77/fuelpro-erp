@@ -13,6 +13,7 @@ const AN = require('./analytics');
 const AL = require('./alerts');
 const BR = require('./bankrec');
 const PR = require('./payroll');
+const RD = require('./readings');
 const auth = require('./auth');
 const { HttpError, unauthorized, notFound } = require('./errors');
 
@@ -76,6 +77,18 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('GET', '/api/stations/:sid/pumps', (c) => ({ body: S.listPumps(db, c.user, st(c)) }));
   route('POST', '/api/stations/:sid/pumps', (c) => ({ status: 201, body: S.createPump(db, c.user, st(c), c.body) }));
   route('POST', '/api/stations/:sid/pumps/:pid/meter', (c) => ({ body: S.correctMeter(db, c.user, st(c), id(c.p.pid), c.body) }));
+  route('PATCH', '/api/stations/:sid/pumps/:pid', (c) => ({ body: S.updatePump(db, c.user, st(c), id(c.p.pid), c.body) }));
+  /* meter readings and the daily posting (0.44.0, src/readings.js) */
+  route('GET', '/api/stations/:sid/readings/pumps', (c) => ({ body: RD.readingPumps(db, c.user, st(c)) }));
+  route('GET', '/api/stations/:sid/readings', (c) => ({ body: RD.listReadings(db, c.user, st(c), c.q) }));
+  route('POST', '/api/stations/:sid/readings', (c) => ({ status: 201, body: RD.createReadings(db, c.user, st(c), c.body) }));
+  route('GET', '/api/stations/:sid/readings/:rid', (c) => ({ body: RD.getReadings(db, c.user, st(c), id(c.p.rid)) }));
+  route('POST', '/api/stations/:sid/readings/:rid/cancel', (c) => ({ body: RD.cancelReadings(db, c.user, st(c), id(c.p.rid), (c.body || {}).reason) }));
+  route('GET', '/api/stations/:sid/postings/pending', (c) => ({ body: RD.pendingPosting(db, c.user, st(c), c.q) }));
+  route('GET', '/api/stations/:sid/postings', (c) => ({ body: RD.listPostings(db, c.user, st(c), c.q) }));
+  route('POST', '/api/stations/:sid/postings', (c) => ({ status: 201, body: RD.createPosting(db, c.user, st(c), c.body) }));
+  route('GET', '/api/stations/:sid/postings/:did', (c) => ({ body: RD.getPosting(db, c.user, st(c), id(c.p.did)) }));
+  route('POST', '/api/stations/:sid/postings/:did/void', (c) => ({ body: RD.voidPosting(db, c.user, st(c), id(c.p.did), (c.body || {}).reason) }));
   route('GET', '/api/stations/:sid/customers', (c) => ({ body: S.listCustomers(db, c.user, st(c)) }));
   route('GET', '/api/stations/:sid/customers/:cid/statement', (c) => ({ body: S.statement(db, c.user, st(c), id(c.p.cid), c.q) }));
   route('POST', '/api/stations/:sid/customers', (c) => ({ status: 201, body: S.createCustomer(db, c.user, st(c), c.body) }));

@@ -160,8 +160,8 @@ const pumpOf = new Map();                    // `${MAID}-${COU}` -> pump id
 for (const r of Q('SELECT MAID, COU_NO, MAX(NEW_RED) last, MAX(MMMDO) lastday FROM MAC_MOV_D JOIN MAC_MOV_M USING(MMMID) GROUP BY MAID, COU_NO ORDER BY MAID, COU_NO')) {
   const m = machines.get(r.MAID); const siid = m.SIID;
   const multi = Q1('SELECT COUNT(DISTINCT COU_NO) n FROM MAC_MOV_D WHERE MAID=?', r.MAID).n > 1;
-  const id = Number(db.prepare('INSERT INTO pumps(station_id,name,tank_id,fuel_id,meter_ml,active) VALUES(?,?,?,?,?,?)')
-    .run(sid, m.MANA.trim() + (multi ? ` — عداد ${r.COU_NO}` : ''), tankOf.get(siid), fuelOfStore.get(siid), 0, 1).lastInsertRowid);
+  const id = Number(db.prepare('INSERT INTO pumps(station_id,name,tank_id,fuel_id,meter_ml,active,machine_no,counter_no) VALUES(?,?,?,?,?,?,?,?)')   // the old machine and counter numbers (0.44.0)
+    .run(sid, m.MANA.trim() + (multi ? ` — عداد ${r.COU_NO}` : ''), tankOf.get(siid), fuelOfStore.get(siid), 0, 1, r.MAID, r.COU_NO || 1).lastInsertRowid);
   pumpOf.set(`${r.MAID}-${r.COU_NO}`, id);
 }
 

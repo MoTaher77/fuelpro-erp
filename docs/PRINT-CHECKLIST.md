@@ -39,3 +39,8 @@ Tell Claude what failed (a photo is enough); it goes into `docs/KNOWN-ISSUES.md`
 - [ ] On a phone (no Arial): the Arabic looks close to the laptop's; tell us if it reads larger or smaller (KI-32).
 - [ ] Thermal 80 mm and 58 mm: bold text, nothing touches the edge, the paper ends right after the receipt.
 
+## 0.44 meter readings and the daily posting (laptop Chrome, the station's printer)
+- [ ] «قراءات المكائن» → سجل القراءات → التفاصيل → طباعة: «تقرير بحركة المكائن» landscape, one line per counter (machine no., name, counter, previous, current, difference, price, value) and the total; three signatures.
+- [ ] «ترحيل مبيعات المحطة» → أرشيف المحطة → التفاصيل → طباعة: the head in ruled cells (invoice no., date, fuel, price, totals, cash, credit), the credit lines with account no., customer, quantity, amount, reference, description; amount in words.
+- [ ] «فواتير الآجل»: the same credit table alone, for handing to the customers.
+- [ ] Compare one day with the old system's «فاتورة ترحيل المحطة»: same total quantity, same credit total, same cash.
