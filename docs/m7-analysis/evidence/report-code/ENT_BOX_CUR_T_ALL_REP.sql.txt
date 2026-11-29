@@ -1,0 +1,235 @@
+xfunction CF_ENST_NAMFormula return Char is
+
+
+BEGIN
+	
+
+-----
+
+j(nprfunction CF_DETFormula return Char is
+NAM VARCHAR2(300);
+
+begin
+IF :SUID IS 
+
+-----
+
+SELECT PKID,DECODE(PKID,1,'كل الصناديق',2,'صندوق محدد')NAM FROM PAY_KIN WHERE PKID IN (1,2) ORDER BY PKID 
+
+-----
+
+SELECT SCID,SCNA FROM SYS_CAS ORDER BY SCID
+
+-----
+
+SELECT PKID,DECODE(PKID,1,'الكل',2,'المرحله',3,'الملغيه',4,'الغير مرحله')NAM FROM PAY_KIN WHERE PKID IN (1,2,3,4) ORDER BY PKID 
+
+-----
+
+Cfunction BeforeReport return boolean is
+P_BIID VARCHAR2(30);
+begin
+ Select SONA,SONE into :P_HER1,:P_HEL1 from  SYS_OWN;
+         
+ IF :P_BOX_A=1 THEN 
+ 	:P_SCID_F:=0;
+ 	:P_SCID_T:=99999;
+ ELSE
+ 	:P_SCID_F:=:P_SCID;
+ 	:P_SCID_T:=:P_SCID;
+ END IF;
+ 
+    
+    IF :P_ENST_A=1 THEN 
+ 	:P_ENST_F:=1;
+ 	:P_ENST_T:=2;
+ ELSIF :P_ENST_A=2 THEN
+ 	:P_ENST_F:=1;
+ 	:P_ENST_T:=1;
+ 	ELSIF :P_ENST_A=3 THEN
+ 	:P_ENST_F:=3;
+ 	:P_ENST_T:=3;
+ 	
+ 	ELSIF :P_ENST_A=4 THEN
+ 	:P_ENST_F:=2;
+ 	:P_ENST_T:=2;
+ 	
+ END IF;
+    
+    
+    
+  return (TRUE);  
+  Exception When others then
+  return(null);
+end;
+
+-----
+
+SELECT SONA,SONE   FROM SYS_OWN"
+
+-----
+
+Cfunction BeforeReport return boolean is
+P_BIID VARCHAR2(30);
+begin
+ Select SONA,SONE into :P_HER1,:P_HEL1 from  SYS_OWN;
+         
+ IF :P_BOX_A=1 THEN 
+ 	:P_SCID_F:=0;
+ 	:P_SCID_T:=99999;
+ ELSE
+ 	:P_SCID_F:=:P_SCID;
+ 	:P_SCID_T:=:P_SCID;
+ END IF;
+ 
+    
+    IF :P_ENST_A=1 THEN 
+ 	:P_ENST_F:=1;
+ 	:P_ENST_T:=2;
+ ELSIF :P_ENST_A=2 THEN
+ 	:P_ENST_F:=1;
+ 	:P_ENST_T:=1;
+ 	ELSIF :P_ENST_A=3 THEN
+ 	:P_ENST_F:=3;
+ 	:P_ENST_T:=3;
+ 	
+ 	ELSIF :P_ENST_A=4 THEN
+ 	:P_ENST_F:=2;
+ 	:P_ENST_T:=2;
+ 	
+ END IF;
+    
+    
+    
+  return (TRUE);  
+  Exception When others then
+  return(null);
+end;(ےےےے
+
+-----
+
+xfunction CF_ENST_NAMFormula return Char is
+
+
+BEGIN
+	if :P_ENST_A IS NULL   then   
+		return null;
+	end if;
+	
+	IF :P_ENST_A=1 THEN 
+		RETURN ' الكل';
+		
+		ELSIF :P_ENST_A=2 THEN 
+		RETURN ' المرحله';
+		
+		ELSIF :P_ENST_A=3 THEN 
+		RETURN ' المحذوفه';
+		
+		ELSIF :P_ENST_A=4 THEN 
+		RETURN ' الغير مرحله';
+		
+	END IF;
+	
+
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+END;
+ےےےے
+
+-----
+
+ثfunction CF_DETFormula return Char is
+NAM VARCHAR2(300);
+
+begin
+IF :SUID IS NULL AND :SUAP IS NULL AND :SUUA IS NULL THEN 	return null;
+	end if;
+	
+	IF :SUID IS NOT NULL THEN 
+		NAM:=NAM||'الادخال: '||:SUID||' ';
+	END IF;
+	
+	IF :SUAP IS NOT NULL THEN 
+		NAM:=NAM||'الترحيل: '||:SUAP||' ';
+	END IF;
+	
+		IF :SUUA IS NOT NULL THEN 
+		NAM:=NAM||'الالغاء: '||:SUUA;
+		
+	
+		
+		END IF;
+		
+				
+	RETURN NAM;
+	
+
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+	  
+end; ےےےے
+
+-----
+
+xfunction CF_ENST_NAMFormula return Char is
+
+
+BEGIN
+	if :P_ENST_A IS NULL   then   
+		return null;
+	end if;
+	
+	IF :P_ENST_A=1 THEN 
+		RETURN ' الكل';
+		
+		ELSIF :P_ENST_A=2 THEN 
+		RETURN ' المرحله';
+		
+		ELSIF :P_ENST_A=3 THEN 
+		RETURN ' المحذوفه';
+		
+		ELSIF :P_ENST_A=4 THEN 
+		RETURN ' الغير مرحله';
+		
+	END IF;
+	
+
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+END;
+
+
+-----
+
+ثfunction CF_DETFormula return Char is
+NAM VARCHAR2(300);
+
+begin
+IF :SUID IS NULL AND :SUAP IS NULL AND :SUUA IS NULL THEN 	return null;
+	end if;
+	
+	IF :SUID IS NOT NULL THEN 
+		NAM:=NAM||'الادخال: '||:SUID||' ';
+	END IF;
+	
+	IF :SUAP IS NOT NULL THEN 
+		NAM:=NAM||'الترحيل: '||:SUAP||' ';
+	END IF;
+	
+		IF :SUUA IS NOT NULL THEN 
+		NAM:=NAM||'الالغاء: '||:SUUA;
+		
+	
+		
+		END IF;
+		
+				
+	RETURN NAM;
+	
+
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+	  
+end;

@@ -231,3 +231,9 @@ public/stmt-pdf.js: optional party/summary/total, extra titled `sections`. books
 ## 2026-11-29 — 0.43.1 follow-up (cloud, branch `claude/v2-phase4`)
 - After #37 merged (CI green on main): printed tables leave out all-empty columns; journal document subtitle names its source; the journal book no longer waits for all its 200-entry pages before the screen opens (250–310 → 50–96 ms); smaller first batches for jbook and sales register.
 - Checks: ui-shots 186 screens (360/768/1280 × light/dark) 0 errors, CLS 0, p95 145 ms; print-check 15 docs clean; v1 98 + 1 skipped, e2e 10 (test reads the first batch size instead of a fixed 150).
+
+## 2026-11-29 — 0.43.2 old-system analysis (cloud, branch `claude/wonderful-pascal-jfuqxu`)
+- The owner uploaded `ORACLE-ANALYSIS.zip` (his read-only analysis of MAS/M7 on the station PC: 21 docs, schema, screen/report/permission catalogues, form and report SQL, 31 screenshots) and asked: analyse it, add it to the repo, list what FuelPro lacks, ask before building anything.
+- Sanitized copy in `docs/m7-analysis/` (README lists every change): checked against the snapshot's customer/supplier/user names (read-only), no credentials; removed amounts, one customer name, one person's name; masked amounts in screenshots 08–10; left out the 32 MB raw scan and a connection log.
+- `docs/M7-GAP-ANALYSIS.md`: G-01..G-21 (daily posting screen per fuel, paper invoice number, customer search, drafts, reports, per-user control permissions, customer fields, attachments), what is already covered, deliberate differences, notes for the parallel run (FuelPro = MAS «الكل» view; MAS posting stopped 2026-10-01).
+- No code changed (eslint ignore for the analysis' Windows tools only). Tests: see the PR. Resume: the owner's choice of gaps.

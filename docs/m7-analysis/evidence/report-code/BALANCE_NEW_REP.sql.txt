@@ -1,0 +1,705 @@
+÷ 
+		RETURN 0;
+	END IF;
+	
+  --SELECT  OKID INTO NAM FROM ACCOUNT 
+  --WHERE ACNO=F_ACNO ;
+  
+  IF :BALB1<0 THEN
+  RETURN :BALB1*(-1);
+  ELSE
+  RETURN 0;	
+  END IF;
+end;c
+
+-----
+
+وfunction M_1FormatTrigger return boolean is
+begin
+   
+  rpt2xls.new_line;
+ rpt2xls.put_cell(2,'الإجمالي:',FontSize =>13);
+ rpt2xls.put_cell(3,:SumCF_BAL_BPerReport,FontSize =>12,Bgrcolor=>15);
+ rpt2xls.put_cell(4,:SumCF_MADINPerReport,FontSize =>12,Bgrcolor=>15);
+ rpt2xls.put_cell(5,:SumCF_DAINPerReport,FontSize =>12,Bgrcolor=>15);
+ rpt2xls.put_cell(6,:CS_MD,FontSize =>12,Bgrcolor=>15);
+ rpt2xls.put_cell(7,:CS_DA,FontSize =>12,Bgrcolor=>15);
+ rpt2xls.new_line;
+  return (TRUE);
+end;
+
+-----
+
+SELECT ALL BAL_ACC.ACNO, BAL_ACC.ACNA, BAL_ACC.BALB, BAL_ACC.BAMDA, BAL_ACC.BADAA, BAL_ACC.BAMD, 
+BAL_ACC.BADA, ACCOUNT.OKID, ACCOUNT.ATID, BAL_ACC.ACID
+FROM BAL_ACC, ACCOUNT
+WHERE (BAL_ACC.BAST = 3
+ AND BAL_ACC.BATY = 9)
+ AND (BAL_ACC.ACID = ACCOUNT.ACID)
+ORDER BY BAL_ACC.ACNO Jےےےے
+
+-----
+
+function CF_1Formula return Char is
+NAM VARCHAR2(100) ;
+BEGIN
+	
+	SELECT SONA INTO NAM FROM SYS_OWN ;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+  
+end;
+
+-----
+
+function CF_1Formula return Char is
+NAM VARCHAR2(100) ;
+BEGIN
+	
+	SELECT SONA INTO NAM FROM SYS_OWN ;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+  
+end;extےےےے
+
+-----
+
+function CF_2Formula return Char is
+NAM VARCHAR2(150) ;
+BEGIN
+	
+	SELECT SOAD INTO NAM FROM SYS_OWN ;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+  
+end;
+
+-----
+
+function CF_2Formula return Char is
+NAM VARCHAR2(150) ;
+BEGIN
+	
+	SELECT SOAD INTO NAM FROM SYS_OWN ;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+  
+end;ageےےےے
+
+-----
+
+gfunction CF_3Formula return Char is
+NAM VARCHAR2(100) ;
+NAM1 VARCHAR2(50) ;
+BEGIN
+	
+	IF :P_OKID IS NULL THEN RETURN NULL;
+	END IF;
+	
+	SELECT OKNA INTO NAM FROM ORD_KIN
+	WHERE OKID=:P_OKID;
+	
+		SELECT OKNA INTO NAM1 FROM ORD_KIN
+	WHERE OKID=:P_OKID_T;
+	NAM:='من: '||NAM||' الى:'||NAM1;
+	
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+  
+end;
+
+-----
+
+gfunction CF_3Formula return Char is
+NAM VARCHAR2(100) ;
+NAM1 VARCHAR2(50) ;
+BEGIN
+	
+	IF :P_OKID IS NULL THEN RETURN NULL;
+	END IF;
+	
+	SELECT OKNA INTO NAM FROM ORD_KIN
+	WHERE OKID=:P_OKID;
+	
+		SELECT OKNA INTO NAM1 FROM ORD_KIN
+	WHERE OKID=:P_OKID_T;
+	NAM:='من: '||NAM||' الى:'||NAM1;
+	
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+  
+end;ton"  VALUE=" >>" onClick="last(this.form)">
+</table></center>
+</FORM></BODY>
+</HTML>
+NNGNNNGNNNGNN0DNN
+
+-----
+
+sfunction CF_BALBFormula return Number is
+begin
+  IF :OKID IS NULL OR :P_OKID_T IS NULL OR :ATID IS NULL OR  :BALB1  IS NULL OR  :BALB1=0  THEN 
+		RETURN 0;
+	END IF;
+	
+  --SELECT  OKID INTO NAM FROM ACCOUNT 
+  --WHERE ACNO=F_ACNO ;
+  
+  IF :OKID=:P_OKID_T THEN
+  RETURN :BALB1;
+  ELSIF :OKID<:P_OKID_T AND :ATID=2 THEN
+   RETURN :BALB1;	
+  ELSE
+  RETURN 0;	
+  END IF;
+end;
+
+-----
+
+wfunction CF_MDAFormula return Number is
+begin
+   IF :OKID IS NULL OR :P_OKID_T IS NULL OR :ATID IS NULL OR  :BAMDA1  IS NULL OR  :BAMDA1=0  THEN 
+		RETURN 0;
+	END IF;
+	
+  --SELECT  OKID INTO NAM FROM ACCOUNT 
+  --WHERE ACNO=F_ACNO ;
+  
+  IF :OKID=:P_OKID_T THEN
+  RETURN :BAMDA1;
+  ELSIF :OKID<:P_OKID_T AND :ATID=2 THEN
+   RETURN :BAMDA1;	
+  ELSE
+  RETURN 0;	
+  END IF;
+end;
+
+-----
+
+function BeforeReport return boolean is
+begin
+   Select sosi into     
+         :cp_1 from     
+         sys_own;
+  return (TRUE);
+end;
+
+-----
+
+function BeforeReport return boolean is
+begin
+   Select sosi into     
+         :cp_1 from     
+         sys_own;
+  return (TRUE);
+end;nےےےے
+
+-----
+
+ùFUNCTION EX_RAT (F_SCID IN NUMBER)  RETURN  NUMBER IS
+
+ 
+NAM NUMBER ;
+BEGIN
+	IF F_SCID IS NULL THEN RETURN NULL;
+	END IF;
+	
+	SELECT SCER INTO NAM FROM SYS_CUR 
+	WHERE SCID=F_SCID;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+END;
+
+-----
+
+ùFUNCTION EX_RAT (F_SCID IN NUMBER)  RETURN  NUMBER IS
+
+ 
+NAM NUMBER ;
+BEGIN
+	IF F_SCID IS NULL THEN RETURN NULL;
+	END IF;
+	
+	SELECT SCER INTO NAM FROM SYS_CUR 
+	WHERE SCID=F_SCID;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+END;X
+
+-----
+
+sfunction CF_BALBFormula return Number is
+begin
+  IF :OKID IS NULL OR :P_OKID_T IS NULL OR :ATID IS NULL OR  :BALB1  IS NULL OR  :BALB1=0  THEN 
+		RETURN 0;
+	END IF;
+	
+  --SELECT  OKID INTO NAM FROM ACCOUNT 
+  --WHERE ACNO=F_ACNO ;
+  
+  IF :OKID=:P_OKID_T THEN
+  RETURN :BALB1;
+  ELSIF :OKID<:P_OKID_T AND :ATID=2 THEN
+   RETURN :BALB1;	
+  ELSE
+  RETURN 0;	
+  END IF;
+end;`ےےےے
+
+-----
+
+wfunction CF_MDAFormula return Number is
+begin
+   IF :OKID IS NULL OR :P_OKID_T IS NULL OR :ATID IS NULL OR  :BAMDA1  IS NULL OR  :BAMDA1=0  THEN 
+		RETURN 0;
+	END IF;
+	
+  --SELECT  OKID INTO NAM FROM ACCOUNT 
+  --WHERE ACNO=F_ACNO ;
+  
+  IF :OKID=:P_OKID_T THEN
+  RETURN :BAMDA1;
+  ELSIF :OKID<:P_OKID_T AND :ATID=2 THEN
+   RETURN :BAMDA1;	
+  ELSE
+  RETURN 0;	
+  END IF;
+end;a
+
+-----
+
+vfunction CF_DAAFormula return Number is
+begin
+  IF :OKID IS NULL OR :P_OKID_T IS NULL OR :ATID IS NULL OR  :BADAA1  IS NULL OR  :BADAA1=0  THEN 
+		RETURN 0;
+	END IF;
+	
+  --SELECT  OKID INTO NAM FROM ACCOUNT 
+  --WHERE ACNO=F_ACNO ;
+  
+  IF :OKID=:P_OKID_T THEN
+  RETURN :BADAA1;
+  ELSIF :OKID<:P_OKID_T AND :ATID=2 THEN
+   RETURN :BADAA1;	
+  ELSE
+  RETURN 0;	
+  END IF;
+end;
+
+-----
+
+pfunction CF_MDFormula return Number is
+begin
+ IF :OKID IS NULL OR :P_OKID_T IS NULL OR :ATID IS NULL OR  :BAMD1  IS NULL OR  :BAMD1=0  THEN 
+		RETURN 0;
+	END IF;
+	
+  --SELECT  OKID INTO NAM FROM ACCOUNT 
+  --WHERE ACNO=F_ACNO ;
+  
+  IF :OKID=:P_OKID_T THEN
+  RETURN :BAMD1;
+  ELSIF :OKID<:P_OKID_T AND :ATID=2 THEN
+   RETURN :BAMD1;	
+  ELSE
+  RETURN 0;	
+  END IF;
+end;
+
+-----
+
+qfunction CF_DAFormula return Number is
+begin
+  IF :OKID IS NULL OR :P_OKID_T IS NULL OR :ATID IS NULL OR  :BADA1  IS NULL OR  :BADA1=0  THEN 
+		RETURN 0;
+	END IF;
+	
+  --SELECT  OKID INTO NAM FROM ACCOUNT 
+  --WHERE ACNO=F_ACNO ;
+  
+  IF :OKID=:P_OKID_T THEN
+  RETURN :BADA1;
+  ELSIF :OKID<:P_OKID_T AND :ATID=2 THEN
+   RETURN :BADA1;	
+  ELSE
+  RETURN 0;	
+  END IF;
+end;
+
+-----
+
+
+function M_G_ACNO_GRPFRFormatTrigger return boolean is
+PNUM NUMBER:=0;
+begin
+	
+  
+  SRW.GET_PAGE_NUM (PNUM);
+  
+ IF PNUM=1 THEN 
+rpt2xls.new_line;
+rpt2xls.put_cell(2,to_char(sysdate,'DD-MM-YYYY HH:MI AM'),FontSize =>11);
+rpt2xls.put_cell(7,:P_SUID,FontSize =>12);
+ rpt2xls.put_cell(4,'ميزان المـراجعة',FontSize =>15,Bgrcolor=>15);
+ rpt2xls.new_line;
+ rpt2xls.put_cell(2,'الرتبة:',FontSize =>13);
+ rpt2xls.put_cell(3,:CF_3,FontSize =>13);
+ rpt2xls.put_cell(5,:P_VIEW_A,FontSize =>13);
+ rpt2xls.put_cell(7,:P_CUR,FontSize =>13);
+ rpt2xls.new_line;
+ rpt2xls.put_cell(2,'من تاريخ:',FontSize =>13);
+ rpt2xls.put_cell(3,:P_FROM_D,FontSize =>13);
+ rpt2xls.put_cell(5,'إلى تاريخ:',FontSize =>13);
+ rpt2xls.put_cell(6,:P_TO_D,FontSize =>13);
+--rpt2xls.put_cell(8,PNUM,FontSize =>15);
+rpt2xls.new_line;
+rpt2xls.new_line;
+rpt2xls.put_cell(4,'اجمالي الحركات',FontSize =>13,Bgrcolor=>15);
+rpt2xls.put_cell(5,'خلال الفترة',FontSize =>13,Bgrcolor=>15);
+rpt2xls.put_cell(6,'الرصيد',FontSize =>13,Bgrcolor=> 15);
+rpt2xls.put_cell(7,'النهائي',FontSize =>13,Bgrcolor=> 15);
+
+rpt2xls.new_line;
+  rpt2xls.put_cell(1,'الرقم',FontSize =>13,Bgrcolor=>15);
+  rpt2xls.put_cell(2,'اسم الحساب',FontSize =>13,Bgrcolor=> 15);
+  rpt2xls.put_cell(3,'الرصيد السابق',FontSize =>12,Bgrcolor=>15);
+  rpt2xls.put_cell(4,'مدين',FontSize =>12,Bgrcolor=> 15);
+  rpt2xls.put_cell(5,'دائن',FontSize =>12,Bgrcolor=> 15);
+  rpt2xls.put_cell(6,'مدين',FontSize =>12,Bgrcolor=> 15);
+  rpt2xls.put_cell(7,'دائن',FontSize =>12,Bgrcolor=> 15);
+  rpt2xls.new_line;
+END IF;
+  
+  return (TRUE);
+end;
+
+-----
+
+pfunction CF_MDFormula return Number is
+begin
+ IF :OKID IS NULL OR :P_OKID_T IS NULL OR :ATID IS NULL OR  :BAMD1  IS NULL OR  :BAMD1=0  THEN 
+		RETURN 0;
+	END IF;
+	
+  --SELECT  OKID INTO NAM FROM ACCOUNT 
+  --WHERE ACNO=F_ACNO ;
+  
+  IF :OKID=:P_OKID_T THEN
+  RETURN :BAMD1;
+  ELSIF :OKID<:P_OKID_T AND :ATID=2 THEN
+   RETURN :BAMD1;	
+  ELSE
+  RETURN 0;	
+  END IF;
+end;ےےےے
+
+-----
+
+qfunction CF_DAFormula return Number is
+begin
+  IF :OKID IS NULL OR :P_OKID_T IS NULL OR :ATID IS NULL OR  :BADA1  IS NULL OR  :BADA1=0  THEN 
+		RETURN 0;
+	END IF;
+	
+  --SELECT  OKID INTO NAM FROM ACCOUNT 
+  --WHERE ACNO=F_ACNO ;
+  
+  IF :OKID=:P_OKID_T THEN
+  RETURN :BADA1;
+  ELSIF :OKID<:P_OKID_T AND :ATID=2 THEN
+   RETURN :BADA1;	
+  ELSE
+  RETURN 0;	
+  END IF;
+end;0b7ےےےے
+
+-----
+
+
+function M_G_ACNO_GRPFRFormatTrigger return boolean is
+PNUM NUMBER:=0;
+begin
+	
+  
+  SRW.GET_PAGE_NUM (PNUM);
+  
+ IF PNUM=1 THEN 
+rpt2xls.new_line;
+rpt2xls.put_cell(2,to_char(sysdate,'DD-MM-YYYY HH:MI AM'),FontSize =>11);
+rpt2xls.put_cell(7,:P_SUID,FontSize =>12);
+ rpt2xls.put_cell(4,'ميزان المـراجعة',FontSize =>15,Bgrcolor=>15);
+ rpt2xls.new_line;
+ rpt2xls.put_cell(2,'الرتبة:',FontSize =>13);
+ rpt2xls.put_cell(3,:CF_3,FontSize =>13);
+ rpt2xls.put_cell(5,:P_VIEW_A,FontSize =>13);
+ rpt2xls.put_cell(7,:P_CUR,FontSize =>13);
+ rpt2xls.new_line;
+ rpt2xls.put_cell(2,'من تاريخ:',FontSize =>13);
+ rpt2xls.put_cell(3,:P_FROM_D,FontSize =>13);
+ rpt2xls.put_cell(5,'إلى تاريخ:',FontSize =>13);
+ rpt2xls.put_cell(6,:P_TO_D,FontSize =>13);
+--rpt2xls.put_cell(8,PNUM,FontSize =>15);
+rpt2xls.new_line;
+rpt2xls.new_line;
+rpt2xls.put_cell(4,'اجمالي الحركات',FontSize =>13,Bgrcolor=>15);
+rpt2xls.put_cell(5,'خلال الفترة',FontSize =>13,Bgrcolor=>15);
+rpt2xls.put_cell(6,'الرصيد',FontSize =>13,Bgrcolor=> 15);
+rpt2xls.put_cell(7,'النهائي',FontSize =>13,Bgrcolor=> 15);
+
+rpt2xls.new_line;
+  rpt2xls.put_cell(1,'الرقم',FontSize =>13,Bgrcolor=>15);
+  rpt2xls.put_cell(2,'اسم الحساب',FontSize =>13,Bgrcolor=> 15);
+  rpt2xls.put_cell(3,'الرصيد السابق',FontSize =>12,Bgrcolor=>15);
+  rpt2xls.put_cell(4,'مدين',FontSize =>12,Bgrcolor=> 15);
+  rpt2xls.put_cell(5,'دائن',FontSize =>12,Bgrcolor=> 15);
+  rpt2xls.put_cell(6,'مدين',FontSize =>12,Bgrcolor=> 15);
+  rpt2xls.put_cell(7,'دائن',FontSize =>12,Bgrcolor=> 15);
+  rpt2xls.new_line;
+END IF;
+  
+  return (TRUE);
+end;00r88g88b88
+
+-----
+
+Ofunction R_G_ACNOFormatTrigger return boolean is
+begin
+  
+  return (TRUE);
+end;
+
+-----
+
+PACKAGE BODY RPT2XLS IS 
+
+TYPE ExcelCell IS RECORD(RowNo binary_integer, 
+ColNo binary_integer, 
+Val varchar2(2000), 
+FontName varchar2(20), 
+FontSize binary_integer, 
+FontStyle binary_integer, 
+FontColor binary_integer, 
+BgrColor binary_integer, 
+Format varchar2(60) DEFAULT null 
+); 
+TYPE ExcelCells IS TABLE OF ExcelCell; 
+Cell ExcelCells := ExcelCells(); 
+
+CurrentRow binary_integer := 1; 
+
+PROCEDURE new_line IS 
+BEGIN 
+CurrentRow := CurrentRow + 1; 
+END; 
+
+
+PROCEDURE put_cell(ColNo binary_integer, CellValue in varchar2, 
+FontName in varchar2 DEFAULT null, 
+FontSize in binary_integer DEFAULT null, 
+FontStyle in binary_integer DEFAULT null, 
+FontColor in binary_integer DEFAULT null, 
+BgrColor in binary_integer DEFAULT null, 
+Format in varchar2 DEFAULT null) IS 
+BEGIN 
+Cell.Extend; 
+Cell(Cell.Last).RowNo := CurrentRow; 
+Cell(Cell.Last).ColNo := ColNo; 
+Cell(Cell.Last).Val := CellValue; 
+Cell(Cell.Last).FontName := FontName; 
+Cell(Cell.Last).FontSize := FontSize; 
+Cell(Cell.Last).FontStyle := FontStyle; 
+Cell(Cell.Last).FontColor := FontColor; 
+Cell(Cell.Last).BgrColor := BgrColor; 
+Cell(Cell.Last).Format := Format; 
+END; 
+
+PROCEDURE run IS 
+Application OLE2.OBJ_TYPE; 
+Workbooks OLE2.OBJ_TYPE; 
+Workbook OLE2.OBJ_TYPE; 
+Worksheets OLE2.OBJ_TYPE; 
+Worksheet OLE2.OBJ_TYPE; 
+WorkCell OLE2.OBJ_TYPE; 
+WorkColumn OLE2.OBJ_TYPE; 
+WorkFont OLE2.OBJ_TYPE; 
+WorkInterior OLE2.OBJ_TYPE; 
+ArgList OLE2.LIST_TYPE; 
+BEGIN 
+
+Application := OLE2.create_obj('Excel.Application'); 
+OLE2.set_property(Application, 'Visible', 1); 
+Workbooks := OLE2.get_obj_property(Application, 'Workbooks'); 
+Workbook := OLE2.invoke_obj(WorkBooks, 'Add'); 
+Worksheets := OLE2.get_obj_property(Workbook, 'Worksheets'); 
+Worksheet := OLE2.get_obj_property(Application, 'ActiveSheet'); 
+
+for i in Cell.First .. Cell.Last 
+loop 
+if Cell(i).Val is not null then 
+ArgList := OLE2.create_arglist; 
+OLE2.add_arg(ArgList, Cell(i).RowNo); 
+ole2.add_arg(ArgList, Cell(i).ColNo); 
+WorkCell := OLE2.get_obj_property(Worksheet, 'Cells', ArgList); 
+ole2.destroy_arglist(ArgList); 
+ole2.set_property(WorkCell, 'Value', Cell(i).Val); 
+ole2.set_property(WorkCell, 'NumberFormat', Cell(i).Format); 
+
+WorkFont := OLE2.get_obj_property(WorkCell, 'Font'); 
+WorkInterior := ole2.Get_Obj_Property(WorkCell, 'Interior'); 
+
+if Cell(i).FontName is not null then 
+OLE2.set_property(WorkFont, 'Name', Cell(i).FontName); 
+end if; 
+if Cell(i).FontSize is not null then 
+OLE2.set_property(WorkFont, 'Size', Cell(i).FontSize); 
+end if; 
+if mod(Cell(i).FontStyle, 2) = 1 then 
+OLE2.set_property(WorkFont, 'Bold', 1); 
+end if; 
+if mod(Cell(i).FontStyle, 4) > 2 then 
+OLE2.set_property(WorkFont, 'Italic', 1); 
+end if; 
+if mod(Cell(i).FontStyle, 8) > 4 then 
+OLE2.set_property(WorkFont, 'Underline', 2); 
+end if; 
+if Cell(i).FontColor is not null then 
+OLE2.set_property(WorkFont, 'ColorIndex', Cell(i).FontColor); 
+end if; 
+if Cell(i).BgrColor is not null then 
+OLE2.set_property(WorkInterior, 'ColorIndex', Cell(i).BgrColor); 
+end if; 
+
+OLE2.release_obj(WorkInterior); 
+OLE2.release_obj(WorkFont); 
+OLE2.release_obj(WorkCell); 
+end if; 
+end loop; 
+
+ArgList := ole2.create_arglist; 
+ole2.add_arg(ArgList, 'A:Z'); 
+WorkColumn := ole2.Get_Obj_Property(WorkSheet, 'Columns', ArgList); 
+ole2.destroy_arglist(ArgList); 
+ole2.invoke(WorkColumn, 'AutoFit'); 
+
+OLE2.release_obj(WorkColumn); 
+OLE2.release_obj(Worksheet); 
+OLE2.release_obj(Worksheets); 
+OLE2.release_obj(Workbook); 
+OLE2.release_obj(Workbooks); 
+OLE2.release_obj(Application); 
+
+END; 
+
+PROCEDURE release_memory IS 
+BEGIN 
+Cell := ExcelCells(); 
+SYS.DBMS_SESSION.free_unused_user_memory; 
+END; 
+
+
+END; 
+
+
+-----
+
+Ofunction R_G_ACNOFormatTrigger return boolean is
+begin
+  
+  return (TRUE);
+end;aےےےے
+
+-----
+
+7function M_G_ACNO_HDR1FormatTrigger return boolean is
+begin
+  rpt2xls.put_cell(1,:ACNO);
+  rpt2xls.put_cell(2,:ACNA);
+  rpt2xls.put_cell(3,:BALB1);
+  rpt2xls.put_cell(4,:BAMDA1);
+  rpt2xls.put_cell(5,:BADAA1);
+  rpt2xls.put_cell(6,:BAMD1);
+  rpt2xls.put_cell(7,:BADA1);
+  rpt2xls.new_line;
+  return (TRUE);
+end;
+
+-----
+
+îfunction CF_bal_mdFormula return Number is
+begin
+   IF :BALB1 IS NULL  THEN 
+		RETURN 0;
+	END IF;
+	
+  --SELECT  OKID INTO NAM FROM ACCOUNT 
+  --WHERE ACNO=F_ACNO ;
+  
+  IF :BALB1>=0 THEN
+  RETURN :BALB1;
+  ELSE
+  RETURN 0;	
+  END IF;
+end;
+
+-----
+
+ٍfunction CF_BAL_DAFormula return Number is
+begin
+   IF :BALB1 IS NULL  THEN 
+		RETURN 0;
+	END IF;
+	
+  --SELECT  OKID INTO NAM FROM ACCOUNT 
+  --WHERE ACNO=F_ACNO ;
+  
+  IF :BALB1<0 THEN
+  RETURN :BALB1*(-1);
+  ELSE
+  RETURN 0;	
+  END IF;
+end;
+
+-----
+
+Qprocedure U_1ButtonAction is
+begin
+   rpt2xls.run;
+
+ 
+  rpt2xls.new_line;
+  
+end;
+
+-----
+
+ٍfunction CF_BAL_DAFormula return Number is
+begin
+   IF :BALB1 IS NULL  THEN 
+		RETURN 0;
+	END IF;
+	
+  --SELECT  OKID INTO NAM FROM ACCOUNT 
+  --WHERE ACNO=F_ACNO ;
+  
+  IF :BALB1<0 THEN
+  RETURN :BALB1*(-1);
+  ELSE
+  RETURN 0;	
+  END IF;
+end;c

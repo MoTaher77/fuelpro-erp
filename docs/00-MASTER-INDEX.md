@@ -29,6 +29,8 @@ Start with [`../CLAUDE.md`](../CLAUDE.md). Read **only** what the task needs.
 | [PHASE2-POSTGRES.md](PHASE2-POSTGRES.md) | measured scope and recommendation for the PostgreSQL move |
 | [ARTIFACT-EDITION.md](ARTIFACT-EDITION.md) | the claude.ai Artifact edition: how it runs, what it stores, rebuild and republish |
 | [DECISIONS.md](DECISIONS.md) | wonder "why is it like this?" / make a decision |
+| [M7-GAP-ANALYSIS.md](M7-GAP-ANALYSIS.md) | want to know what the old system (MAS/M7) does that FuelPro does not yet — gaps G-01..G-21, owner to choose — Arabic |
+| [m7-analysis/](m7-analysis/README.md) | need how the old system works (screens, rules, posting/closing code, reports, schema), from the owner's read-only analysis — Arabic, sanitized |
 
 ## Skills (`.claude/skills/`, loaded on demand)
 `fuelpro-accounting` · `fuelpro-testing` · `fuelpro-performance` · `fuelpro-printing` · `fuelpro-import-export` · `fuelpro-deployment` · `fuelpro-project-handoff`

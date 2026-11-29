@@ -12,6 +12,8 @@ description: Use for FuelPro data import (the old Oracle M7 system or another so
 - Known accepted difference: accounts 33807 and 411005 (periodic vs perpetual stock).
 - Export today: CSV for sales (`GET …/sales/export`), collections (UI), and browser print/PDF.
 
+- How the old system (MAS by Sama Soft, «M7») works — screens, posting/closing code, reports, schema, permissions: `docs/m7-analysis/` (owner's read-only analysis, sanitized). What FuelPro still lacks against it: `docs/M7-GAP-ANALYSIS.md` (G-01..G-21).
+
 ## Rules
 1. The real DB is in use — **no re-import over it**. Any new import goes into a new file and is reviewed first.
 2. Before a bulk operation on a copy, check the `audit` table for real user activity and take `npm run backup`.

@@ -1,5 +1,10 @@
 # NEXT-TASK — where to resume
 
+## 2026-11-29 — 0.43.2 old-system analysis + gap list (branch `claude/wonderful-pascal-jfuqxu`, PR open; built on 0.43.1 → merge PR #38 first)
+- Done: the owner's read-only MAS/M7 analysis added as `docs/m7-analysis/` (sanitized: amounts, one customer name, one person's name, 3 screenshots masked; 32 MB raw scan left out); `docs/M7-GAP-ANALYSIS.md` = 21 gaps with priority, what FuelPro has today (file:line), proposal, size, and the decision each needs.
+- **Waiting for the owner (he asked to be asked before any implementation):** which gaps to build, in which order. Proposed order: G-02 + G-03 (paper invoice number, customer search), then G-01 + G-05 (+ G-04 drafts) daily posting screen per fuel, then small reports (G-11, G-12, G-08, G-10, G-13, G-14), then permissions (G-18/G-19).
+- Open design questions for G-01: which pump a credit line belongs to; void the whole day or line by line. For G-02: duplicate number = warning or refusal.
+
 ## 2026-11-29 — 0.43.1 (branch `claude/v2-phase4`, PR open; 0.43.0 merged as #37)
 - Done: print drops columns empty on every line (print-kit `dropEmptyColumns`), journal document subtitle «المصدر: …», journal book opens at once and fills when its pages arrive (switch 50–96 ms), smaller first batches (jbook 80/50/25, sales register 200/120/60).
 - Owner still to check on the laptop: PRINT-CHECKLIST «0.43» (Arial vs an M7 statement — KI-31; phone size — KI-32; thermal 80/58 mm).

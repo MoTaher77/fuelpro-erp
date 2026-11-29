@@ -1,0 +1,726 @@
+mAR2(150);
+
+begin
+  
+  SELECT HEA5 INTO NAM FROM SYS_OWN;
+  
+  RETURN NAM;
+  
+EXCEPTI
+
+
+-----
+
+j(nprAM VARCHAR2(150);
+
+begin
+  
+  SELECT HEA6 INTO NAM FROM SYS_OWN;
+  
+  RETURN
+
+-----
+
+function CF_1Formula return Char is
+NAM VARCHAR2(200) ;
+BEGIN
+	
+	SELECT SONA INTO NAM FROM SYS_OWN 
+--WHERE ROW=1;
+;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+end;
+
+-----
+
+SELECT SONA   FROM SYS_OWN"
+
+-----
+
+function CF_2Formula return Char is
+NAM VARCHAR2(200) ;
+BEGIN
+	
+	SELECT SONE INTO NAM FROM SYS_OWN 
+--WHERE ROW=1;
+;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+end;
+
+-----
+
+SELECT SONE   FROM SYS_OWN"
+
+-----
+
+function CF_HEA2Formula return Char is
+NAM VARCHAR2(150);
+
+begin
+  
+  SELECT HEA2 INTO NAM FROM SYS_OWN;
+  
+  RETURN NAM;
+  
+EXCEPTION WHEN NO_DATA_FOUND THEN RETURN NULL;
+	
+end;
+
+-----
+
+SELECT HEA2   FROM SYS_OWN"
+
+-----
+
+function CF_HEA3Formula return Char is
+
+NAM VARCHAR2(150);
+
+begin
+  
+  SELECT HEA3 INTO NAM FROM SYS_OWN;
+  
+  RETURN NAM;
+  
+EXCEPTION WHEN NO_DATA_FOUND THEN RETURN NULL;
+	
+end;
+
+-----
+
+SELECT HEA3   FROM SYS_OWN"
+
+-----
+
+function CF_HEA5Formula return Char is
+NAM VARCHAR2(150);
+
+begin
+  
+  SELECT HEA5 INTO NAM FROM SYS_OWN;
+  
+  RETURN NAM;
+  
+EXCEPTION WHEN NO_DATA_FOUND THEN RETURN NULL;
+	
+end;
+
+-----
+
+SELECT HEA5   FROM SYS_OWN"
+
+-----
+
+function CF_1Formula return Char is
+NAM VARCHAR2(200) ;
+BEGIN
+	
+	SELECT SONA INTO NAM FROM SYS_OWN 
+--WHERE ROW=1;
+;
+	RETURN NAM;
+EXCEPTION WHEN NO_DATA_FOUND THEN 
+	RETURN NULL;
+  
+end; 	ےےےے
+
+-----
+
+function CF_HEA2Formula return Char is
+NAM VARCHAR2(150);
+
+begin
+  
+  SELECT HEA2 INTO NAM FROM SYS_OWN;
+  
+  RETURN NAM;
+  
+EXCEPTION WHEN NO_DATA_FOUND THEN RETURN NULL;
+	
+end;ح
+
+-----
+
+function CF_HEA6Formula return Char is
+NAM VARCHAR2(150);
+
+begin
+  
+  SELECT HEA6 INTO NAM FROM SYS_OWN;
+  
+  RETURN NAM;
+  
+EXCEPTION WHEN NO_DATA_FOUND THEN RETURN NULL;
+	
+end;
+
+-----
+
+SELECT HEA6   FROM SYS_OWN"
+
+-----
+
+function BeforeReport return boolean is
+begin
+   Select sosi into     
+         :cp_img from     
+         sys_own;
+         
+  return (TRUE);
+end;
+
+-----
+
+SELECT SOSI   FROM SYS_OWN"
+
+-----
+
+function CF_FINFormula return NUMBER is
+a number:=0;
+ b number:=0;
+ AC_N VARCHAR2(30):=NULL;
+ RES VARCHAR2(300);
+ TY VARCHAR2(10);
+ P_TOT_L NUMBER;
+BEGIN
+  if :P_ACID is null or :BKID is null or :enID is null or :amCR is null  then
+  return 0;
+  end if;
+  
+ 
+ IF :CHEK=0 THEN
+ 	 	select nvl(sum(acc_mov.amda),0) , nvl(sum(acc_mov.ammd),0) into a,b from acc_mov,entry
+  	 WHERE ((ACC_MOV.ENID=ENTRY.ENID)
+ AND (ACC_MOV.BKID=ENTRY.BKID)and (acc_mov.acid=:P_ACID) and (acc_mov.amCR=:amCR)
+  and (entry.enst IN (1,2)) and (entry.endo <:P_D));
+ 
+ ELSIF :CHEK IN (1,2) THEN 
+  	select nvl(sum(acc_mov.amda),0) , nvl(sum(acc_mov.ammd),0) into a,b from acc_mov,entry
+  	 WHERE ((ACC_MOV.ENID=ENTRY.ENID)
+ AND (ACC_MOV.BKID=ENTRY.BKID)and (acc_mov.acid=:P_ACID)and (acc_mov.amCR=:amCR)
+ and (entry.enst=:CHEK) and (entry.endo <:P_D));
+ 
+ ELSE
+ 		select nvl(sum(acc_mov.amda),0) , nvl(sum(acc_mov.ammd),0) into a,b from acc_mov,entry
+  	 WHERE ((ACC_MOV.ENID=ENTRY.ENID)
+ AND (ACC_MOV.BKID=ENTRY.BKID)and (acc_mov.acid=:P_ACID)and (acc_mov.amCR=:amCR)
+ and (entry.enst IN (1,2)) and (entry.endo <:P_D));
+ END IF;
+ 
+ 
+ P_TOT_L:=NVL(B,0)-NVL(A,0);
+ 
+ 
+--RES:=TO_CHAR(ABS(NVL(P_TOT_L,0)),'999,999,999,990.000');
+
+
+--IF NVL(:P_TOT_L,0)>0 THEN 
+--	TY:='م';
+--	ELSIF NVL(:P_TOT_L,0)<0 THEN 
+--	TY:='د';
+--	ELSE
+	--	TY:=' ';
+--	END IF;
+--	RES:=RES||' '||TY;
+	
+	RETURN P_TOT_L;
+
+
+  exception when no_data_found then return NULL;
+  	
+
+END;
+
+-----
+
+SELECT NVL(SUM(ACC_MOV.AMDA),0),NVL(SUM(ACC_MOV.AMMD),0)   FROM ACC_MOV,ENTRY  WHERE ((ACC_MOV.ENID = ENTRY.ENID ) AND (ACC_MOV.BKID = ENTRY.BKID ) AND (ACC_MOV.ACID = :b1 ) AND (ACC_MOV.AMCR = :b2 ) AND (ENTRY.ENST IN ( 1,2  )) AND (ENTRY.ENDO < :b3 ))"SELECT NVL(SUM(ACC_MOV.AMDA),0),NVL(SUM(ACC_MOV.AMMD),0)   FROM ACC_MOV,ENTRY  WHERE ((ACC_MOV.ENID = ENTRY.ENID ) AND (ACC_MOV.BKID = ENTRY.BKID ) AND (ACC_MOV.ACID = :b1 ) AND (ACC_MOV.AMCR = :b2 ) AND (ENTRY.ENST = :b3 ) AND (ENTRY.ENDO < :b4 ))"SELECT NVL(SUM(ACC_MOV.AMDA),0),NVL(SUM(ACC_MOV.AMMD),0)   FROM ACC_MOV,ENTRY  WHERE ((ACC_MOV.ENID = ENTRY.ENID ) AND (ACC_MOV.BKID = ENTRY.BKID ) AND (ACC_MOV.ACID = :b1 ) AND (ACC_MOV.AMCR = :b2 ) AND (ENTRY.ENST IN ( 1,2  )) AND (ENTRY.ENDO < :b3 ))"
+
+-----
+
+function CF_FINFormula return NUMBER is
+a number:=0;
+ b number:=0;
+ AC_N VARCHAR2(30):=NULL;
+ RES VARCHAR2(300);
+ TY VARCHAR2(10);
+ P_TOT_L NUMBER;
+BEGIN
+  if :P_ACID is null or :BKID is null or :enID is null or :amCR is null  then
+  return 0;
+  end if;
+  
+ 
+ IF :CHEK=0 THEN
+ 	 	select nvl(sum(acc_mov.amda),0) , nvl(sum(acc_mov.ammd),0) into a,b from acc_mov,entry
+  	 WHERE ((ACC_MOV.ENID=ENTRY.ENID)
+ AND (ACC_MOV.BKID=ENTRY.BKID)and (acc_mov.acid=:P_ACID) and (acc_mov.amCR=:amCR)
+  and (entry.enst IN (1,2)) and (entry.endo <:P_D));
+ 
+ ELSIF :CHEK IN (1,2) THEN 
+  	select nvl(sum(acc_mov.amda),0) , nvl(sum(acc_mov.ammd),0) into a,b from acc_mov,entry
+  	 WHERE ((ACC_MOV.ENID=ENTRY.ENID)
+ AND (ACC_MOV.BKID=ENTRY.BKID)and (acc_mov.acid=:P_ACID)and (acc_mov.amCR=:amCR)
+ and (entry.enst=:CHEK) and (entry.endo <:P_D));
+ 
+ ELSE
+ 		select nvl(sum(acc_mov.amda),0) , nvl(sum(acc_mov.ammd),0) into a,b from acc_mov,entry
+  	 WHERE ((ACC_MOV.ENID=ENTRY.ENID)
+ AND (ACC_MOV.BKID=ENTRY.BKID)and (acc_mov.acid=:P_ACID)and (acc_mov.amCR=:amCR)
+ and (entry.enst IN (1,2)) and (entry.endo <:P_D));
+ END IF;
+ 
+ 
+ P_TOT_L:=NVL(B,0)-NVL(A,0);
+ 
+ 
+--RES:=TO_CHAR(ABS(NVL(P_TOT_L,0)),'999,999,999,990.000');
+
+
+--IF NVL(:P_TOT_L,0)>0 THEN 
+--	TY:='م';
+--	ELSIF NVL(:P_TOT_L,0)<0 THEN 
+--	TY:='د';
+--	ELSE
+	--	TY:=' ';
+--	END IF;
+--	RES:=RES||' '||TY;
+	
+	RETURN P_TOT_L;
+
+
+  exception when no_data_found then return NULL;
+  	
+
+END;ےےےے
+
+-----
+
+FUNCTION SPC_RMV (FIN IN VARCHAR2)RETURN VARCHAR2 IS
+CL NUMBER;
+CF VARCHAR2(5);
+CFI VARCHAR2(500);
+B NUMBER;
+E NUMBER;
+C NUMBER;
+P NUMBER:=0;
+BEGIN
+  CL:=LENGTH(FIN);
+  FOR I IN 1..CL LOOP
+  	CF:=SUBSTR(FIN,I,1);
+  	IF CF=' '  THEN
+  		B:=I;
+  	END IF;
+  END LOOP;
+  FOR I IN 1..CL LOOP
+  	CF:=SUBSTR(FIN,CL-I,1);
+  	IF CF=' ' THEN
+  		E:=CL-I;
+  	END IF;
+  END LOOP;
+  
+  CFI:=SUBSTRB(FIN,1,CL);
+  	RETURN CFI;
+  		
+  
+END;
+
+-----
+
+function CF_AMINFormula return Char is
+RIN VARCHAR2(500);
+begin
+	IF :PKID=2 THEN
+		
+		RETURN :CF_NA||' - '||:AMIN;
+		ELSE
+  RETURN :AMIN;
+  END IF;
+end;
+
+-----
+
+function CF_DFINFormula return CHAR is
+begin
+  :P_DI:=NVL(:P_DI,0)+(NVL(:CF_ACMD,0)-NVL(:CF_ACDA,0));
+ RETURN  F_N_FORMAT(:P_DI);
+end;
+
+-----
+
+FUNCTION SPC_RMV (FIN IN VARCHAR2)RETURN VARCHAR2 IS
+CL NUMBER;
+CF VARCHAR2(5);
+CFI VARCHAR2(500);
+B NUMBER;
+E NUMBER;
+C NUMBER;
+P NUMBER:=0;
+BEGIN
+  CL:=LENGTH(FIN);
+  FOR I IN 1..CL LOOP
+  	CF:=SUBSTR(FIN,I,1);
+  	IF CF=' '  THEN
+  		B:=I;
+  	END IF;
+  END LOOP;
+  FOR I IN 1..CL LOOP
+  	CF:=SUBSTR(FIN,CL-I,1);
+  	IF CF=' ' THEN
+  		E:=CL-I;
+  	END IF;
+  END LOOP;
+  
+  CFI:=SUBSTRB(FIN,1,CL);
+  	RETURN CFI;
+  		
+  
+END;ےےےے
+
+-----
+
+function CF_AMINFormula return Char is
+RIN VARCHAR2(500);
+begin
+	IF :PKID=2 THEN
+		
+		RETURN :CF_NA||' - '||:AMIN;
+		ELSE
+  RETURN :AMIN;
+  END IF;
+end;ےےےے
+
+-----
+
+FUNCTION F_N_FORMAT (N IN NUMBER)RETURN VARCHAR2 IS
+RES VARCHAR2(100);
+TY VARCHAR2(10);
+BEGIN
+  RES:=TO_CHAR(ABS(NVL(N,0)),'999,999,999,990.000');
+
+
+IF NVL(N,0)>0 THEN 
+	TY:='م';
+	ELSIF NVL(N,0)<0 THEN 
+	TY:='د';
+	ELSE
+		TY:=' ';
+	END IF;
+	RES:=RES||' '||TY;
+	
+	RETURN RES;
+END;
+
+-----
+
+Jfunction CF_DIFFormula return Number is
+begin
+  RETURN :CS_MD-:CS_DA;
+end;
+
+-----
+
+Jfunction CF_DIFFormula return Number is
+begin
+  RETURN :CS_MD-:CS_DA;
+end;reےےےے
+
+-----
+
+Mfunction CF_FDAFormula return Char is
+begin
+  RETURN F_N_FORMAT(:CS_DA);
+end;
+
+-----
+
+Mfunction CF_FDAFormula return Char is
+begin
+  RETURN F_N_FORMAT(:CS_DA);
+end;eturn Number is
+begin
+  --IF :PKID=2  THEN
+  --	RETURN :AMMD;
+  --ELSE
+  --	IF :BKID=2 THEN
+  	--	RETURN :AMMD;
+  	--	ELSE
+  	
+  	RETURN :AMDA;
+  
+  	--END IF;
+end;
+
+-----
+
+Tfunction CF_DTFormula return Char is
+begin
+  RETURN F_N_FORMAT(:CS_PB+:CF_DIF);
+end;
+
+-----
+
+Tfunction CF_DTFormula return Char is
+begin
+  RETURN F_N_FORMAT(:CS_PB+:CF_DIF);
+end;h
+
+-----
+
+Mfunction CF_FPBFormula return Char is
+begin
+  RETURN F_N_FORMAT(:CS_PB);
+end;
+
+-----
+
+Ofunction CF_FDIFFormula return Char is
+begin
+  RETURN F_N_FORMAT(:CF_DDA);
+end;
+
+-----
+
+Ofunction CF_FDIFFormula return Char is
+begin
+  RETURN F_N_FORMAT(:CF_DDA);
+end;Nےےےے
+
+-----
+
+dfunction CF_CDFormula return Char is
+D VARCHAR2(20);
+begin
+  D:=TO_CHAR(:P_D,'DY');
+  RETURN D;
+end;
+
+-----
+
+qfunction CF_ACNAFormula return Char is
+NAM VARCHAR2(200);
+begin
+	IF :P_ACID IS NOT NULL THEN
+		
+  SELECT ACNA INTO NAM FROM ACCOUNT WHERE ACID=:P_ACID;
+  NAM:=NAM||' - '||:P_PKNA||' - '||:CF_STAT;
+  IF :P_DT=2 THEN
+  RETURN NAM;
+		ELSE
+			RETURN ' يومية عامة لـ '||NAM;
+			END IF;
+	ELSE
+		RETURN NULL;
+	END IF;
+	
+	EXCEPTION
+		WHEN NO_DATA_FOUND THEN
+		RETURN NULL;
+end;
+
+-----
+
+SELECT ACNA   FROM ACCOUNT  WHERE ACID = :b1"
+
+-----
+
+function CF_MIAMFormula return Number is
+begin
+  IF :BKID IS NOT NULL AND :BKID IN(4,7,22)  THEN
+  	RETURN :AMMD;
+  ELSE
+  	RETURN 0;
+  	END IF;
+end;
+
+-----
+
+dfunction CF_CDFormula return Char is
+D VARCHAR2(20);
+begin
+  D:=TO_CHAR(:P_D,'DY');
+  RETURN D;
+end;ےےےے
+
+-----
+
+qfunction CF_ACNAFormula return Char is
+NAM VARCHAR2(200);
+begin
+	IF :P_ACID IS NOT NULL THEN
+		
+  SELECT ACNA INTO NAM FROM ACCOUNT WHERE ACID=:P_ACID;
+  NAM:=NAM||' - '||:P_PKNA||' - '||:CF_STAT;
+  IF :P_DT=2 THEN
+  RETURN NAM;
+		ELSE
+			RETURN ' يومية عامة لـ '||NAM;
+			END IF;
+	ELSE
+		RETURN NULL;
+	END IF;
+	
+	EXCEPTION
+		WHEN NO_DATA_FOUND THEN
+		RETURN NULL;
+end;w0xےےےے
+
+-----
+
+Lfunction CF_DMDFormula return Number is
+begin
+  RETURN :CS_MD-:CS_MOIN;
+end;
+
+-----
+
+Lfunction CF_DMDFormula return Number is
+begin
+  RETURN :CS_MD-:CS_MOIN;
+end;AR2(5);
+CFI VARCHAR2(500);
+B NUMBER;
+E NUMBER;
+C NUMBER;
+P NUMBER:=0;
+BEGIN
+  CL:=LENGTH(FIN);
+  FOR I IN 1..CL LOOP
+  	CF:=SUBSTR(FIN,I,1);
+  	IF CF=' '  THEN
+  		B:=I;
+  	END IF;
+  END LOOP;
+  FOR I IN 1..CL LOOP
+  	CF:=SUBSTR(FIN,CL-I,1);
+  	IF CF=' ' THEN
+  		E:=CL-I;
+  	END IF;
+  END LOOP;
+  
+  CFI:=SUBSTRB(FIN,1,CL);
+  	RETURN CFI;
+  		
+  
+END;ےےےے
+
+-----
+
+‏function CF_NAFormula return Char is
+NAM VARCHAR2(200);
+begin
+	IF :ACID IS NOT NULL THEN
+		
+  SELECT ACNA INTO NAM FROM ACCOUNT WHERE ACID=:ACID;
+    RETURN NAM;
+	
+	ELSE
+		RETURN NULL;
+	END IF;
+	
+	EXCEPTION
+		WHEN NO_DATA_FOUND THEN
+		RETURN NULL;
+		END;
+
+-----
+
+Kfunction CF_DDAFormula return Number is
+begin
+  RETURN :CF_DMD-:CS_DA;
+end;
+
+-----
+
+Kfunction CF_DDAFormula return Number is
+begin
+  RETURN :CF_DMD-:CS_DA;
+end;سےےےے
+
+-----
+
+function CF_ACDAFormula return Number is
+begin
+  --IF :PKID=2  THEN
+  --	RETURN :AMMD;
+  --ELSE
+  --	IF :BKID=2 THEN
+  	--	RETURN :AMMD;
+  	--	ELSE
+  	
+  	RETURN :AMDA;
+  
+  	--END IF;
+end;
+
+-----
+
+ؤfunction CF_ACMDFormula return Number is
+begin
+  --IF :PKID=2  THEN
+  --	RETURN :AMDA;
+ -- ELSE
+  	--IF :BKID=2 THEN
+  	--	RETURN :AMDA;
+  	--	ELSE
+  	
+  	RETURN :AMMD;
+  
+  
+  	
+  --	END IF;
+end;
+
+-----
+
+آfunction CF_STATFormula return Char is
+begin
+  IF :CHEK=0 THEN
+  	RETURN 'مرحلة وغير مرحلة';
+  	ELSIF :CHEK=1 THEN
+  	RETURN 'مرحلة';
+  	ELSIF :CHEK=2 THEN
+  	RETURN 'غير مرحلة';
+  	END IF;
+end;
+
+-----
+
+آfunction CF_PKNAFormula return Char is
+begin
+  IF :CHEK=0 THEN
+  	RETURN 'مرحلة وغير مرحلة';
+  	ELSIF :CHEK=1 THEN
+  	RETURN 'مرحلة';
+  	ELSIF :CHEK=2 THEN
+  	RETURN 'غير مرحلة';
+  	END IF;
+end;
+
+-----
+
+ؤfunction CF_ACMDFormula return Number is
+begin
+  --IF :PKID=2  THEN
+  --	RETURN :AMDA;
+ -- ELSE
+  	--IF :BKID=2 THEN
+  	--	RETURN :AMDA;
+  	--	ELSE
+  	
+  	RETURN :AMMD;
+  
+  
+  	
+  --	END IF;
+end;ےےےے
+
+-----
+
+SELECT ALL ENTRY.ENDO, BON_KIN.BKNA, ENTRY.ENID,ENTRY.PKID, ACC_MOV.AMDA, ACC_MOV.AMMD, ACC_MOV.AMIN,ENTRY.BKID,ENTRY.ENRE,ACC_MOV.ACID,acc_mov.amcr
+FROM ACC_MOV, ENTRY, BON_KIN
+WHERE ACC_MOV.ENID = ENTRY.ENID AND ACC_MOV.BKID = ENTRY.BKID AND ENTRY.BKID = BON_KIN.BKID   &AND1

@@ -1,0 +1,43 @@
+﻿BKID,BKNA,BKNE
+11,سند عادي,Daily movement
+2,سند قبض,Box deposit order
+3,سند فاتورة مشتريات,Movement of buying
+1,سند صرف,Box pay order
+4,سند فاتورة مبيعات,Movement of sale
+5,سند  مردود فاتورة مشتريات,Removement of buying
+6,سند  مردود فاتورة مبيعات,Removement of sale
+8,سند افتتاحي,Opening movement
+9,سند تحصيل شيكات,check movement
+7,سند فاتورة خدمات,Movement of  services sale
+10,سند آلي,Auto movement
+24,سند تقييم عملات,Currencies evaluation movement
+20,قيد فاتورة مشتريات زجاج ,Movement of buying(Glass-Metal)
+21,قيد مردود فاتورة مشتريات زجاج,Removement of buying(Glass-Metal)
+22,قيد فاتورة مبيعات زجاج,Movement of sale(Glass-Metal)
+23,قيد مردود فاتورة مبيعات زجاج,Removement of sale(Glass-Metal)
+25,سند توريد مخزني,Movement of entering stores
+26,سند صرف مخزني,Movement of taking out stores
+27,سند مردود توريد مخزني,Removement of entering stores
+28,سند مردود صرف مخزني,Removement of taking out stores
+29,سندات توريد مخزني مساحة,Movement of entering stores(Glass-Metal)
+30,سندات صرف مخزني مساحة,Movement of taking out stores(Glass-Metal)
+31,سندات مردود توريد مخزني مساحة,Removement of entering stores(Glass-Metal)
+32,سندات مردود صرف مخزني مساحة,Removement of taking out stores(Glass-Metal)
+0,سند تبديل عملات,Currency change order
+34,  سند مردود فاتورة مبيعات خدمات ,
+12,سند قيد مرتبات,
+13,سند قيد اهلاكات,
+14,سند قيد عكسي نظامي,
+17,قبض امانة,
+16,صرف امانة,
+15,سند تحصيل,
+36,سند مردود فاتورة شراء خدمات,
+35,سند فاتورة شراء خدمات,
+37,سند امر تجميع,
+38,سند امر تفكيك,
+39,سند ترحيل سلفة,
+40,سند ترحيل إستحقاقات,
+41,سند ترحيل إضافي,
+42,سند ترحيل رواتب,
+43,سند فاتورة مبيعات أمانات,
+50,سند عمولات بيع,

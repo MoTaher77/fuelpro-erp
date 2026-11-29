@@ -1,0 +1,31 @@
+﻿trigger,timing,event,table,row_level,errors
+TRIG_DEL_ST,BEFORE,DELETE,STO_MAS,Y,-20002: لا يمكن الحذف لوجود كمية في المخزن
+TRIG_STO,BEFORE,UPDATE OR INSERT,STO_MAS,Y,-20002: الاجراء سيجعل الكمية المخزنية سالبة للصنف رقم | -20002: الاجراء سيجعل الكمية المحجوزة اكبر من الكمية المخزنية
+TRIG_STO_K,BEFORE,DELETE,STO_MOV_K,Y,-20011: لا يمكن حذف او تعديل البيانات لانها من اساسيات النظام
+TRIG_SYS_NOTE,BEFORE,DELETE,SYS_NOTE,Y,-20009: لا يمكن حذف او تعديل البيانات لانها من اساسيات النظام
+TRIG_SYS_OWN,BEFORE,DELETE,SYS_OWN,Y,-20009: لا يمكن حذف او تعديل البيانات لانها من اساسيات النظام
+TRIG_SET,BEFORE,DELETE,SYS_SET,Y,-20009: لا يمكن حذف او تعديل البيانات لانها من اساسيات النظام
+TRIG_DEL_USR,BEFORE,DELETE,SYS_USR,Y,-20005: لا يمكن حذف او تعديل هذا المستخدم
+UNI_COD_MLT,AFTER,DELETE OR INSERT OR UPDATE,UNI_CHG,Y,
+TRIG_INS_USR,BEFORE,INSERT,SYS_USR,Y,
+TRIG_DEL_PRI,BEFORE,DELETE,USE_PRI,Y,-20005: لا يمكن حذف او تعديل هذا المستخدم
+TRIG_KIN_INF,BEFORE,UPDATE OR INSERT OR DELETE,KIN_INF,Y,
+TRIG_UPD_USR,BEFORE,UPDATE,SYS_USR,Y,-20005: YOU CAN NOT CHANG
+TRG_KIN_INF_ARC,AFTER,UPDATE,KIN_INF,Y,
+TRIG_ACC_KIN,BEFORE,UPDATE OR DELETE,ACC_KIN,Y,-20011: لا يمكن حذف او تعديل البيانات لانها من اساسيات النظام
+TRIG_DEL_AC,BEFORE,DELETE,ACCOUNT,Y,-20001: لا يمكن حذف هذه الحسابات
+TRIG_INS_AC,BEFORE,INSERT,ACCOUNT,Y,-20004: خطاء في عدد الخانات للحساب - | -20001: رقم الحساب يجب ان لا يكون فارغاً
+TRIG_UPD_AC,BEFORE,UPDATE,ACCOUNT,Y,-20001: لا يمكن تعديل رقم الحساب
+TRIG_BIL_K,BEFORE,UPDATE OR DELETE,BIL_KIN,Y,-20005: لا يمكن حذف او تعديل البيانات لانها من اساسيات النظام
+TRIG_ACC_TYP,BEFORE,UPDATE OR DELETE,ACC_TYP,Y,-20011: لا يمكن حذف او تعديل البيانات لانها من اساسيات النظام
+TRIG_BON_K,BEFORE,DELETE OR UPDATE OR INSERT,BON_KIN,Y,-20006: لا يمكن حذف او تعديل البيانات لانها من اساسيات النظام
+TRIG_PRD_KIN,BEFORE,UPDATE OR DELETE,ORD_KIN,Y,-20011: لا يمكن حذف او تعديل البيانات لانها من اساسيات النظام
+TRIG_PAY_KIN,BEFORE,UPDATE OR DELETE,PAY_KIN,Y,-20011: لا يمكن حذف او تعديل البيانات لانها من اساسيات النظام
+TRIG_PRI,BEFORE,UPDATE OR DELETE,PRIVLAGE,Y,-20011: لا يمكن حذف او تعديل البيانات لانها من اساسيات النظام
+NW_ENNO,BEFORE,INSERT OR UPDATE,ENTRY_CPY,Y,
+TRIG_CPYST,AFTER,INSERT OR UPDATE,ENTRY,Y,
+TRIG_AC_M,BEFORE,UPDATE OR INSERT,ACC_MOV,Y,-20004: لا يمكن عمل حركة على حساب رئيسي - | -20004: المبالغ السالبة غير مقبولة------------------ | -20004: +++++++++++++++لا يمكن ادخال قيمة مدينة ودائنة لنفس الحركة | -20004: لا يمكن تساوي مبلغ المدين والدائن لنفس الحركة11111111111111111 | -20004: لا يمكن ان يكون رقم الحساب فارغ - | -20004: لا يمكن عمل حركة على حساب غير موجود -
+TRIG_BIL,BEFORE,UPDATE OR INSERT,BIL_MAS,Y,-20004: المبالغ السالبة غير مقبولة | -20004: يجب ادخال تاريخ الفاتورة
+TRIG_ENT,BEFORE,UPDATE OR INSERT,ENTRY,Y,-20004: المبالغ السالبة غير مقبولة | -20004: يجب ادخال تاريخ القيد
+TRIG_STO_M,BEFORE,UPDATE OR INSERT,STO_MOV_M,Y,-20004: المبالغ السالبة غير مقبولة | -20004: يجب ادخال تاريخ الامر
+TRIG_ENT_B,AFTER,INSERT OR UPDATE,ENTRY,Y,-20004: السند غير متزن

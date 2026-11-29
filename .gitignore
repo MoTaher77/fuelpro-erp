@@ -1,5 +1,7 @@
 # Real and demo data, backups — never in Git
 data/
+# …except the old system's table/screen catalogues of the M7 analysis (metadata only, checked: no customer data)
+!docs/m7-analysis/data/
 *.db
 !dev-data/fuelpro-snapshot.db
 *.db-wal
