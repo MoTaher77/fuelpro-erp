@@ -226,3 +226,8 @@ public/stmt-pdf.js: optional party/summary/total, extra titled `sections`. books
 - Palette deepened (emerald #0a4d3c, menu #063a2d, ivory #faf7f0, gold for details only, emerald night), emerald default (royal moves once); `docs/palette.html`. One motion file with transform/opacity only; the 0.01 ms reduced-motion rule turned out to cause the layout shifts — transitions are now off there.
 - Print in the M7 spirit; review fixes (dark-mode gold buttons were unreadable, dark print heads, labels drifting). Tests: v1 98 + 1 skipped, e2e 10, v2 green; bench p95 138–156 ms vs 184–189 before. Resume: owner's laptop check.
 
+
+
+## 2026-11-29 — 0.43.1 follow-up (cloud, branch `claude/v2-phase4`)
+- After #37 merged (CI green on main): printed tables leave out all-empty columns; journal document subtitle names its source; the journal book no longer waits for all its 200-entry pages before the screen opens (250–310 → 50–96 ms); smaller first batches for jbook and sales register.
+- Checks: ui-shots 186 screens (360/768/1280 × light/dark) 0 errors, CLS 0, p95 145 ms; print-check 15 docs clean; v1 98 + 1 skipped, e2e 10 (test reads the first batch size instead of a fixed 150).

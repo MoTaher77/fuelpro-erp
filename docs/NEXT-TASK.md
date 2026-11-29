@@ -1,5 +1,9 @@
 # NEXT-TASK — where to resume
 
+## 2026-11-29 — 0.43.1 (branch `claude/v2-phase4`, PR open; 0.43.0 merged as #37)
+- Done: print drops columns empty on every line (print-kit `dropEmptyColumns`), journal document subtitle «المصدر: …», journal book opens at once and fills when its pages arrive (switch 50–96 ms), smaller first batches (jbook 80/50/25, sales register 200/120/60).
+- Owner still to check on the laptop: PRINT-CHECKLIST «0.43» (Arial vs an M7 statement — KI-31; phone size — KI-32; thermal 80/58 mm).
+
 ## 2026-11-29 — 0.43.0 one face & deeper emerald/gold (branch `claude/v2-phase4`, PR open)
 - Done: ADR-43 font stack (local Arial → Arimo + Noto Sans Arabic → system-ui), palette, `public/motion.css` (+ v2 copy), components (ruled tables 15 px bold, quiet buttons, letterhead in the menu, breadcrumb), M7-style print, guards (font-family, italic, motion-prop, motion-file, font-file; print-check other-fonts + Arabic page numbers), `docs/palette.html`, reviewer rounds (UI-AUDIT §9).
 - Owner to check on the laptop: PRINT-CHECKLIST «0.43» (Arial look vs an old M7 statement — KI-31, phone size — KI-32).

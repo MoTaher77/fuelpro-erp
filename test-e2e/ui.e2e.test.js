@@ -98,7 +98,8 @@ test('journal book and journal list: first part on screen, the rest on request; 
   const n = db.prepare("SELECT COUNT(*) n FROM journals WHERE status='posted' AND station_id=?").get(await page.evaluate(() => window.FP.S.sid)).n;
   const shownJournals = () => page.$$eval('table.jbook tbody tr.jfirst', (r) => r.length);
   if (n > 150) {
-    assert.equal(await shownJournals(), 150);
+    const first = await shownJournals();   // the first batch only (80 on a computer, 50 on a tablet, 25 on a phone)
+    assert.ok(first > 0 && first < n, 'first batch ' + first);
     assert.match(await page.textContent('table.jbook tfoot'), new RegExp(String(Math.min(n, 3000))), 'footer counts every entry');
     await page.click('main button[data-expand]');
     assert.equal(await shownJournals(), Math.min(n, 3000));

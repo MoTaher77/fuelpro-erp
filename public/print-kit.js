@@ -183,6 +183,26 @@
   /* ---- 4) every other document (day report, boxes, collections, vouchers, payroll, registers, screens printed as they are):
      the builders stay as they are; their pieces are dressed in the same look here (head, tables, tiles, signatures; the footer is
      the page frame now) ---- */
+  /* a column that is empty on every line of a printed table (no note, no «received from», no foreign amount) is left off the
+     paper: it only takes room from the description. Cells spanning it are narrowed by one. */
+  function dropEmptyColumns(t) {
+    const rows = [...t.rows]; if (!rows.length || !t.tBodies.length) return;
+    const grid = [], taken = [];
+    rows.forEach((r, ri) => { let c = 0; for (const cell of r.cells) { while (taken[ri] && taken[ri][c]) c++;
+      for (let dr = 0; dr < (cell.rowSpan || 1); dr++) for (let dc = 0; dc < (cell.colSpan || 1); dc++) (taken[ri + dr] ||= [])[c + dc] = true;
+      grid.push({ cell, ri, c, span: cell.colSpan || 1, head: r.parentElement && r.parentElement.tagName === 'THEAD' }); c += cell.colSpan || 1; } });
+    const ncol = Math.max(0, ...grid.map(g => g.c + g.span)), bodyRows = grid.filter(g => !g.head && g.span === 1);
+    if (!bodyRows.length) return;
+    for (let col = ncol - 1; col >= 0; col--) {
+      const own = bodyRows.filter(g => g.c === col);
+      if (!own.length || own.some(g => g.cell.textContent.trim() || g.cell.querySelector('img, svg, input'))) continue;   // has something to print
+      for (const g of grid) {
+        if (g.c === col && g.span === 1) { g.cell.remove(); g.gone = true; }
+        else if (!g.gone && g.c <= col && col < g.c + g.span) { g.span -= 1; g.cell.colSpan = g.span; }
+        if (!g.gone && g.c > col) g.c -= 1;
+      }
+    }
+  }
   async function legacy(fileTitle, node) {
     await ensureBrand();
     node.classList.add('doc2');
@@ -193,6 +213,7 @@
     });
     if (!node.querySelector('.lh2')) node.prepend(letterhead(fileTitle, [[T('p2.issued'), num(dshort(new Date().toISOString()))]]));
     node.querySelectorAll('table').forEach(t => { if (!t.closest('.qr2')) t.classList.add('t2'); });
+    node.querySelectorAll('table').forEach(dropEmptyColumns);
     /* arrows are not in the print faces (and point the wrong way in Arabic): a dash reads the same in both directions */
     { const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode())) if (/[→←⟶⟵]/.test(t.nodeValue)) t.nodeValue = t.nodeValue.replace(/\s*[→←⟶⟵]\s*/g, ' – '); }
     node.querySelectorAll('.signs').forEach(sg => sg.replaceWith(h('section', { class: 'end2' }, sigs([...sg.children].map(d => d.textContent)))));

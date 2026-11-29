@@ -679,7 +679,7 @@
   F.printJournal = async (j) => {
     if (!S.brand) await loadBrand();
     const d = j.lines.reduce((a, l) => a + l.debit, 0);
-    printDoc(`${T('journalDoc')} ${j.ref || j.id}`, h('div', { class: 'a4 vdoc' }, letterhead(T('journalDoc'), T('src.' + j.source)),
+    printDoc(`${T('journalDoc')} ${j.ref || j.id}`, h('div', { class: 'a4 vdoc' }, letterhead(T('journalDoc'), T('source') + ': ' + T('src.' + j.source)),
       h('div', { class: 'vhead' }, h('div', null, h('span', null, T('docNo')), h('b', { class: 'ltr-num' }, j.ref || '#' + j.id)), h('div', null, h('span', null, T('date')), h('b', null, j.business_date.replace(/-/g, '/'))),
         h('div', { class: 'vamt' }, h('span', null, T('amount')), h('b', null, nf(d), ' ', S.st ? (S.st.currency === 'YER' ? 'ريال' : S.st.currency) : ''))),
       j.memo ? h('div', { class: 'vline' }, h('span', null, T('memo')), h('b', null, F.memoText(j.memo))) : null,
@@ -700,7 +700,7 @@
     const cu = sel('srCust', [['', T('all')], ...(S.customers || []).map(c => [c.id, c.name])], S.srCust || ''), q = h('input', { type: 'search', placeholder: T('srSearch'), value: S.srQ || '' });
     const out = h('div', { class: 'stack' }); let r = null;
     /* on screen: the first 300 bills, then «show more / show all»; totals, printing and the PDF always use every bill */
-    const STEP = matchMedia('(max-width:600px)').matches ? 60 : 300; let showN = STEP;   // fewer rows at a time on the phone
+    const STEP = matchMedia('(max-width:600px)').matches ? 60 : matchMedia('(max-width:900px)').matches ? 120 : 200; let showN = STEP;   // fewer rows at a time on the phone
     const qs = () => `from=${from.value}&to=${to.value}${fu.value ? '&fuel_id=' + fu.value : ''}${pt.value ? '&pay_type=' + pt.value : ''}${cu.value ? '&customer_id=' + cu.value : ''}${q.value.trim() ? '&q=' + encodeURIComponent(q.value.trim()) : ''}`;
     const tbl = (forPrint) => h('div', { class: forPrint ? 'tw-print' : 'tw' }, h('table', { class: 'stmt' },
       h('thead', null, h('tr', null, [T('billNo'), T('date'), T('fuel'), T('pumps'), T('qty'), T('price', { u: F.uLbl() }), T('cashSales'), T('creditSales'), T('total'), T('grossProfit'), forPrint ? null : ''].filter(x => x !== null).map((x, i) => h('th', { class: i >= 4 && i <= 9 ? 'num' : '' }, x)))),
