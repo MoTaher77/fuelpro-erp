@@ -23,7 +23,7 @@
 @font-face{font-family:'FP Sans Open';font-weight:700;font-style:normal;font-display:block;src:url(fonts/noto-sans-arabic-arabic-700-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC;size-adjust:93%;ascent-override:90.5%;descent-override:21.2%;line-gap-override:3.3%}
 
 #print.p2{
-  --ink:#1f2933;--mute:#55606b;--em:#0b5a44;--em2:#0f6f55;--gold:#b08d3c;--gold-t:#7d6224;--ivory:#faf6ec;--ivory2:#f3ecdb;--rule:#d9d1bf;--hair:#e7e1d3;
+  --ink:#14201c;--mute:#59635e;--em:#0a4d3c;--em2:#0f6b53;--gold:#b08d3c;--gold-t:#7a5f22;--ivory:#faf7f0;--ivory2:#f3eee2;--rule:#d2c7af;--hair:#e6dfcf;
   --text:'FP Sans','FP Sans Open',system-ui,sans-serif;--title:var(--text);
   font-family:var(--text);color:var(--ink);font-size:10pt;line-height:1.45;font-variant-numeric:tabular-nums lining-nums;
   -webkit-print-color-adjust:exact;print-color-adjust:exact;text-rendering:optimizeLegibility}
@@ -65,8 +65,8 @@ body.p2-measure #print.p2-r80{width:75mm}body.p2-measure #print.p2-r58{width:53m
 #print.p2 .sum2 > div{padding:3mm 3mm 2.6mm;border-inline-start:.6pt solid var(--hair);display:flex;flex-direction:column;justify-content:space-between;gap:1mm}
 #print.p2 .sum2 > div:first-child{border-inline-start:0}
 #print.p2 .sum2 dt{font-size:8pt;color:var(--mute)}#print.p2 .sum2 dd{margin:0;font-size:11pt;font-weight:600;text-align:end}
-#print.p2 .sum2 .grand{background:var(--em);color:#fff}#print.p2 .sum2 .grand dt{color:#d6e7df}#print.p2 .sum2 .grand dd{font-size:12pt}#print.p2 .sum2 dd .bal{flex-wrap:wrap;justify-content:flex-end}
-#print.p2 .sum2 .grand small{color:#f1dfb0}
+#print.p2 .sum2 .grand{background:var(--em);color:#fff}#print.p2 .sum2 .grand dt{color:#e2eee8}#print.p2 .sum2 .grand dd{font-size:12pt}#print.p2 .sum2 dd .bal{flex-wrap:wrap;justify-content:flex-end}
+#print.p2 .sum2 .grand small{color:#f5eedd}
 
 /* tables: hairline rows, a header that repeats on every page, totals ruled like a ledger (single over, double under) */
 #print.p2 .t2{width:100%;border-collapse:collapse;font-size:9.6pt}
@@ -78,9 +78,9 @@ body.p2-measure #print.p2-r80{width:75mm}body.p2-measure #print.p2-r58{width:53m
 #print.p2 .t2 .c{text-align:center}#print.p2 .t2 .nw{white-space:nowrap}
 #print.p2 .t2 td.d{width:34%;overflow-wrap:anywhere}
 #print.p2 .t2 td.idx{color:var(--mute);font-size:8pt}
-#print.p2 .t2 tbody tr:nth-child(even) td{background:#fcfaf4}
+#print.p2 .t2 tbody tr:nth-child(even) td{background:#f7f5ef}
 #print.p2 .t2 tr.open td{background:var(--ivory);font-weight:600}
-#print.p2 .t2 tr.void td{color:#7b8590;text-decoration:line-through;text-decoration-thickness:.5pt}
+#print.p2 .t2 tr.void td{color:#59635e;text-decoration:line-through;text-decoration-thickness:.5pt}
 #print.p2 .t2 tr.void td:last-child{text-decoration:none}
 #print.p2 .tag{display:inline-block;border:.6pt solid currentColor;border-radius:1mm;padding:0 1.2mm;font-size:7.5pt;font-weight:600;text-decoration:none}
 #print.p2 .bal{display:inline-flex;align-items:baseline;gap:1.2mm;justify-content:flex-end}
@@ -160,7 +160,7 @@ body.p2-measure #print.p2-r80{width:75mm}body.p2-measure #print.p2-r58{width:53m
 #print.p2.lg .xtile span,#print.p2.lg .sb span,#print.p2.lg .stat .k,#print.p2.lg .kpi .k{font-size:8pt;color:var(--mute)}
 #print.p2.lg .xtile b,#print.p2.lg .sb b,#print.p2.lg .stat .v,#print.p2.lg .kpi .v{font-size:11pt;font-weight:600;color:var(--ink);text-align:end}
 #print.p2.lg .xtile.gold,#print.p2.lg .sb.main{background:var(--em) !important}
-#print.p2.lg .xtile.gold span,#print.p2.lg .sb.main span{color:#d6e7df}#print.p2.lg .xtile.gold b,#print.p2.lg .sb.main b{color:#fff}
+#print.p2.lg .xtile.gold span,#print.p2.lg .sb.main span{color:#e2eee8}#print.p2.lg .xtile.gold b,#print.p2.lg .sb.main b{color:#fff}
 #print.p2.lg .xtile.red b{color:var(--ink)}
 #print.p2.lg .stat::after,#print.p2.lg .kpi::after,#print.p2.lg .kpi .ic{display:none}
 #print.p2.lg .partybox{display:grid;grid-template-columns:repeat(auto-fit,minmax(35mm,1fr));gap:2mm 6mm;border:.6pt solid var(--rule);border-radius:2mm;padding:3mm 4mm;background:var(--ivory) !important}
@@ -169,7 +169,7 @@ body.p2-measure #print.p2-r80{width:75mm}body.p2-measure #print.p2-r58{width:53m
 #print.p2.lg .vhead{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:4mm;align-items:stretch;break-inside:avoid}
 #print.p2.lg .vhead > div{border:.6pt solid var(--rule);border-radius:2mm;padding:2.6mm 3.5mm;display:flex;flex-direction:column;gap:.8mm}
 #print.p2.lg .vhead span{font-size:8pt;color:var(--mute)}#print.p2.lg .vhead b{font-size:11pt}
-#print.p2.lg .vamt{background:var(--em) !important;border-color:var(--em) !important}#print.p2.lg .vamt span{color:#d6e7df !important}#print.p2.lg .vamt b{color:#fff !important;font-size:13pt !important}
+#print.p2.lg .vamt{background:var(--em) !important;border-color:var(--em) !important}#print.p2.lg .vamt span{color:#e2eee8 !important}#print.p2.lg .vamt b{color:#fff !important;font-size:13pt !important}
 #print.p2.lg .vline{display:flex;gap:4mm;align-items:baseline;padding:2mm 3.5mm;border-bottom:.5pt solid var(--hair)}
 #print.p2.lg .vline span{font-size:8.5pt;color:var(--mute);white-space:nowrap;min-width:28mm}#print.p2.lg .vline b{font-weight:600}
 #print.p2.lg .vline.words{border:.6pt solid var(--rule);border-inline-start:2.2pt solid var(--gold);border-radius:1.5mm;background:var(--ivory) !important}

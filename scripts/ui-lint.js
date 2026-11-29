@@ -20,6 +20,7 @@
   12. italic     — italic outside a document title (the M7 statements use it for the title only)
   13. font-file  — a licensed (Microsoft / Monotype …) font file in the repository, or an open one without its LICENSE file
   14. motion-file — @keyframes outside public/motion.css, or v2's verbatim copy of it differs
+  15. print-colour — a printed colour outside the printed palette (black, white, greys, and the house emerald / gold / ivory)
    Screen CSS = public/app.css and v2/packages/ui/src/style.css, minus `@media print` blocks. Printed documents (print.css)
    follow docs/PRINT-CHECKLIST.md (pt sizes, physical page boxes) and are checked by scripts/print-check.js.
    Usage: node scripts/ui-lint.js [--json] [--update-baseline]   exit 1 on any violation */
@@ -188,6 +189,16 @@ const t1 = tokens(stripComments(read('public/app.css') + '\n' + read('public/mot
 for (const kind of new Set([...Object.keys(t1), ...Object.keys(t2)])) {
   const a = t1[kind] || {}, b = t2[kind] || {};
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (a[k] !== b[k]) add('tokens', 'app.css ↔ v2 style.css', 0, `${kind} ${k}: ${a[k] ?? '(missing)'} ≠ ${b[k] ?? '(missing)'}`);
+}
+
+/* ---- 15: printed colours come from the printed palette (black and white first; ADR-43) ---- */
+{
+  const PRINT_OK = new Set(['#14201c', '#59635e', '#0a4d3c', '#0f6b53', '#b08d3c', '#7a5f22', '#f3eee2', '#faf7f0', '#f5eedd', '#f7f5ef', '#6f7672', '#d2c7af', '#e6dfcf', '#e2eee8', '#9e2f26', '#875807', '#1d6b45']);
+  const grey = (h) => { h = h.slice(1); if (h.length === 3) h = [...h].map((c) => c + c).join(''); return h.length === 6 && h.slice(0, 2) === h.slice(2, 4) && h.slice(2, 4) === h.slice(4, 6); };
+  for (const f of ['public/app.css', ...PRINT_CSS]) {
+    const css = stripComments(read(f)), zones = PRINT_CSS.includes(f) ? [[0, css.length]] : blocks(css, /@media\s+print\b/g);
+    for (const m of css.matchAll(/#[0-9a-fA-F]{3,8}\b/g)) { const h = m[0].toLowerCase(); if (inAny(zones, m.index) && !grey(h) && !PRINT_OK.has(h)) add('print-colour', f, lineOf(css, m.index), h + ' is not in the printed palette'); }
+  }
 }
 
 /* ---- 14: one motion file: v2 carries public/motion.css verbatim at the end of style.css; @keyframes live nowhere else ---- */
