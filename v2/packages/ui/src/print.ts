@@ -21,7 +21,7 @@ export const setBrandCache = (b: Brand) => { brand = b; };
 
 /* ---- figures and dates on paper: Latin digits, fixed order (Intl's Arabic patterns carry direction marks) ---- */
 const d2 = (n: number) => String(n).padStart(2, '0');
-export const dshort = (iso: string | null | undefined) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
+export const dshort = (iso: string | null | undefined) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };   // DD-MM-YYYY, as on the M7 statements (ADR-43)
 function dtime(d: Date, tz?: string) {
   try {
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: tz }).formatToParts(d).map((x) => [x.type, x.value]));

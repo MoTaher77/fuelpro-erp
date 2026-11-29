@@ -130,7 +130,7 @@ const DOCS = {
           await page.pdf(dims ? { path: pdf, width: dims[0] + 'mm', height: dims[1] + 'mm', preferCSSPageSize: false, printBackground: true } : { path: pdf, preferCSSPageSize: true, printBackground: true });
           r.pdf = pdf;
           if (has('pdfinfo')) { const info = execFileSync('pdfinfo', [pdf]).toString(); r.pages = Number((/Pages:\s+(\d+)/.exec(info) || [])[1]); r.size = (/Page size:\s+(.+)/.exec(info) || [])[1]; }
-          if (has('pdffonts')) { const f = execFileSync('pdffonts', [pdf]).toString().split('\n').slice(2).filter(Boolean).map(l => l.split(/\s+/)[0]); r.fonts = [...new Set(f.map(n => n.replace(/^[A-Z]{6}\+/, '')))]; }
+          if (has('pdffonts')) { const f = execFileSync('pdffonts', [pdf]).toString().split('\n').slice(2).filter(Boolean).map(l => l.split(/\s+/)[0]); r.fonts = [...new Set(f.map(n => n.replace(/^[A-Z]{6}\+/, '')))];  r.badFonts = r.fonts.filter(n => !/^(Arimo|NotoSansArabic|Arial)/i.test(n)); }   // only the house face (ADR-43): Arial, or the open Arimo + Noto Sans Arabic, all embedded
           if (has('pdftotext')) { const txt = execFileSync('pdftotext', ['-layout', pdf, '-']).toString(); const plain = txt.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ''); r.pageNumbers = /(صفحة|Page|page)\s*[\d٠-٩]+\s*(من|of|sur)\s*[\d٠-٩]+/.test(plain); r.tofu = (txt.match(/[\uFFFD\u25A1]/g) || []).length; }
           if (has('pdftoppm')) { execFileSync('pdftoppm', ['-r', String(DPI), '-png', ...(size ? ['-f', '1', '-l', '1'] : []), pdf, path.join(OUT, tag)]); r.png = fs.readdirSync(OUT).filter(n => n.startsWith(tag + '-') && n.endsWith('.png')).sort(); }
           await page.emulateMedia({ media: 'screen' });
@@ -145,7 +145,7 @@ const DOCS = {
   } finally { await browser.close(); await new Promise(r => server.close(r)); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
   fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(results, null, 1));
   for (const r of results) {
-    console.log(`${r.key.padEnd(11)} ${r.error ? 'ERROR ' + r.error : `${r.paper} ${r.pages}p ${r.size || ''} · ${r.ms} ms · page-no ${r.pageNumbers ? 'yes' : 'no'} · overflow ${r.overflow.length} · split ${(r.split || []).length}${(r.split || []).length ? ' (' + r.split.join('; ') + ')' : ''} · fonts ${(r.fonts || []).join(', ')}${r.tofu ? ' · TOFU ' + r.tofu : ''}${r.errors.length ? ' · JS ' + r.errors.length : ''}`}`);
+    console.log(`${r.key.padEnd(11)} ${r.error ? 'ERROR ' + r.error : `${r.paper} ${r.pages}p ${r.size || ''} · ${r.ms} ms · page-no ${r.pageNumbers ? 'yes' : 'no'} · overflow ${r.overflow.length} · split ${(r.split || []).length}${(r.split || []).length ? ' (' + r.split.join('; ') + ')' : ''} · other fonts ${(r.badFonts || []).length}${(r.badFonts || []).length ? ' (' + r.badFonts.join(', ') + ')' : ''} · fonts ${(r.fonts || []).join(', ')}${r.tofu ? ' · TOFU ' + r.tofu : ''}${r.errors.length ? ' · JS ' + r.errors.length : ''}`}`);
     for (const [z, x] of Object.entries(r.sizes || {})) console.log(`   @${z.padEnd(8)} ${x.pages}p · overflow ${x.overflow.length}${x.overflow.length ? ' (' + x.overflow[0] + ')' : ''} · page-no ${x.pageNumbers ? 'yes' : 'no'}`);
   }
   console.log('\nPDF + PNG + report.json in ' + OUT);

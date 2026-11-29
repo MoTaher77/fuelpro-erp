@@ -18,7 +18,9 @@
   /* dates on paper: day/month/year in a fixed order (Intl's Arabic pattern carries direction marks that scramble inside a table cell);
      the digits follow the user's choice (Latin or Arabic-Indic) */
   const d2 = (n, w = 2) => new Intl.NumberFormat(loc(), { minimumIntegerDigits: w, useGrouping: false }).format(n);
-  const dshort = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? `${d2(+m[3])}/${d2(+m[2])}/${d2(+m[1], 4)}` : ''; };
+  const dshort = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? `${d2(+m[3])}-${d2(+m[2])}-${d2(+m[1], 4)}` : ''; };   // DD-MM-YYYY, as on the M7 statements
+  /* «فاتورة38715قيمة 40» → «فاتورة 38715 قيمة 40»: a space where Arabic letters touch figures (old imported memos) */
+  const spaced = (t) => String(t ?? '').replace(/([\u0600-\u06FF])([0-9\u0660-\u0669])/g, '$1 $2').replace(/([0-9\u0660-\u0669])([\u0600-\u06FF])/g, '$1 $2');
   /* date + 24-hour time in the station's time zone, fixed order: 27/11/2026 14:05 */
   function dtime(d) {
     let p; try { p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: (S.st && S.st.timezone) || undefined }).formatToParts(d).map(x => [x.type, x.value])); }
@@ -129,13 +131,16 @@
     const keep = (i) => !((i === 2 && !hasKind) || (i === 3 && !hasRef) || (i === 4 && !hasDoc));
     const drop = (arr) => arr.filter((_, i) => i > 4 || keep(i));
     const lead = 3 + [hasKind, hasRef, hasDoc].filter(Boolean).length;   // columns before the amounts (#, date, …, description)
-    const body = rows.map((e, i) => h('tr', { class: e.voided ? 'void' : '' }, ...drop([td(num(String(i + 1)), 'c idx'), td(num(dshort(e.date)), 'c nw'), td(e.kind || '', 'nw'), td(num(e.ref || ''), 'c'), td(num(e.docRef || ''), 'c')]), td(e.desc, 'd'),
+    const body = rows.map((e, i) => h('tr', { class: e.voided ? 'void' : '' }, ...drop([td(num(String(i + 1)), 'c idx'), td(num(dshort(e.date)), 'c nw'), td(e.kind || '', 'nw'), td(num(e.ref || ''), 'c'), td(num(e.docRef || ''), 'c')]), td(spaced(e.desc), 'd'),
       ...(fc ? [td(e.fcDr ? num(amt(e.fcDr)) : '', 'n'), td(e.fcCr ? num(amt(e.fcCr)) : '', 'n')] : []), td(e.debit ? num(amt(e.debit)) : '', 'n'), td(e.credit ? num(amt(e.credit)) : '', 'n'),
       td(e.voided ? h('span', { class: 'tag' }, T('voided')) : bal(e.balance), 'n')));
     const node = h('article', { class: 'doc2' },
       letterhead(cfg.title, [[T('p2.period'), [num(dshort(r.from)), ' – ', num(dshort(r.to))]], [T('p2.issued'), num(dshort(new Date().toISOString()))], [T('currency'), cur]]),
-      h('section', { class: 'party2' },
-        h('div', { class: 'pbox' }, h('span', { class: 'lbl' }, T('p2.account')), h('div', { class: 'pname' }, r.name), r.ref ? h('div', { class: 'psub' }, T('acctNo'), ' ', num(r.ref)) : null),
+      /* the account in clear boxes, as on the M7 statement: from, to, account number, account name */
+      h('section', { class: 'acct2' },
+        h('div', null, h('span', { class: 'lbl' }, T('fromDate')), h('b', null, num(dshort(r.from)))), h('div', null, h('span', { class: 'lbl' }, T('toDate')), h('b', null, num(dshort(r.to)))),
+        h('div', null, h('span', { class: 'lbl' }, T('acctNo')), h('b', null, num(r.ref || '—'))), h('div', { class: 'wide' }, h('span', { class: 'lbl' }, T('acctName')), h('b', null, r.name))),
+      h('section', { class: 'party2 solo' },
         h('dl', { class: 'sum2' },
           h('div', null, h('dt', null, T('prevBalance')), h('dd', null, bal(r.opening))),
           h('div', null, h('dt', null, T('p2.totalDr')), h('dd', null, num(amt(r.total_debit)))),
@@ -191,6 +196,8 @@
     /* arrows are not in the print faces (and point the wrong way in Arabic): a dash reads the same in both directions */
     { const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode())) if (/[→←⟶⟵]/.test(t.nodeValue)) t.nodeValue = t.nodeValue.replace(/\s*[→←⟶⟵]\s*/g, ' – '); }
     node.querySelectorAll('.signs').forEach(sg => sg.replaceWith(h('section', { class: 'end2' }, sigs([...sg.children].map(d => d.textContent)))));
+    /* dates read DD-MM-YYYY like the M7 statements, and letters never touch figures */
+    { const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode())) { const v = t.nodeValue, n = spaced(v.replace(/\b(\d{4})[/-](\d{2})[/-](\d{2})\b/g, '$3-$2-$1')); if (n !== v) t.nodeValue = n; } }
     const title = (node.querySelector('.lh2-title') || {}).textContent || fileTitle;
     return print(fileTitle, node, { paper: 'auto', footer: { start: footStart(title) } });
   }

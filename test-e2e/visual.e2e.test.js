@@ -36,6 +36,11 @@ const GALLERY = (theme) => `<!doctype html><html lang="ar" dir="rtl" data-theme=
   <tr><td>2026/11/03</td><td><span class="struck">بيع</span></td><td class="num"><span class="struck">5,000</span></td><td class="num"></td><td><span class="pill bad-pill">ملغى</span></td></tr></tbody>
   <tfoot><tr><td colspan="2">الإجمالي</td><td class="num">109,375</td><td class="num">96,538</td><td></td></tr></tfoot></table></div></section>
 <div class="tabs" role="tablist"><button role="tab" aria-selected="true">اليوم</button><button role="tab">الشهر</button><button role="tab">السنة</button></div>
+<nav class="crumbs" aria-label="مسار التنقل"><span>التشغيل</span><span> / </span><span aria-current="page">المبيعات</span></nav>
+<div class="grid"><div class="stat"><div class="k">مبيعات اليوم</div><div class="v">4,776,944</div></div><div class="stat"><div class="k">الكمية</div><div class="v">4,050.02 لتر</div></div></div>
+<div class="note">ملاحظة: الفترة مقفلة حتى 31-10-2026</div>
+<div class="skel" style="display:grid;gap:8px"><div class="sk" style="height:24px"></div><div class="sk" style="height:60px"></div></div>
+<div class="modal" style="position:static;animation:none;padding:16px"><div class="card" style="animation:none"><h2>إلغاء السند</h2><input placeholder="السبب"><div class="row"><button class="btn">تأكيد</button><button class="btn ghost">إلغاء</button></div></div></div>
 </main>
 <div class="toast" style="position:static"><span>حُفظ السند</span></div>
 </body></html>`;

@@ -176,17 +176,18 @@ test('staff & payroll screen: add an employee, give an advance, post the month, 
   await page.waitForFunction((n) => document.body.textContent.includes(n), name, { timeout: 15000 });
   const emp = db.prepare('SELECT * FROM employees WHERE name=?').get(name); assert.ok(emp, 'saved');
   /* advance from the bank (no shift needed) */
-  await page.evaluate((id) => { window.FP.S.empTab = 'moves'; window.FP.S.empMoveFor = id; window.FP.render(); }, emp.id);
-  await page.waitForSelector('#mvAmt');
+  // the old screen stays a frame longer while the page changes (View Transitions): wait for the NEW main, not the old one
+  await page.evaluate((id) => { const m = document.getElementById('main'); if (m) m.id = 'old-main'; window.FP.S.empTab = 'moves'; window.FP.S.empMoveFor = id; window.FP.render(); }, emp.id);
+  await page.waitForSelector('main#main #mvAmt');
   await page.fill('#mvAmt', '50000'); await page.selectOption('#mvMethod', 'bank');
   await page.evaluate(() => document.getElementById('mvAmt').closest('form').requestSubmit());
   await page.waitForFunction(() => document.querySelectorAll('main table tbody tr').length > 0, null, { timeout: 15000 });
   /* the month: only the new employee is changed by this test; post the draft as proposed */
-  await page.evaluate(() => { window.FP.S.empTab = 'run'; window.FP.render(); });
-  await page.waitForSelector('main form button[type=submit]', { timeout: 15000 }).catch(() => {});
+  await page.evaluate(() => { const m = document.getElementById('main'); if (m) m.id = 'old-main'; window.FP.S.empTab = 'run'; window.FP.render(); });
+  await page.waitForSelector('main#main form button[type=submit]', { timeout: 15000 }).catch(() => {});
   const posted = db.prepare("SELECT 1 FROM payroll_runs WHERE station_id=? AND voided_at IS NULL AND month=?").get(emp.station_id, new Date().toISOString().slice(0, 7));
   if (!posted) {
-    await page.evaluate(() => document.querySelector('main form').requestSubmit());
+    await page.evaluate(() => document.querySelector('main#main form').requestSubmit());
     await page.waitForFunction(() => /\b(payroll|مسير)/i.test(document.body.textContent), null, { timeout: 15000 });
     await page.waitForTimeout(800);
   }
@@ -197,8 +198,8 @@ test('staff & payroll screen: add an employee, give an advance, post the month, 
   assert.equal(line.recovered, 50000 * unit, 'the advance is deducted');
   assert.equal(line.net, 250000 * unit);
   /* pay the salary from the bank: the amount field fills itself with what is owed */
-  await page.evaluate((id) => { window.FP.S.empTab = 'moves'; window.FP.S.empMoveFor = id; window.FP.render(); }, emp.id);
-  await page.waitForSelector('#mvKind');
+  await page.evaluate((id) => { const m = document.getElementById('main'); if (m) m.id = 'old-main'; window.FP.S.empTab = 'moves'; window.FP.S.empMoveFor = id; window.FP.render(); }, emp.id);
+  await page.waitForSelector('main#main #mvKind');
   await page.selectOption('#mvKind', 'salary_pay'); await page.selectOption('#mvMethod', 'bank');
   assert.equal(await page.inputValue('#mvAmt'), '250000', 'prefilled with the salary owed');
   await page.evaluate(() => document.getElementById('mvAmt').closest('form').requestSubmit());
@@ -206,9 +207,9 @@ test('staff & payroll screen: add an employee, give an advance, post the month, 
   const paid = db.prepare("SELECT amount FROM employee_moves WHERE employee_id=? AND kind='salary_pay' AND voided_at IS NULL").get(emp.id);
   assert.equal(paid && paid.amount, 250000 * unit, 'salary paid once, exact amount');
   /* statement shows the balance the server computes */
-  await page.evaluate((id) => { window.FP.S.empTab = 'stmt'; window.FP.S.empStmtId = id; window.FP.render(); }, emp.id);
-  await page.waitForSelector('main table', { timeout: 15000 });
-  const closing = await page.$$eval('main table tbody tr', (r) => r[r.length - 1].textContent);
+  await page.evaluate((id) => { const m = document.getElementById('main'); if (m) m.id = 'old-main'; window.FP.S.empTab = 'stmt'; window.FP.S.empStmtId = id; window.FP.render(); }, emp.id);
+  await page.waitForSelector('main#main table', { timeout: 15000 });
+  const closing = await page.$$eval('main#main table tbody tr', (r) => r[r.length - 1].textContent);
   assert.match(closing, /^\D*0([.,]0+)?\D*$/, 'closing balance 0 after advance, payroll and payment: ' + closing);
   assert.deepEqual(errors, []);
   await ctx.close();

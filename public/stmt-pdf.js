@@ -7,9 +7,9 @@
      summary:[{k,v,main?}], cols:[{k,w,num?}], rows:[[cells]], total:[cells], words, note, stamp } */
 (function () {
   const W = 1240, H = 1754, M = 64;                     // A4 at 150 dpi, page margin
-  const C = { green: '#0b5a44', gold: '#c9a043', ink: '#151a18', muted: '#5d6662', line: '#c9d5cf', zebra: '#f3f7f5', soft: '#fbf3dc', white: '#ffffff' };
+  const C = { green: '#0a4d3c', gold: '#b08d3c', ink: '#14201c', muted: '#59635e', line: '#c9cfc9', zebra: '#f7f5ef', soft: '#f5eedd', white: '#ffffff' };   // the printed palette (print.css #print.p2, ADR-43)
   const FONT = "'FP Sans','FP Sans Open',sans-serif";   // the app's own face (public/print.css, ADR-43): Arial where the machine has it
-  const f = (px, w) => `${w || 600} ${px}px ${FONT}`;
+  const f = (px, w) => `${w || 700} ${px}px ${FONT}`;   // bold, as the M7 statements
 
   function fit(ctx, text, max) {                        // shorten with … until it fits the column
     text = String(text ?? ''); if (ctx.measureText(text).width <= max) return text;
