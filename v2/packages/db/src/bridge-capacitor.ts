@@ -19,7 +19,11 @@ export function capacitorBridge(db: CapDb): SqliteBridge {
         throw e;
       }
       const c = r.changes || {};
-      return { rows: c.values || [], changes: c.changes || 0, lastId: c.lastId || 0 };
+      let rows = c.values || [];
+      /* Some Android builds of the plugin run `INSERT … RETURNING id` but hand back no rows (the core then fails with «no result»).
+         The row's id is the plugin's lastId: the core only ever asks for `returning id` on a single-row insert. */
+      if (reader && (!rows.length || rows[0].id === undefined) && (c.changes || 0) > 0 && c.lastId && /^\s*insert\b/i.test(sql) && /\breturning\s+"?id"?\s*;?\s*$/i.test(sql)) rows = [{ id: c.lastId }];
+      return { rows, changes: c.changes || 0, lastId: c.lastId || 0 };
     },
     close: () => db.close()
   };
