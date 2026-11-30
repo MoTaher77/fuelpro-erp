@@ -10,7 +10,7 @@ export function localBackend(open: () => Promise<Ctx>, mode: 'desktop' | 'phone'
   const ua = mode === 'desktop' ? 'FuelPro desktop' : 'FuelPro phone';
   // errors cross into the UI as plain objects, exactly as the server edition sends them
   const wrap = async <T>(f: () => Promise<T>): Promise<T> => {
-    try { return await f(); } catch (e) { const { status, body } = api.errorBody(e); if (status === 500) console.error(e); throw { status, ...body.error }; }
+    try { return await f(); } catch (e) { const { status, body } = api.errorBody(e); if (status === 500) { console.error(e); /* local editions only: the person is on their own device, so show the cause instead of the bare «Unexpected error» */ throw { status, ...body.error, message: `${body.error.message}: ${e instanceof Error ? e.message : String(e)}` }; } throw { status, ...body.error }; }
   };
   return {
     mode,
