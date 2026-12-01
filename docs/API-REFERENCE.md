@@ -239,7 +239,10 @@ Generated from `src/server.js` on 2026-11-23 (124 routes). VERIFIED route list; 
 ### station: sales-register
 | Method | Path | Handler | |
 |---|---|---|---|
-| GET | `/api/stations/:sid/sales-register` | books.js salesRegister |  |
+| GET | `/api/stations/:sid/sales-register` | books.js salesRegister | from, to, fuel_id, customer_id, pay_type, q, user_id, price_e4 (0.48) → bills, totals, by_fuel, users, prices |
+| GET | `/api/stations/:sid/reports/voided` | review-reports.js voidedDocuments | from, to (0.48, G-11) |
+| GET | `/api/stations/:sid/reports/customer-fuel` | review-reports.js customerFuel | from, to (0.48, G-12) |
+| GET | `/api/accounting/dormant` | review-reports.js dormantAccounts | since, station_id (0.48, G-17) |
 | GET | `/api/stations/:sid/sales-register/:bill` | books.js salesBill |  |
 
 ### station: purchases

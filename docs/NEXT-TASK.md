@@ -1,5 +1,10 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-01 — 0.48.0 review reports + filters (owner: «complete the whole system»)
+- Done (no owner decision needed): G-11, G-12, G-17, G-10, G-06. Plan for the rest, in batches:
+  - **Batch 2 (no decision):** G-08 batch statements, G-13 monthly stock valuation (comparison only), G-15 FX rate limits (warning), G-16 chart rules (warning), G-09 group statement + search, G-20 customer card fields.
+  - **Batch 3 (needs the owner):** G-18/G-19 per-user permissions (security model), G-04 drafts for the daily posting, G-07 journal templates / recurring vouchers, G-21 attachments (storage size, backups).
+
 ## 2026-12-01 — 0.47.0 month-end close cycle (ADR-46)
 - Done: see CHANGELOG 0.47.0, ACCOUNTING-RULES §17. **Owner after merge:** `sudo fuelpro-update` (migration v22: one table + one column), then «الإقفال الشهري» → «بدء دورة الإقفال» → August 2026. On a snapshot copy August shows only the warning «صندوق سالب» ×2 (KI-06).
 - Note: the lock can no longer be set to a day inside a month (whole months only, owner's design).

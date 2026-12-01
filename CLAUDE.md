@@ -18,7 +18,7 @@ In real use at **محطة التميز** with one year of data imported from the
 
 ## 3. Stack (verified)
 Node.js ≥ 22.5, built-in `node:sqlite` (WAL). **Libraries are allowed (owner, 2026-11-23, ADR-22)** but the SQLite mode must keep running with nothing installed: the runtime dependency `pg` (PostgreSQL, Phase 2) is `require`d lazily, only when a PostgreSQL URL is configured. Dev tools (`npm ci`): `eslint`, `sql.js` (pinned 1.10.3 = the page engine), `playwright`, `typescript` (type check only, no build). Plain HTTP server `src/server.js`
-(168 routes). Front end: vanilla JS SPA in `public/` (no framework, no build step), PWA service worker.
+(171 routes). Front end: vanilla JS SPA in `public/` (no framework, no build step), PWA service worker.
 Schema migrations in `src/db.js` (`PRAGMA user_version`, currently 22 = month-end close cycle (`period_closes`, `orgs.close_start`; `src/close.js`); 21 = `sales.paper_no` (paper invoice number, G-02); 20 = meter readings + daily posting (`meter_readings`, `meter_reading_lines`, `daily_postings`, `pumps.machine_no/counter_no`, `sales.posting_id`); `openDb` also runs `PRAGMA optimize`).
 Front end stays vanilla JS, no framework/build (ADR-24); SQLite stays the engine, PostgreSQL = Phase 2 (ADR-25). Speed work: `docs/PERFORMANCE.md`.
 
