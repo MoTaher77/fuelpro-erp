@@ -330,7 +330,14 @@ function correctMeter(db, user, sid, pid, b) {
 function listCustomers(db, user, sid) {
   station(db, user, sid);
   const bal = partyBalances(db, 'customer', sid);
-  return db.prepare('SELECT id,name,phone,credit_limit,terms_days,opening_balance,ref FROM customers WHERE station_id=? AND active=1 ORDER BY name').all(sid).map(c => ({ ...c, balance: bal.get(c.id) || 0 }));
+  return db.prepare('SELECT id,name,phone,credit_limit,terms_days,opening_balance,ref,kind,region,tax_no,note FROM customers WHERE station_id=? AND active=1 ORDER BY name').all(sid).map(c => ({ ...c, balance: bal.get(c.id) || 0 }));
+}
+/** G-20: the old system's customer card fields, all optional text: kind (company, person, government…), region, tax number, notes. */
+const CARD = { kind: 40, region: 60, tax_no: 30, note: 300 };
+function customerCard(b, cur) {
+  const out = {};
+  for (const [k, max] of Object.entries(CARD)) out[k] = b[k] === undefined ? (cur ? cur[k] : null) : (V.str(b[k], k, { max, optional: true }) || null);
+  return out;
 }
 function createCustomer(db, user, sid, b) {
   need(user, 'customer.create'); const st = station(db, user, sid); V.obj(b, 'body');
@@ -340,8 +347,9 @@ function createCustomer(db, user, sid, b) {
   if (limit && !auth.can(user.role, 'customer.edit')) throw forbidden('Only a manager or accountant can set a credit limit');
   const date = tzToday(st.timezone);
   return tx(db, () => {
-    const id = Number(db.prepare('INSERT INTO customers(station_id,name,phone,credit_limit,terms_days,opening_balance,created_on) VALUES(?,?,?,?,?,?,?)')
-      .run(sid, V.str(b.name, 'name', { max: 120 }), V.str(b.phone, 'phone', { max: 40, optional: true }) || null, limit, terms, opening, date).lastInsertRowid);
+    const card = customerCard(b, null);
+    const id = Number(db.prepare('INSERT INTO customers(station_id,name,phone,credit_limit,terms_days,opening_balance,created_on,kind,region,tax_no,note) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+      .run(sid, V.str(b.name, 'name', { max: 120 }), V.str(b.phone, 'phone', { max: 40, optional: true }) || null, limit, terms, opening, date, card.kind, card.region, card.tax_no, card.note).lastInsertRowid);
     if (opening) L.post(db, { org_id: user.org_id, station_id: sid, date, source: 'customer_opening', source_id: id, user_id: user.id, memo: 'Customer opening balance',
       lines: [{ a: 'ar', dr: Math.max(opening, 0), cr: Math.max(-opening, 0), party_type: 'customer', party_id: id }, { a: 'capital', dr: Math.max(-opening, 0), cr: Math.max(opening, 0) }] });
     audit(db, user, sid, 'customer.create', 'customer', id, { opening_balance: opening, credit_limit: limit }); return { id };
@@ -792,5 +800,5 @@ function resetPassword(db, input, ip) {
   });
 }
 
-module.exports = { openShift, customerBalance, partyBalances, beforeDate, scoped, need, audit, tzToday, addDays, resolveDate, pageArgs, voidRow, forgotPassword, resetPassword, twoFactorSetup, twoFactorEnable, twoFactorDisable, twoFactorNewCodes, recoveryLeft, statement, exportSales, changePassword, registerOrg, login, listUsers, createUser, updateUser, listStations, createStation, updateStation, station, listFuels, createFuel, updateFuelPrice, listTanks, createTank, listPumps, createPump, updatePump, correctMeter, saleMoney, bookSale, assertPaperNo, assertNoPendingReadings, MAX_SALE_ML,
+module.exports = { openShift, customerBalance, partyBalances, beforeDate, scoped, need, audit, tzToday, addDays, resolveDate, pageArgs, voidRow, forgotPassword, resetPassword, twoFactorSetup, twoFactorEnable, twoFactorDisable, twoFactorNewCodes, recoveryLeft, statement, exportSales, changePassword, registerOrg, login, listUsers, createUser, updateUser, listStations, createStation, updateStation, station, listFuels, createFuel, updateFuelPrice, listTanks, createTank, listPumps, createPump, updatePump, correctMeter, saleMoney, bookSale, assertPaperNo, customerCard, assertNoPendingReadings, MAX_SALE_ML,
   listCustomers, createCustomer, createSale, voidSale, listSales, createDelivery, voidDelivery, listDeliveries, createAdjustment, createExpense, voidExpense, listExpenses, createPayment, voidPayment, dashboard, summary, auditLog, logout, signOutUser, loginHistory };

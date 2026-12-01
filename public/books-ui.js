@@ -159,7 +159,8 @@
       const par = sel('naPar', [['', '— ' + T('rootLevel') + ' —'], ...groups.map(g => [g.id, acctName(g)])], ''), isG = h('input', { type: 'checkbox', id: 'naGrp' }), bx = sel('naBox', [['', T('none')], ['cash', T('cashBox')], ['bank', T('bankBox')]], '');
       const curList = await api('GET', '/api/currencies').catch(() => []); const cu = sel('naCur', [['', S.st.currency + ' (' + T('baseCur') + ')'], ...curList.map(c => [c.code, c.code + ' · ' + c.name_ar])], '');
       par.onchange = () => { const g = groups.find(x => String(x.id) === par.value); if (g) { t.value = g.type; if (!c.value) { const sib = rows.filter(x => x.parent_id === g.id).map(x => x.code).sort().pop(); c.value = sib && /^\d+$/.test(sib) ? String(BigInt(sib) + 1n) : g.code + '01'; } } };
-      box.append(h('form', { class: 'card', onsubmit: guard(async (e) => { e.preventDefault(); await api('POST', '/api/accounts', { code: c.value, type: t.value, name_ar: ar.value, name_en: en.value || ar.value, parent_id: par.value ? +par.value : null, is_group: isG.checked, box: bx.value || null, currency: cu.value || null }); toast(T('saved')); bust(); render(); }) },
+      box.append(h('form', { class: 'card', onsubmit: guard(async (e) => { e.preventDefault(); const r = await api('POST', '/api/accounts', { code: c.value, type: t.value, name_ar: ar.value, name_en: en.value || ar.value, parent_id: par.value ? +par.value : null, is_group: isG.checked, box: bx.value || null, currency: cu.value || null });
+        toast([T('saved'), ...(r.warnings || []).map((w) => T('cw.' + w.code, { p: w.parent_code || '', t: w.parent_type ? T('ty.' + w.parent_type) : '' }))].join(' — ')); bust(); render(); })   /* G-16: saved, with the chart warnings */ },
         h('h2', null, T('addAccount')), h('div', { class: 'grid' }, field(T('parentAcct'), par), field(T('code'), c), field(T('type'), t), field(T('nameAr'), ar), field(T('nameEn'), en), field(T('boxKind'), bx), field(T('currency'), cu), h('label', { class: 'chk' }, isG, ' ', T('isGroup'))),
         h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('add')))));
     }
@@ -583,9 +584,12 @@
     const q = h('input', { type: 'search', placeholder: T('searchParty'), value: S['pl' + type] || '' });
     const sortSel = sel('plSort' + type, [['name', T('sortName')], ['bal', T('sortBal')], ['ref', T('sortRef')]], S['plSort' + type] || 'name');
     const nz = h('input', { type: 'checkbox', checked: !!S['plNz' + type] });
+    /* G-20: filter by kind and the balances per kind (customers that have a kind on their card) */
+    const kinds = cust ? [...new Set(list.map((p) => p.kind).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar')) : [];
+    const kindSel = kinds.length ? sel('plKind', [['', T('all')], ...kinds.map((k) => [k, k])], S.plKind || '') : null;
     const box = h('div');
     const owed = (p) => cust ? p.balance : p.balance;   // customers: + owes us; suppliers: + we owe
-    const filtered = () => { const t = q.value.trim(); let r = list.filter(p => (!t || p.name.includes(t) || (p.ref || '').startsWith(t) || (p.phone || '').includes(t)) && (!nz.checked || p.balance));
+    const filtered = () => { const t = q.value.trim(); let r = list.filter(p => (!t || p.name.includes(t) || (p.ref || '').startsWith(t) || (p.phone || '').includes(t)) && (!nz.checked || p.balance) && (!kindSel || !kindSel.value || p.kind === kindSel.value));
       const k = sortSel.value; r = r.slice().sort((a, b) => k === 'bal' ? owed(b) - owed(a) : k === 'ref' ? String(a.ref || '').localeCompare(String(b.ref || '')) : a.name.localeCompare(b.name, 'ar')); return r; };
     const tbl = (rows, forPrint) => { const td = rows.reduce((s, p) => s + Math.max(cust ? p.balance : -p.balance, 0), 0), tc = rows.reduce((s, p) => s + Math.max(cust ? -p.balance : p.balance, 0), 0);
       return h('div', { class: forPrint ? 'tw-print' : 'tw' }, h('table', { class: 'stmt' },
@@ -596,21 +600,27 @@
             forPrint ? null : h('td', { class: 'nowrap' }, h('button', { class: 'btn ghost sm', onclick: () => onStmt(p.id) }, T('stmt')), ' ', cd(cust ? 'customer.edit' : 'supplier.manage') ? h('button', { class: 'btn ghost sm', onclick: () => editParty(type, p) }, T('edit')) : null)); })),
         h('tfoot', null, h('tr', null, h('td', { colspan: 5 }, T('total'), ' (', rows.length, ')'), h('td', { class: 'num' }, nf(td)), h('td', { class: 'num' }, nf(tc)), forPrint ? null : h('td', null, h('b', null, T('net'), ': ', nf(Math.abs(td - tc)), ' ', td >= tc ? T('natDr') : T('natCr')))))));
     };
-    const draw = () => { S['pl' + type] = q.value; S['plSort' + type] = sortSel.value; S['plNz' + type] = nz.checked; box.replaceChildren(tbl(filtered(), false)); };
-    q.addEventListener('input', draw); sortSel.onchange = draw; nz.onchange = draw;
+    const byKind = (rows) => { if (!kinds.length) return null; const m = new Map(); for (const p of rows) { const k = p.kind || T('custNoKind'); m.set(k, (m.get(k) || 0) + p.balance); }
+      return h('p', { class: 'hint' }, T('custByKind'), ': ', [...m].flatMap(([k, v], i) => [i ? ' · ' : '', k, ' ', h('b', null, nf(v))])); };
+    const draw = () => { S['pl' + type] = q.value; S['plSort' + type] = sortSel.value; S['plNz' + type] = nz.checked; if (kindSel) S.plKind = kindSel.value; const r = filtered(); box.replaceChildren(byKind(r) || '', tbl(r, false)); };
+    q.addEventListener('input', draw); sortSel.onchange = draw; nz.onchange = draw; if (kindSel) kindSel.onchange = draw;
     const doPrint = async () => { if (!S.brand) await loadBrand(); const title = T(cust ? 'custBalances' : 'suppBalances');
-      printDoc(`${title} ${todayIso()}`, h('div', { class: 'a4' }, letterhead(title, T('asOf') + ' ' + todayIso().replace(/-/g, '/')), tbl(filtered(), true), h('div', { class: 'signs' }, h('div', null, T('accountantSig')), h('div', null, T('managerSig')), h('div')), printFooter())); };
+      printDoc(`${title} ${todayIso()}`, h('div', { class: 'a4' }, letterhead(title, T('asOf') + ' ' + todayIso().replace(/-/g, '/')), byKind(filtered()) || '', tbl(filtered(), true), h('div', { class: 'signs' }, h('div', null, T('accountantSig')), h('div', null, T('managerSig')), h('div')), printFooter())); };
     draw();
-    return sec(T(cust ? 'cust' : 'supp'), h('div', { class: 'row' }, field(T('search'), q), field(T('sortBy'), sortSel), h('label', { class: 'chk' }, nz, ' ', T('onlyNonZero')),
+    return sec(T(cust ? 'cust' : 'supp'), h('div', { class: 'row' }, field(T('search'), q), field(T('sortBy'), sortSel), kindSel ? field(T('custKind'), kindSel) : null, h('label', { class: 'chk' }, nz, ' ', T('onlyNonZero')),
       h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T(cust ? 'custBalances' : 'suppBalances'))), box);
   };
   function editParty(type, p) {
     const cust = type === 'customer';
     const n = h('input', { value: p.name }), ph = h('input', { value: p.phone || '', dir: 'ltr' }), cl = h('input', { inputmode: 'decimal', value: p.credit_limit ? String(p.credit_limit / 10 ** dec()) : '' }), tm = h('input', { inputmode: 'numeric', value: String(p.terms_days ?? 30) });
+    /* G-20: the customer card of the old system (kind offers the kinds already used) */
+    const kl = 'dlKind' + Math.random().toString(36).slice(2), kinds = [...new Set((S.customers || []).map((c) => c.kind).filter(Boolean))];
+    const kd = h('input', { value: p.kind || '', list: kl, maxlength: 40 }), rg = h('input', { value: p.region || '', maxlength: 60 }), tx = h('input', { value: p.tax_no || '', dir: 'ltr', maxlength: 30 }), nt = h('textarea', { rows: 2, maxlength: 300 }, p.note || '');
     const m = modal(T('edit') + ': ' + p.name, h('form', { onsubmit: guard(async (e) => { e.preventDefault();
-      const body = { name: n.value, phone: ph.value, terms_days: +tm.value || 0 }; if (cust) body.credit_limit = cl.value.trim() ? num(cl.value, (v) => parseDec(v, dec())) : 0;
+      const body = { name: n.value, phone: ph.value, terms_days: +tm.value || 0 }; if (cust) Object.assign(body, { credit_limit: cl.value.trim() ? num(cl.value, (v) => parseDec(v, dec())) : 0, kind: kd.value, region: rg.value, tax_no: tx.value, note: nt.value });
       await api('PATCH', sp(`/${cust ? 'customers' : 'suppliers'}/${p.id}`), body); m.remove(); toast(T('saved')); await F.refresh(); }) },
-      h('div', { class: 'grid' }, field(T('name'), n), field(T('phone'), ph), cust ? field(T('creditLimit'), cl) : null, field(T('termsDays'), tm)),
+      h('div', { class: 'grid' }, field(T('name'), n), field(T('phone'), ph), cust ? field(T('creditLimit'), cl) : null, field(T('termsDays'), tm),
+        cust ? [field(T('custKind'), kd), field(T('custRegion'), rg), field(T('custTaxNo'), tx), field(T('custNote'), nt), h('datalist', { id: kl }, kinds.map((k) => h('option', { value: k })))] : null),
       h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save')))));
   }
 
@@ -841,10 +851,18 @@
     const curs = await api('GET', '/api/currencies');
     const base = S.st.currency;
     main.append(h('div', { class: 'grid' }, stat(T('baseCur'), base), ...curs.map(c => h('div', { class: 'stat price-card' }, h('div', { class: 'k' }, c.name_ar, ' · ', c.code),
-      h('div', { class: 'v' }, c.rate_e6 ? String(c.rate_e6 / 1e6) : '—', h('small', null, ' ', base, ' / 1 ', c.code)), h('div', { class: 'muted small' }, c.rate_date ? T('since') + ' ' + fdate(c.rate_date) : T('noRate'))))));
+      h('div', { class: 'v' }, c.rate_e6 ? String(c.rate_e6 / 1e6) : '—', h('small', null, ' ', base, ' / 1 ', c.code)), h('div', { class: 'muted small' }, c.rate_date ? T('since') + ' ' + fdate(c.rate_date) : T('noRate'), c.min_rate_e6 || c.max_rate_e6 ? [' · ', T('rateRange', { lo: c.min_rate_e6 ? String(c.min_rate_e6 / 1e6) : '—', hi: c.max_rate_e6 ? String(c.max_rate_e6 / 1e6) : '—' })] : null)))));
     if (cd('config.edit') && curs.length) {
       const cc = sel('rtCur', curs.map(c => [c.code, c.code + ' · ' + c.name_ar])), rv = h('input', { inputmode: 'decimal' }), rd = dateIn('rtDate', todayIso());
-      main.append(h('form', { class: 'card', onsubmit: guard(async (e) => { e.preventDefault(); await api('POST', '/api/currencies/rates', { code: cc.value, rate_e6: Math.round(Number(rv.value) * 1e6), date: rd.value }); toast(T('saved')); render(); }) },
+      /* G-15: a rate outside the currency's accepted range asks before it is saved */
+      const sendRate = (anyway) => api('POST', '/api/currencies/rates', { code: cc.value, rate_e6: Math.round(Number(rv.value) * 1e6), date: rd.value, ...(anyway ? { allow_out_of_range: true } : {}) });
+      main.append(h('form', { class: 'card', onsubmit: guard(async (e) => { e.preventDefault();
+        try { await sendRate(false); } catch (er) {
+          if (er.code !== 'RATE_OUT_OF_RANGE') throw er; const d = er.details || {}, show = (v) => (v ? String(v / 1e6) : '—');
+          if (!confirm(T('rateOutQ', { r: show(d.rate_e6), lo: show(d.min_rate_e6), hi: show(d.max_rate_e6) }))) return;
+          await sendRate(true);
+        }
+        toast(T('saved')); render(); }) },
         h('h2', null, T('setRate')), h('div', { class: 'grid' }, field(T('currency'), cc), field(T('rateLbl') + ' (' + base + ')', rv), field(T('date'), rd)), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save')))));
     }
     /* revaluation */
@@ -861,8 +879,10 @@
       c.accounts.length ? h('p', { class: 'muted small' }, T('fcAccounts'), ': ', c.accounts.map(a => a.code + ' ' + nm(a)).join('، ')) : null))));
     if (cd('config.edit')) {
       const code = h('input', { maxlength: 3, placeholder: 'USD', dir: 'ltr' }), na = h('input'), ne = h('input', { dir: 'ltr' }), rt = h('input', { inputmode: 'decimal' });
-      main.append(h('form', { class: 'card', onsubmit: guard(async (e) => { e.preventDefault(); await api('POST', '/api/currencies', { code: code.value, name_ar: na.value, name_en: ne.value || na.value, ...(rt.value ? { rate_e6: Math.round(Number(rt.value) * 1e6) } : {}) }); toast(T('saved')); render(); }) },
-        h('h2', null, T('addCurrency')), h('div', { class: 'grid' }, field(T('code'), code), field(T('nameAr'), na), field(T('nameEn'), ne), field(T('rateLbl') + ' (' + base + ')', rt)), h('p', { class: 'hint' }, T('curHelp')),
+      const lo = h('input', { inputmode: 'decimal' }), hi = h('input', { inputmode: 'decimal' });   // G-15: accepted range (empty = no limit)
+      const e6 = (v) => (v.value.trim() ? Math.round(Number(v.value) * 1e6) : null);
+      main.append(h('form', { class: 'card', onsubmit: guard(async (e) => { e.preventDefault(); await api('POST', '/api/currencies', { code: code.value, name_ar: na.value, name_en: ne.value || na.value, ...(rt.value ? { rate_e6: Math.round(Number(rt.value) * 1e6) } : {}), min_rate_e6: e6(lo), max_rate_e6: e6(hi) }); toast(T('saved')); render(); }) },
+        h('h2', null, T('addCurrency')), h('div', { class: 'grid' }, field(T('code'), code), field(T('nameAr'), na), field(T('nameEn'), ne), field(T('rateLbl') + ' (' + base + ')', rt), field(T('rateMin'), lo), field(T('rateMax'), hi)), h('p', { class: 'hint' }, T('curHelp')),
         h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('add')))));
     }
     await runRv();

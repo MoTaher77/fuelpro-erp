@@ -351,6 +351,8 @@ function updateCustomer(db, user, sid, id, b) {
       b.name === undefined ? c.name : V.str(b.name, 'name', { max: 120 }), b.phone === undefined ? c.phone : (V.str(b.phone, 'phone', { max: 40, optional: true }) || null),
       b.credit_limit === undefined ? c.credit_limit : V.int(b.credit_limit, 'credit_limit', { min: 0, max: 10 ** 13 }),
       b.terms_days === undefined ? c.terms_days : V.int(b.terms_days, 'terms_days', { min: 0, max: 365 }), b.active === undefined ? c.active : (V.bool(b.active) ? 1 : 0), id);
+    const card = S.customerCard(b, c);   // G-20
+    db.prepare('UPDATE customers SET kind=?, region=?, tax_no=?, note=? WHERE id=?').run(card.kind, card.region, card.tax_no, card.note, id);
     audit(db, user, sid, 'customer.update', 'customer', id, { fields: Object.keys(b) }); return { ok: true };
   });
 }

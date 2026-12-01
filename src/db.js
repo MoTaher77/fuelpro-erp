@@ -511,7 +511,17 @@ CREATE TABLE period_closes(
 );
 CREATE UNIQUE INDEX period_closes_one ON period_closes(org_id, month) WHERE status='closed';
 CREATE INDEX period_closes_org ON period_closes(org_id, month);
-`, after: closesFromLock }
+`, after: closesFromLock },
+/* v23 (0.50.0): the old system's customer card fields (G-20: kind, region, tax number, notes) and an accepted range for each
+   currency's rate (G-15: a rate outside it is a warning the user may override). */
+`
+ALTER TABLE customers ADD COLUMN kind TEXT;
+ALTER TABLE customers ADD COLUMN region TEXT;
+ALTER TABLE customers ADD COLUMN tax_no TEXT;
+ALTER TABLE customers ADD COLUMN note TEXT;
+ALTER TABLE currencies ADD COLUMN min_rate_e6 INTEGER CHECK(min_rate_e6 IS NULL OR min_rate_e6>0);
+ALTER TABLE currencies ADD COLUMN max_rate_e6 INTEGER CHECK(max_rate_e6 IS NULL OR max_rate_e6>0);
+`
 ];
 
 /** v22: an organisation that already has a lock gets one «before the cycle» row per whole month up to it (from its first journal);

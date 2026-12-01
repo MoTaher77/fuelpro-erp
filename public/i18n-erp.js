@@ -701,5 +701,27 @@ window.FP_I18N = {
   'auk.category': ['البند', 'category', 'catégorie'],
   'auk.method': ['طريقة الدفع', 'method', 'mode'],
   'auk.memo': ['البيان', 'memo', 'libellé'],
-  'auk.counterpart': ['الطرف المقابل', 'counterpart', 'contrepartie']
+  'auk.counterpart': ['الطرف المقابل', 'counterpart', 'contrepartie'],
+  /* 0.50 chart warnings (G-16) */
+  'cw.CODE_NOT_UNDER_PARENT': ['تنبيه: رقم الحساب لا يبدأ برقم مجموعته {p}', 'Note: the code does not start with its group\'s code {p}', 'Attention : le code ne commence pas par celui de son groupe {p}'],
+  'cw.TYPE_NOT_PARENT': ['تنبيه: نوع الحساب يختلف عن نوع مجموعته ({t})', 'Note: the type differs from its group\'s ({t})', 'Attention : le type diffère de celui du groupe ({t})'],
+  /* 0.50 customer card (G-20), currency rate range (G-15) */
+  custKind: ['نوع العميل', 'Customer kind', 'Type de client'],
+  custRegion: ['المنطقة', 'Region', 'Région'],
+  custTaxNo: ['الرقم الضريبي', 'Tax number', 'N° fiscal'],
+  custNote: ['ملاحظات', 'Notes', 'Notes'],
+  custByKind: ['الأرصدة حسب النوع', 'Balances by kind', 'Soldes par type'],
+  custNoKind: ['بلا نوع', 'No kind', 'Sans type'],
+  rateMin: ['أدنى سعر مقبول', 'Lowest accepted rate', 'Taux minimum accepté'],
+  rateMax: ['أعلى سعر مقبول', 'Highest accepted rate', 'Taux maximum accepté'],
+  rateRange: ['المقبول: {lo} – {hi}', 'accepted: {lo} – {hi}', 'accepté : {lo} – {hi}'],
+  rateOutQ: ['السعر {r} خارج المدى المقبول لهذه العملة ({lo} – {hi}). حفظ رغم ذلك؟', 'The rate {r} is outside this currency\'s accepted range ({lo} – {hi}). Save anyway?', 'Le taux {r} est hors de la plage acceptée ({lo} – {hi}). Enregistrer quand même ?'],
+  'err.RATE_OUT_OF_RANGE': ['السعر خارج المدى المقبول للعملة', 'The rate is outside the currency\'s accepted range', 'Taux hors de la plage acceptée'],
+  'auk.out_of_range': ['خارج المدى', 'outside the range', 'hors plage'],
+  'auk.kind': ['النوع', 'kind', 'type'],
+  'auk.region': ['المنطقة', 'region', 'région'],
+  'auk.tax_no': ['الرقم الضريبي', 'tax no.', 'n° fiscal'],
+  'auk.note': ['ملاحظات', 'notes', 'notes'],
+  'auk.min_rate_e6': ['أدنى سعر', 'lowest rate', 'taux minimum'],
+  'auk.max_rate_e6': ['أعلى سعر', 'highest rate', 'taux maximum']
 };

@@ -285,14 +285,14 @@ test('migration v21: paper numbers typed in daily postings move to paper_no; imp
     const sale = (pay) => S.createSale(db, u, sid, { client_id: cid(), pump_id: pump, quantity_ml: L(1), pay_type: pay, ...(pay === 'credit' ? { customer_id: cust } : {}) }).id;
     const posted = sale('credit'), imported = sale('credit'), cash = sale('cash');
     /* back to schema 20 (no paper_no), with what 0.44 and the importer wrote into bill */
-    db.exec('DROP INDEX sales_paper_no; ALTER TABLE sales DROP COLUMN paper_no; DROP TABLE period_closes; ALTER TABLE orgs DROP COLUMN close_start; PRAGMA user_version=20');
+    db.exec('ALTER TABLE customers DROP COLUMN kind; ALTER TABLE customers DROP COLUMN region; ALTER TABLE customers DROP COLUMN tax_no; ALTER TABLE customers DROP COLUMN note; ALTER TABLE currencies DROP COLUMN min_rate_e6; ALTER TABLE currencies DROP COLUMN max_rate_e6; DROP INDEX sales_paper_no; ALTER TABLE sales DROP COLUMN paper_no; DROP TABLE period_closes; ALTER TABLE orgs DROP COLUMN close_start; PRAGMA user_version=20');
     const pid = db.prepare(`INSERT INTO daily_postings(station_id,client_id,no,business_date,fuel_id,price_e4,user_id) VALUES(?,?,1,'2026-11-30',?,1,?)`).run(sid, 'p-v21', fuel, u.id).lastInsertRowid;
     db.prepare('UPDATE sales SET posting_id=?, bill=? WHERE id=?').run(pid, '42110', posted);
     db.prepare('UPDATE sales SET bill=? WHERE id=?').run('952', imported);
     db.prepare('UPDATE sales SET posting_id=?, bill=? WHERE id=?').run(pid, 'X', cash);
     db.close();
     db = openDb(f);
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 22);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, require('../src/db').MIGRATIONS.length);
     const got = (id) => db.prepare('SELECT bill, paper_no FROM sales WHERE id=?').get(id);
     assert.deepEqual({ ...got(posted) }, { bill: '42110', paper_no: '42110' });
     assert.deepEqual({ ...got(imported) }, { bill: '952', paper_no: null });

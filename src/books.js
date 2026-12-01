@@ -63,6 +63,15 @@ function validParent(db, orgId, pid, selfId) {
   for (let n = p, i = 0; n && i < 30; n = n.parent_id ? db.prepare('SELECT * FROM accounts WHERE id=?').get(n.parent_id) : null, i++) if (n.id === selfId) throw bad('PARENT_CYCLE', 'An account cannot be placed under itself');
   return p.id;
 }
+/** G-16, as the old system's chart rules, but as warnings (an imported chart mixes numbering schemes): a child's code starts
+    with its group's code, and an account keeps its group's type. */
+function chartWarnings(db, parentId, code, type) {
+  if (!parentId) return [];
+  const p = db.prepare('SELECT code, type FROM accounts WHERE id=?').get(parentId), w = [];
+  if (!code.startsWith(p.code)) w.push({ code: 'CODE_NOT_UNDER_PARENT', parent_code: p.code });
+  if (type !== p.type) w.push({ code: 'TYPE_NOT_PARENT', parent_type: p.type });
+  return w;
+}
 function createAccount(db, user, b) {
   need(user, 'account.edit'); V.obj(b, 'body');
   const code = V.str(b.code, 'code', { max: 12 }); if (!CODE_RE.test(code)) throw bad('VALIDATION', 'Account code must be 1 to 12 digits');
@@ -77,7 +86,7 @@ function createAccount(db, user, b) {
     if (currency && !db.prepare('SELECT 1 FROM currencies WHERE org_id=? AND code=?').get(user.org_id, currency)) throw notFound('Currency');
     const id = Number(db.prepare('INSERT INTO accounts(org_id,code,type,name_ar,name_en,parent_id,is_group,box,currency) VALUES(?,?,?,?,?,?,?,?,?)')
       .run(user.org_id, code, type, V.str(b.name_ar, 'name_ar', { max: 120 }), V.str(b.name_en || b.name_ar, 'name_en', { max: 120 }), parent, isGroup, box, currency).lastInsertRowid);
-    audit(db, user, null, 'account.create', 'account', id, { code, type, is_group: isGroup, box }); return { id };
+    audit(db, user, null, 'account.create', 'account', id, { code, type, is_group: isGroup, box }); return { id, warnings: chartWarnings(db, parent, code, type) };
   });
 }
 function updateAccount(db, user, id, b) {
@@ -98,7 +107,8 @@ function updateAccount(db, user, id, b) {
     }
     db.prepare('UPDATE accounts SET name_ar=?, name_en=?, active=?, parent_id=?, box=? WHERE id=?').run(b.name_ar === undefined ? a.name_ar : V.str(b.name_ar, 'name_ar', { max: 120 }),
       b.name_en === undefined ? a.name_en : V.str(b.name_en, 'name_en', { max: 120 }), b.active === undefined ? a.active : (V.bool(b.active) ? 1 : 0), parent, box, id);
-    audit(db, user, null, 'account.update', 'account', id, { fields: Object.keys(b) }); return { ok: true };
+    audit(db, user, null, 'account.update', 'account', id, { fields: Object.keys(b) });
+    return { ok: true, warnings: b.parent_id !== undefined && parent !== a.parent_id ? chartWarnings(db, parent, a.code, a.type) : [] };   // moved under another group
   });
 }
 
@@ -310,21 +320,34 @@ function listCurrencies(db, user) {
 function saveCurrency(db, user, b) {
   need(user, 'config.edit'); V.obj(b, 'body');
   const code = V.str(b.code, 'code', { min: 3, max: 3 }).toUpperCase(); if (!/^[A-Z]{3}$/.test(code)) throw bad('VALIDATION', 'Currency code must be 3 letters');
+  /* G-15: the accepted range of the rate — left out = kept as it is, null or '' = no limit */
+  const lim = (k) => (b[k] === null || b[k] === '' ? null : V.int(b[k], k, { min: 1, max: 10 ** 13 }));
   return tx(db, () => {
     db.prepare(`INSERT INTO currencies(org_id,code,name_ar,name_en,decimals) VALUES(?,?,?,?,?) ON CONFLICT(org_id,code) DO UPDATE SET name_ar=excluded.name_ar, name_en=excluded.name_en, decimals=excluded.decimals`)
       .run(user.org_id, code, V.str(b.name_ar, 'name_ar', { max: 60 }), V.str(b.name_en || b.name_ar, 'name_en', { max: 60 }), V.int(b.decimals ?? 2, 'decimals', { min: 0, max: 3 }));
-    if (b.rate_e6) setRate(db, user, { code, rate_e6: b.rate_e6, date: b.date });
+    if (b.min_rate_e6 !== undefined || b.max_rate_e6 !== undefined) {
+      const cur = db.prepare('SELECT min_rate_e6, max_rate_e6 FROM currencies WHERE org_id=? AND code=?').get(user.org_id, code);
+      const min = b.min_rate_e6 === undefined ? cur.min_rate_e6 : lim('min_rate_e6'), max = b.max_rate_e6 === undefined ? cur.max_rate_e6 : lim('max_rate_e6');
+      if (min && max && min > max) throw bad('VALIDATION', 'The lowest rate must not be above the highest');
+      db.prepare('UPDATE currencies SET min_rate_e6=?, max_rate_e6=? WHERE org_id=? AND code=?').run(min, max, user.org_id, code);
+    }
+    if (b.rate_e6) setRate(db, user, { code, rate_e6: b.rate_e6, date: b.date, allow_out_of_range: b.allow_out_of_range });
     audit(db, user, null, 'currency.save', 'currency', null, { code }); return { ok: true };
   });
 }
 function setRate(db, user, b) {
   need(user, 'config.edit'); V.obj(b, 'body');
   const code = V.str(b.code, 'code', { min: 3, max: 3 }).toUpperCase();
-  if (!db.prepare('SELECT 1 FROM currencies WHERE org_id=? AND code=?').get(user.org_id, code)) throw notFound('Currency');
-  const date = V.date(b.date, 'date', { optional: true }) || new Date().toISOString().slice(0, 10), rate = V.int(b.rate_e6, 'rate_e6', { min: 1, max: 10 ** 13 });
+  const cur = db.prepare('SELECT * FROM currencies WHERE org_id=? AND code=?').get(user.org_id, code); if (!cur) throw notFound('Currency');
+  const st0 = S.listStations(db, user)[0];   // the station's date, not UTC (as KI-26)
+  const date = V.date(b.date, 'date', { optional: true }) || tzToday(st0 ? st0.timezone : 'UTC'), rate = V.int(b.rate_e6, 'rate_e6', { min: 1, max: 10 ** 13 });
+  /* G-15: a rate outside the currency's accepted range is a typing slip until the user says otherwise */
+  if (((cur.min_rate_e6 && rate < cur.min_rate_e6) || (cur.max_rate_e6 && rate > cur.max_rate_e6)) && b.allow_out_of_range !== true)
+    throw conflict('RATE_OUT_OF_RANGE', 'This rate is outside the accepted range of the currency', { code, rate_e6: rate, min_rate_e6: cur.min_rate_e6, max_rate_e6: cur.max_rate_e6 });
   return tx(db, () => {
     db.prepare('INSERT INTO exchange_rates(org_id,code,rate_date,rate_e6,user_id) VALUES(?,?,?,?,?) ON CONFLICT(org_id,code,rate_date) DO UPDATE SET rate_e6=excluded.rate_e6, user_id=excluded.user_id').run(user.org_id, code, date, rate, user.id);
-    audit(db, user, null, 'currency.rate', 'currency', null, { code, date, rate_e6: rate }); return { ok: true };
+    const outside = (cur.min_rate_e6 && rate < cur.min_rate_e6) || (cur.max_rate_e6 && rate > cur.max_rate_e6);
+    audit(db, user, null, 'currency.rate', 'currency', null, { code, date, rate_e6: rate, ...(outside ? { out_of_range: true } : {}) }); return { ok: true };
   });
 }
 /** Foreign-currency accounts: balance in the currency, book value in the base currency, and what it is worth at the rate of `date`. */
