@@ -5,7 +5,7 @@
    so closing the window never loses work and reopening it continues where the station stands. */
 (function () {
   const F = window.FP; if (!F) return;
-  const { h, T, S, api, sp, guard, toast, field, sel, modal, render, loadBase, volMl, priceE4, uLbl, parseDec, dec, cd } = F;
+  const { h, T, S, api, sp, guard, field, sel, modal, render, loadBase, volMl, priceE4, uLbl, parseDec, cd } = F;
 
   const done = () => ({ fuels: S.fuels && S.fuels.length > 0, tanks: S.tanks && S.tanks.length > 0, pumps: S.pumps && S.pumps.length > 0 });
   const needsSetup = () => { const d = done(); return !(d.fuels && d.tanks && d.pumps); };

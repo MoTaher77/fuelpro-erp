@@ -15,7 +15,7 @@ const BR = require('./bankrec');
 const PR = require('./payroll');
 const RD = require('./readings');
 const auth = require('./auth');
-const { HttpError, unauthorized, notFound } = require('./errors');
+const { HttpError, notFound } = require('./errors');
 
 const PUBLIC = path.join(__dirname, '..', 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };

@@ -72,7 +72,7 @@ function dashboard(db, user, sid, q) {
   /* every year on record: FuelPro's books, and the old system's saved results for earlier years */
   const years = [];
   const fpYears = db.prepare("SELECT DISTINCT substr(business_date,1,4) y FROM journals WHERE station_id=? AND status='posted' AND source NOT IN ('year_close') ORDER BY 1").all(sid).map(r => +r.y);
-  let oldYears = []; try { oldYears = M7.oldResults(db, user, sid, { year: 2000 }).years; } catch { oldYears = []; }
+  let oldYears; try { oldYears = M7.oldResults(db, user, sid, { year: 2000 }).years; } catch { oldYears = []; }
   for (const y of [...new Set([...oldYears, ...fpYears])].sort()) {
     if (fpYears.includes(y)) { const f = figures(db, user, sid, `${y}-01-01`, y === +today.slice(0, 4) ? today : `${y}-12-31`);
       if (f.revenue || f.net_profit) { years.push({ year: y, source: 'fuelpro', revenue: f.revenue, gross_profit: f.gross_profit, net_profit: f.net_profit, partial: y === +today.slice(0, 4) }); continue; } }

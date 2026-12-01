@@ -35,7 +35,7 @@ test('alerts: quiet when all is well, then stock, credit limit and negative-box 
   const accts = ok(await c.get('/api/accounts')); const sys = (k) => accts.find(a => a.sys === k).id;
   /* a big sale takes the tank below its minimum; a credit sale pushes a customer over his limit; a payment from an empty bank goes negative */
   ok(await c.post(`${p}/sales`, { client_id: 'al-1-' + Date.now(), pump_id: pump, quantity_ml: 5_000_000, pay_type: 'cash' }), 201);
-  const cust = ok(await c.post(`${p}/customers`, { name: 'DEMO Co', credit_limit: 1_000, terms_days: 30, opening_balance: 50_000 }), 201).id;
+  ok(await c.post(`${p}/customers`, { name: 'DEMO Co', credit_limit: 1_000, terms_days: 30, opening_balance: 50_000 }), 201);
   ok(await c.post(`${p}/vouchers`, { kind: 'payment', box_account_id: sys('bank'), lines: [{ account_id: sys('exp_rent'), amount: 5_000 }] }), 201);
   ok(await c.post(`${p}/shifts`, { float_amount: 0 }), 201);
 

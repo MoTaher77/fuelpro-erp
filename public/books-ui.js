@@ -319,18 +319,6 @@
       h('div', null, h('span', null, T('period')), h('b', null, dt(r.from), ' — ', dt(r.to))),
       h('div', null, h('span', null, T('rowsN')), h('b', null, String(shown.length))),
       h('div', { class: 'curnote' }, T('amountsIn'), ' ', S.st ? S.st.currency : ''));
-    /* the WhatsApp text: who, period, totals, the balance in words, the last movements, and how to reach the station */
-    const waStatement = () => {
-      const b = S.brand || {}, d = (x) => String(x || '').slice(0, 10).split('-').reverse().join('/'), cur = curWord();
-      const live = r.rows.filter(e => !e.voided), last = live.slice(-8);
-      const lines = [`*${b.name || (S.st && S.st.name) || 'FuelPro'}*`, `${cfg.title}: *${r.name}*${r.ref ? ' (' + r.ref + ')' : ''}`, `${T('period')}: ${d(r.from)} — ${d(r.to)}`, '',
-        `${T('openingCol')}: ${amt(r.opening)} ${natS(r.opening)}`, `${T('debit')}: ${nf(r.total_debit)}`, `${T('creditCol')}: ${nf(r.total_credit)}`,
-        `*${T('closingBal')}: ${amt(r.balance)} ${cur} ${nature(r.balance)}*`];
-      if (last.length) { lines.push('', `${T('waLast')} (${last.length}${live.length > last.length ? ' / ' + live.length : ''}):`);
-        for (const e of last) lines.push(`• ${d(e.date)} ${String(e.desc || e.kind || '').slice(0, 60)} — ${e.debit ? nf(e.debit) : '(' + nf(e.credit) + ')'}`); }
-      lines.push('', T('stmtObjection')); if (b.phones) lines.push('☎ ' + b.phones);
-      return lines.join('\n');
-    };
     /* the statement as a PDF file for WhatsApp: share sheet (phone / Windows) straight to WhatsApp,
        otherwise the file is saved and WhatsApp opens on the customer's chat to attach it */
     const sendPdf = guard(async () => {
@@ -427,7 +415,7 @@
         h('div', { class: 'p-box' }, cell(T('fromDate'), h('span', { class: 'ltr-num' }, dmy(r.from))), cell(T('toDate'), h('span', { class: 'ltr-num' }, dmy(r.to))), cell(T('employee'), S.user ? S.user.name : ''), cell(T('printedOn'), h('span', { class: 'ltr-num' }, stamp)))),
       h('div', { class: 'p-sum' }, tile(T('prevBalance'), r.opening, 'gold', true), tile(T('debit'), r.total_debit, ''), tile(T('creditCol'), r.total_credit, 'cr'), tile(T('closingBal'), r.balance, 'main', true)));
     const td = (v, cls) => h('td', { class: cls || '' }, v);
-    let qr = null; try { qr = window.QR && window.QR.svg(`FuelPro|${r.ref || ''}|${r.from}..${r.to}|BAL ${(r.balance / 10 ** dec()).toFixed(2)}|${todayIso()}`, 92); } catch { qr = null; }
+    let qr; try { qr = window.QR && window.QR.svg(`FuelPro|${r.ref || ''}|${r.from}..${r.to}|BAL ${(r.balance / 10 ** dec()).toFixed(2)}|${todayIso()}`, 92); } catch { qr = null; }
     const end = h('div', { class: 'p-end' },
       h('div', { class: 'p-words' }, h('span', null, T('closingBal'), ' (', natS(r.balance) === T('natDrS') ? T('natDr') : natS(r.balance) ? T('natCr') : '—', ')'), h('b', null, F.tafqeet(Math.abs(r.balance)))),
       h('div', { class: 'p-note' }, (S.brand && S.brand.footer) || T('stmtObjection')),

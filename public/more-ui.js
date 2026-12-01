@@ -3,7 +3,7 @@
    Uses window.FP from app.js and the print helpers from books-ui.js; the server checks every permission again. */
 (function () {
   const F = window.FP; if (!F) return;
-  const { h, T, P, S, api, sp, guard, toast, field, sel, table, sec, modal, render, cd, vol, volNum, dec, fdate, todayIso, csv, priceShow } = F;
+  const { h, T, S, api, sp, guard, toast, field, sel, sec, modal, vol, volNum, dec, fdate, todayIso, csv, priceShow } = F;
   const nf = (v) => { const d = dec(), dd = Math.min(d, S.st.disp_dec ?? d); return FPFMT.nf('en-US', { minimumFractionDigits: dd, maximumFractionDigits: dd }).format((v || 0) / 10 ** d); };
   const nf0 = (v, d = 2) => FPFMT.nf('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }).format((v || 0) / 10 ** d);
   const dateIn = (id, v) => h('input', { id, type: 'date', value: v, max: todayIso() });

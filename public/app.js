@@ -251,9 +251,7 @@ window.FPFMT = (function () {
     if (String(i.value).trim() && parseDec(i.value, 6) == null) fieldError(i, T('fe.num')); else if (i.getAttribute('aria-invalid') === 'true') clearField(i); });
   document.addEventListener('input', (e) => { const i = e.target; if (i && i.getAttribute && i.getAttribute('aria-invalid') === 'true' && (!looksNumeric(i) || !String(i.value).trim() || parseDec(i.value, 6) != null)) clearField(i);
     const fe = i && i.closest && i.closest('form, .card'); if (fe) fe.querySelectorAll(':scope .form-err').forEach(x => x.remove()); });
-  const can = (...roles) => S.user && roles.includes(S.user.role);
   const cd = (...ps) => !!S.perms && (S.perms.includes('*') || ps.some(p => S.perms.includes(p)));   // server-provided permissions (the server enforces them again)
-  const mgr = () => cd('config.edit');
   const num = (v, fn, err = 'err.BAD_NUMBER') => { const r = fn(v); if (r == null) { num.lastBad = String(v); throw new Error(T(err)); } return r; };   // lastBad: the form error box marks that field
 
   async function loadBase() {
@@ -666,7 +664,6 @@ window.FPFMT = (function () {
   function fitTable(t) {
     if (t.dataset.fit === 'off' || t.closest('.classic,.receipt') || t.querySelector('colgroup') || t.classList.contains('tree') || t.querySelector('tbody input, tbody select, tbody textarea')) return;
     const rows = [...t.rows]; if (!rows.length) return;
-    const head = t.tHead && t.tHead.rows[t.tHead.rows.length - 1];
     /* real column of every cell, honouring rowspan and colspan */
     const pos = new Map(); { const taken = []; rows.forEach((r, ri) => { let ci = 0; for (const c of r.cells) { while (taken[ri] && taken[ri][ci]) ci++; pos.set(c, ci);
       for (let dr = 0; dr < (c.rowSpan || 1); dr++) for (let dc = 0; dc < (c.colSpan || 1); dc++) { (taken[ri + dr] ||= [])[ci + dc] = true; } ci += c.colSpan || 1; } }); }
