@@ -73,7 +73,7 @@ Windows: `start-fuelpro-online.bat` (project root, online via Cloudflare tunnel)
 - Add a test in `test/*.test.js` for every accounting rule you touch; record a CHANGELOG entry.
 
 ## 7a. v2 (PAUSED 2026-12-01, ADR-45 — develop on v1 only)
-**Owner's decision: desktop & Android (and v2 in general) are paused; all new work goes to v1 (`src/`, `public/`). Do not start v2 work unless the owner asks. Keep `v2/` CI green (leave new v1 fields out of the parity comparison).**
+**Owner's decision: desktop & Android (and v2 in general) are paused; all new work goes to v1 (`src/`, `public/`). Do not start v2 work unless the owner asks. v2 CI (`.github/workflows/v2.yml`) runs only by hand since 2026-12-01 (owner); when v2 resumes, leave v1 fields added meanwhile (`sales.paper_no`) out of the parity comparison first.**
 `v2/` = the new TypeScript core + three editions (server, Tauri desktop, Capacitor phone), built beside v1 module by module (phase 1: sales & shifts; phase 2: stock & deliveries; phase 3: customers, suppliers & collections; phase 4: finance; phase 5: financial reports & printing; phase 6: foreign currencies & year close; phase 7: users & sign-in, ADR-41). Own workspace/CI: `cd v2 && npm ci && npm run typecheck && npm test` (add `V2_PG_URL` for PostgreSQL). Every ported module needs a parity scenario against v1 (`v2/tests/parity.test.ts`). Reports: `docs/V2-PHASE1.md`, `docs/V2-PHASE2.md`, `docs/V2-PHASE3.md`, `docs/V2-PHASE4.md`, `docs/V2-PHASE5.md`, `docs/V2-PHASE6.md`, `docs/V2-PHASE7.md` (after a move, `node tools/compare-reports.ts` proves every report equal); every command checks before its first write (ADR-40); v1 stays the live system until the owner switches.
 
 ## 7b. Artifact edition
