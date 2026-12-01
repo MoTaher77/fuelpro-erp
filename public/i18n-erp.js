@@ -571,6 +571,8 @@ window.FP_I18N = {
   clPreparer: ['المُعِد', 'Prepared by', 'Préparé par'],
   clMovedHere: ['صار القفل يتحرك بأشهر كاملة من شاشة «الإقفال الشهري»، مع الفحص والسجل.', 'The lock now moves by whole months from «Month-end close», with checks and a record.', 'Le verrou avance désormais par mois entiers depuis « Clôture mensuelle », avec contrôles et historique.'],
   ycViaClose: ['لإقفال السنة مع قفل الفترة: أقفل ديسمبر من شاشة «الإقفال الشهري». أو رحّل قيد الإقفال وحده هنا.', 'To close the year and lock it, close December in «Month-end close». Or post the closing entry alone here.', 'Pour clôturer et verrouiller l’exercice, clôturez décembre dans « Clôture mensuelle ». Ou passez seulement l’écriture ici.'],
+  'cl.YEAR_CLOSE_OUTDATED': ['قيد إقفال السنة لا يشمل قيوداً أُضيفت بعده: ألغِ إقفال السنة من شاشتها ثم أقفل ديسمبر', 'The year-close entry misses entries added after it: reopen the year in its screen, then close December', 'L’écriture de clôture ne couvre pas des écritures ajoutées après : rouvrez l’exercice puis clôturez décembre'],
+  clCostAdjust: ['تسويات التكلفة في الدفاتر', 'Cost adjustments in the books', 'Ajustements de coût comptabilisés'],
   'cl.EARLIER_MONTH_OPEN': ['شهر سابق ما زال مفتوحاً', 'An earlier month is still open', 'Un mois antérieur est encore ouvert'],
   'cl.DRAFT_JOURNALS': ['قيود مسودة غير مرحّلة', 'Draft journals not posted', 'Écritures en brouillon'],
   'cl.SHIFT_OPEN': ['وردية مفتوحة', 'Shift still open', 'Poste encore ouvert'],

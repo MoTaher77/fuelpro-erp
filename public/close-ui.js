@@ -18,7 +18,7 @@
     footRow ? h('tfoot', null, h('tr', null, footRow.map((c, i) => h('td', { class: cols[i][1] ? 'num' : '' }, h('b', null, c))))) : null));
 
   /* where each check is fixed */
-  const FIX = { DRAFT_JOURNALS: 'acct', SHIFT_OPEN: 'shift', SHIFT_NOT_APPROVED: 'shift', READINGS_NOT_POSTED: 'mpost', BOOKS_CHECK_FAILED: 'fin',
+  const FIX = { YEAR_CLOSE_OUTDATED: 'yc', DRAFT_JOURNALS: 'acct', SHIFT_OPEN: 'shift', SHIFT_NOT_APPROVED: 'shift', READINGS_NOT_POSTED: 'mpost', BOOKS_CHECK_FAILED: 'fin',
     NEGATIVE_BOX: 'box', FX_NOT_REVALUED: 'cur', DEPRECIATION_NOT_RUN: 'fa', PAYROLL_NOT_POSTED: 'emp', NEGATIVE_TANK: 'cnt', NO_STOCK_COUNT: 'cnt' };
   const checkLine = (c, blocker) => h('li', { class: blocker ? 'bad' : 'warn' },
     h('span', { class: 'mark', 'aria-hidden': 'true' }, blocker ? '✖' : '⚠'), ' ',
@@ -27,12 +27,14 @@
     FIX[c.code] ? [' ', h('a', { href: '#' + FIX[c.code] }, T('clFix'))] : null);
 
   /* ---------- the month report (screen and paper share the same sections) ---------- */
-  function tradingTable(t, forPrint) {
+  function tradingTable(t, adj, forPrint) {
     const cols = [[T('fuel')], [T('clOpenStock'), 1], [T('clPurchases'), 1], [T('clTransfers'), 1], [T('clCounts'), 1], [T('clCloseStock'), 1], [T('clCostOfSales'), 1], [T('clSales'), 1], [T('clGrossProfit'), 1]];
     const rows = t.map((r) => [r.fuel_name, nf(r.open_value), nf(r.purchases_value), nf(r.transfers_value + r.other_value), nf(r.counts_value), nf(r.close_value), nf(r.cost_of_sales), nf(r.sales_amount), nf(r.gross_profit)]);
     const sum = (k) => t.reduce((s, r) => s + r[k], 0);
     const qty = t.map((r) => [r.fuel_name + ' (' + F.uLbl() + ')', lt(r.open_ml), lt(r.purchases_ml), lt(r.transfers_ml + r.other_ml), lt(r.counts_ml), lt(r.close_ml), lt(r.sold_ml), lt(r.sales_ml), '']);
-    return grid(cols, [...rows, ...qty], [T('total'), nf(sum('open_value')), nf(sum('purchases_value')), nf(sum('transfers_value') + sum('other_value')), nf(sum('counts_value')), nf(sum('close_value')), nf(sum('cost_of_sales')), nf(sum('sales_amount')), nf(sum('gross_profit'))], forPrint);
+    /* cost the books booked beyond the stock moves (a voided delivery after the stock was sold, imported purchases, a manual journal) */
+    const adjRow = adj ? [[h('span', null, T('clCostAdjust')), '', '', '', '', '', nf(adj), '', nf(-adj)]] : [];
+    return grid(cols, [...rows, ...adjRow, ...qty], [T('total'), nf(sum('open_value')), nf(sum('purchases_value')), nf(sum('transfers_value') + sum('other_value')), nf(sum('counts_value')), nf(sum('close_value')), nf(sum('cost_of_sales') + adj), nf(sum('sales_amount')), nf(sum('gross_profit') - adj)], forPrint);
   }
   const incomeTable = (m, y, forPrint) => grid([[''], [T('clThisMonth'), 1], [T('clYearToDate'), 1]], [
     [T('revenue'), nf(m.revenue), nf(y.revenue)], [T('clCostOfSales'), nf(m.cost_of_sales), nf(y.cost_of_sales)], [h('b', null, T('grossProfit')), nf(m.gross_profit), nf(y.gross_profit)],
@@ -48,7 +50,7 @@
     [T('clCustomers'), nf(p.customers.opening), nf(p.customers.debit), nf(p.customers.credit), nf(p.customers.closing)],
     [T('clSuppliers'), nf(-p.suppliers.opening), nf(p.suppliers.debit), nf(p.suppliers.credit), nf(-p.suppliers.closing)]], null, forPrint);
   const stationReport = (st, forPrint) => [
-    h('h3', { class: 'xh' }, st.name), h('h4', null, T('clTrading')), tradingTable(st.trading, forPrint),
+    h('h3', { class: 'xh' }, st.name), h('h4', null, T('clTrading')), tradingTable(st.trading, st.cost_adjustment || 0, forPrint),
     h('h4', null, T('clIncome')), incomeTable(st.income, st.income_ytd, forPrint),
     h('h4', null, T('clBalance'), ' — ', slash(st.balance.as_of)), balanceTable(st.balance, forPrint),
     h('h4', null, T('clBoxes')), boxesTable(st.boxes, forPrint),

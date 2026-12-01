@@ -35,6 +35,8 @@ function nextToClose(db, orgId) {
   const first = db.prepare('SELECT MIN(month) m FROM period_closes WHERE org_id=?').get(orgId).m;
   return first && first < start ? first : start;
 }
+/** A user limited to some stations sees only their part of a stored report or warning list (CLAUDE.md §4.6). */
+const visibleTo = (db, user) => { const ids = new Set(listStations(db, user).map((s) => s.id)); return (x) => x.station_id == null || ids.has(x.station_id); };
 /** The lock belongs to the whole organisation, so whoever moves it must see every station. */
 const seesAll = (db, user) => { if (listStations(db, user).length !== db.prepare('SELECT COUNT(*) n FROM stations WHERE org_id=?').get(user.org_id).n) throw forbidden('Closing a month needs access to every station of the organisation'); };
 
@@ -67,6 +69,11 @@ function checks(db, user, month) {
     const uncounted = db.prepare(`SELECT COUNT(*) n FROM tanks t WHERE t.station_id=? AND EXISTS(SELECT 1 FROM stock_moves m WHERE m.tank_id=t.id AND m.business_date BETWEEN ? AND ?)
       AND NOT EXISTS(SELECT 1 FROM stock_moves m WHERE m.tank_id=t.id AND m.kind='count' AND m.business_date BETWEEN ? AND ?)`).get(st.id, from, end, from, end).n;
     add(warnings, 'NO_STOCK_COUNT', st, uncounted);
+  }
+  if (month.endsWith('-12') && R.yearIsClosed(db, user, +month.slice(0, 4))) {
+    const left = db.prepare(`SELECT COUNT(*) n FROM (SELECT l.account_id FROM journal_lines l JOIN journals j ON j.id=l.journal_id JOIN accounts a ON a.id=l.account_id
+      WHERE j.org_id=? AND j.status='posted' AND a.type IN('income','expense') AND j.business_date BETWEEN ? AND ? GROUP BY l.account_id, j.station_id HAVING SUM(l.debit)<>SUM(l.credit))`).get(user.org_id, month.slice(0, 4) + '-01-01', end).n;
+    add(blockers, 'YEAR_CLOSE_OUTDATED', null, left);   // entries after the year was closed: reopen the year in its screen, then close December
   }
   const integ = O.integrity(db, user);
   if (!integ.ok) add(blockers, 'BOOKS_CHECK_FAILED', null, integ.checks.filter((c) => !c.ok).length, { failed: integ.checks.filter((c) => !c.ok).map((c) => c.name_ar || c.name) });
@@ -104,10 +111,15 @@ function monthReport(db, user, month) {
   const from = month + '-01', to = monthEnd(month), yearFrom = month.slice(0, 4) + '-01-01';
   const stations = listStations(db, user).map((st) => {
     const q = { station_id: st.id, from, to };
+    /* cost of sales in the books (CHART 'cogs') may differ from the stock moves: voiding a delivery or a transfer after the stock
+       was sold, imported purchases, a manual journal. The difference is shown on its own line so the trading account adds up to the books. */
+    const tr = trading(db, st, from, to);
+    const booked = db.prepare(`SELECT COALESCE(SUM(l.debit-l.credit),0) v FROM journal_lines l JOIN journals j ON j.id=l.journal_id
+      WHERE l.account_id=? AND j.station_id=? AND j.status='posted' AND j.business_date BETWEEN ? AND ?`).get(L.acct(db, user.org_id, 'cogs'), st.id, from, to).v;
     const party = (sys) => { const r = db.prepare(PARTY_SUM).get(from, from, from, L.acct(db, user.org_id, sys), st.id, to); return { opening: r.ob, debit: r.dr, credit: r.cr, closing: r.ob + r.dr - r.cr }; };
     return {
       station_id: st.id, name: st.name, currency: st.currency, cur_dec: st.cur_dec, disp_dec: st.disp_dec,
-      trading: trading(db, st, from, to),
+      trading: tr, cost_booked: booked, cost_adjustment: booked - tr.reduce((s, r) => s + r.cost_of_sales, 0),
       income: O.incomeStatement(db, user, q), income_ytd: O.incomeStatement(db, user, { station_id: st.id, from: yearFrom, to }),
       balance: O.balanceSheet(db, user, { station_id: st.id, as_of: to }),
       boxes: R.boxReport(db, user, st.id, { from, to }),
@@ -126,7 +138,7 @@ function state(db, user, q) {
     first_month: firstJournal ? firstJournal.slice(0, 7) : null };
   if (!month) return out;
   const row = db.prepare("SELECT * FROM period_closes WHERE org_id=? AND month=? ORDER BY id DESC LIMIT 1").get(user.org_id, month);
-  out.close = row ? histRow(row) : null;
+  out.close = row ? histRow(row, visibleTo(db, user)) : null;
   out.ended = monthEnd(month) < out.today;
   out.checks = checks(db, user, month);
   out.can_close = out.started && month === next && out.ended && !out.checks.blockers.length;
@@ -170,7 +182,7 @@ function closeMonth(db, user, b) {
     if (c.blockers.length) throw conflict('CLOSE_BLOCKED', 'Fix what stops this month from closing first', { blockers: c.blockers });
     if (c.warnings.length && b.accept_warnings !== true) throw conflict('WARNINGS_NOT_ACCEPTED', 'Confirm the warnings to close this month', { warnings: c.warnings });
     let yearPosted = null;
-    if (december) yearPosted = R.postYearClose(db, user, +month.slice(0, 4));   // null when the year was already closed from the year screen
+    if (december) yearPosted = R.postYearClose(db, user, +month.slice(0, 4));   // null when the year was already closed from the year screen (and still covers it: see checks)
     const report = monthReport(db, user, month);
     const id = Number(db.prepare("INSERT INTO period_closes(org_id,month,kind,status,closed_by,closed_at,checks_json,warnings_json,report_json) VALUES(?,?,'cycle','closed',?,datetime('now'),?,?,?)")
       .run(user.org_id, month, user.id, JSON.stringify({ blockers: [] }), JSON.stringify(c.warnings), JSON.stringify(report)).lastInsertRowid);
@@ -185,7 +197,8 @@ function reopenMonth(db, user, b) {
   need(user, 'period.lock'); orgWide(user, 'reopen a closed month'); V.obj(b, 'body');
   const month = monthOf(b.month), reason = reasonOf(b.reason);
   return tx(db, () => {
-    const rows = closedRows(db, user.org_id).filter((r) => r.month >= month);
+    const rows = closedRows(db, user.org_id).filter((r) => r.month >= month), cur = L.lockedThrough(db, user.org_id);
+    if (!rows.length && cur && cur.slice(0, 7) === month) return releasePartial(db, user, month, reason, cur);
     if (!rows.length || rows[0].month !== month) throw conflict('NOT_CLOSED', 'This month is not closed', { month });
     db.prepare(`UPDATE period_closes SET status='reopened', reopened_by=?, reopened_at=datetime('now'), reopen_reason=? WHERE org_id=? AND status='closed' AND month>=?`).run(user.id, reason, user.org_id, month);
     const prev = db.prepare("SELECT MAX(month) m FROM period_closes WHERE org_id=? AND status='closed'").get(user.org_id).m;
@@ -199,20 +212,31 @@ function reopenMonth(db, user, b) {
   });
 }
 
-function histRow(r) {
+/** A lock inside a month (set by the old date box before 0.47) goes back to the end of the last closed month, with a record. */
+function releasePartial(db, user, month, reason, cur) {
+  const prev = db.prepare("SELECT MAX(month) m FROM period_closes WHERE org_id=? AND status='closed'").get(user.org_id).m, through = prev ? monthEnd(prev) : null;
+  db.prepare("INSERT INTO period_closes(org_id,month,kind,status,closed_at,checks_json,reopened_by,reopened_at,reopen_reason) VALUES(?,?,'before_cycle','reopened',datetime('now'),?,?,datetime('now'),?)")
+    .run(user.org_id, month, JSON.stringify({ partial_lock: cur }), user.id, reason);
+  db.prepare('UPDATE orgs SET locked_through=? WHERE id=?').run(through, user.org_id);
+  audit(db, user, null, 'period.reopen', 'org', user.org_id, { month, partial_lock: cur, reason });
+  return { reopened: [month], locked_through: through, year_close_reversed: [] };
+}
+function histRow(r, seen) {
   return { id: r.id, month: r.month, kind: r.kind, status: r.status, closed_by: r.closed_by, closed_at: r.closed_at, reopened_by: r.reopened_by, reopened_at: r.reopened_at,
-    reopen_reason: r.reopen_reason, warnings: r.warnings_json ? JSON.parse(r.warnings_json) : [], has_report: !!r.report_json };
+    reopen_reason: r.reopen_reason, warnings: r.warnings_json ? JSON.parse(r.warnings_json).filter(seen) : [], has_report: !!r.report_json };
 }
 function history(db, user) {
-  need(user, 'report.read');
+  need(user, 'report.read'); const seen = visibleTo(db, user);
   return db.prepare(`SELECT p.*, cu.name closed_by_name, ru.name reopened_by_name FROM period_closes p LEFT JOIN users cu ON cu.id=p.closed_by LEFT JOIN users ru ON ru.id=p.reopened_by
-    WHERE p.org_id=? ORDER BY p.month DESC, p.id DESC`).all(user.org_id).map((r) => ({ ...histRow(r), closed_by_name: r.closed_by_name, reopened_by_name: r.reopened_by_name }));
+    WHERE p.org_id=? ORDER BY p.month DESC, p.id DESC`).all(user.org_id).map((r) => ({ ...histRow(r, seen), closed_by_name: r.closed_by_name, reopened_by_name: r.reopened_by_name }));
 }
 /** The report as it stood when the month was closed (a record, never a source of balances: ADR-23). */
 function closedReport(db, user, q) {
   need(user, 'report.read'); const month = monthOf(q.month);
   const r = db.prepare("SELECT report_json FROM period_closes WHERE org_id=? AND month=? AND report_json IS NOT NULL ORDER BY id DESC LIMIT 1").get(user.org_id, month);
-  return r ? JSON.parse(r.report_json) : null;
+  if (!r) return null;
+  const rep = JSON.parse(r.report_json), seen = visibleTo(db, user);
+  return { ...rep, stations: rep.stations.filter(seen) };
 }
 
 /** The old «locked through» date box (POST /api/accounting/lock): only month ends; forward = close each month in turn, back = reopen with a reason. */
@@ -220,15 +244,20 @@ function moveLock(db, user, b) {
   need(user, 'period.lock'); V.obj(b, 'body');
   const cur = L.lockedThrough(db, user.org_id);
   if (b.through === null) {
-    const first = closedRows(db, user.org_id)[0]; if (!first) return { locked_through: cur };
-    return reopenMonth(db, user, { month: first.month, reason: b.reason });
+    const first = closedRows(db, user.org_id)[0];
+    if (first) return reopenMonth(db, user, { month: first.month, reason: b.reason });
+    if (cur) return reopenMonth(db, user, { month: cur.slice(0, 7), reason: b.reason });   // only a lock inside a month is left
+    return { locked_through: null };
   }
   const through = V.date(b.through, 'through');
   if (monthEnd(through.slice(0, 7)) !== through) throw bad('MONTH_END_ONLY', 'The lock moves by whole months: choose the last day of a month', { suggestion: monthEnd(through.slice(0, 7)) });
   if (cur && through < cur) return reopenMonth(db, user, { month: addMonths(through.slice(0, 7), 1), reason: b.reason });
   return tx(db, () => {
     let r = { locked_through: cur };
-    for (let m = nextToClose(db, user.org_id); m && m <= through.slice(0, 7); m = nextToClose(db, user.org_id)) r = closeMonth(db, user, { month: m, accept_warnings: b.accept_warnings === true });
+    for (let m = nextToClose(db, user.org_id); m && m <= through.slice(0, 7); m = nextToClose(db, user.org_id)) {
+      try { r = closeMonth(db, user, { month: m, accept_warnings: b.accept_warnings === true }); }
+      catch (e) { if (e.code) e.extra = { ...(e.extra || {}), month: m }; throw e; }   // all or nothing: say which month stopped it
+    }
     if (!started(db, user.org_id)) throw conflict('CYCLE_NOT_STARTED', 'Start the close cycle first');
     return { locked_through: r.locked_through };
   });

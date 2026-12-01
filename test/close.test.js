@@ -151,3 +151,78 @@ test('December carries the year: owner/admin only, entries posted with the close
   assert.equal(journals.length, 1);
   const integ = ok(await s.c.get('/api/accounting/integrity')); assert.ok(integ.ok);
 });
+
+test('review fixes: a voided delivery after its stock was sold shows as a cost adjustment, so the trading account still adds up to the books', async () => {
+  const s = await org(), M = month(-2);
+  /* the reviewer's case, on an empty tank: 1,000 L at 1,000, sell 500; 500 L at 2,000 (average 1,500), sell 500; void the second delivery:
+     only 750,000 of its 1,000,000 can leave the tank, and the 250,000 gap goes to cost of sales */
+  const t2 = ok(await s.c.post(`${s.p}/tanks`, { name: 'T2', fuel_id: s.fuel, capacity_ml: 5_000_000, level_ml: 0 }), 201).id;
+  const p2 = ok(await s.c.post(`${s.p}/pumps`, { name: 'P2', tank_id: t2, meter_ml: 10_000 }), 201).id;
+  const sell2 = (q, date) => s.c.post(`${s.p}/sales`, { client_id: 'cid-' + uniq(), pump_id: p2, quantity_ml: q, pay_type: 'cash', date });
+  ok(await s.c.post(`${s.p}/deliveries`, { tank_id: t2, quantity_ml: 1_000_000, cost_e4: 10_000_000, date: M + '-02' }), 201);
+  ok(await sell2(500_000, M + '-03'), 201);
+  const d = ok(await s.c.post(`${s.p}/deliveries`, { tank_id: t2, quantity_ml: 500_000, cost_e4: 20_000_000, date: M + '-04' }), 201);
+  ok(await sell2(500_000, M + '-05'), 201);
+  const v = await s.c.post(`${s.p}/deliveries/${d.id}/void`, { reason: 'wrong supplier' });
+  assert.equal(v.status, 200, JSON.stringify(v.body));
+  const st = ok(await s.c.get(`/api/accounting/close?month=${M}`)).report.stations[0];
+  const cogs = st.income.rows.find((r) => r.code === '5010').amount;
+  assert.equal(st.cost_booked, cogs); assert.notEqual(st.cost_adjustment, 0, 'the void left a gap between stock moves and the books');
+  assert.equal(st.trading.reduce((x, r) => x + r.cost_of_sales, 0) + st.cost_adjustment, cogs, 'trading + adjustment = cost of sales in the books');
+});
+
+test('review fixes: a station-limited user sees only their stations in stored reports and warnings', async () => {
+  const s = await org(), M = month(-2);
+  const other = ok(await s.c.post('/api/stations', { name: 'B', currency: 'YER', timezone: 'Asia/Aden' }), 201).id;
+  ok(await s.c.post('/api/accounting/close/start', { month: M }), 201);
+  ok(await s.c.post('/api/accounting/close', { month: M, accept_warnings: true }), 201);
+  assert.equal(ok(await s.c.get(`/api/accounting/close/report?month=${M}`)).stations.length, 2);
+  const acc = await accountant(s);
+  const rep = ok(await acc.get(`/api/accounting/close/report?month=${M}`));
+  assert.deepEqual(rep.stations.map((x) => x.station_id), [s.sid]);
+  for (const h of ok(await acc.get('/api/accounting/closes'))) assert.ok(h.warnings.every((w) => w.station_id == null || w.station_id === s.sid));
+  assert.notEqual(other, s.sid);
+  fail(await acc.post('/api/accounting/close', { month: month(-1), accept_warnings: true }), 403, 'FORBIDDEN');   // closing needs every station
+});
+
+test('review fixes: December refuses when the year close no longer covers the year; a forward lock move names the month that stopped it', async () => {
+  const s = await org(), y = +today().slice(0, 4) - 1, D = `${y}-12`;
+  ok(await sale(s, `${y}-12-05`), 201);
+  ok(await s.c.post('/api/accounting/year-close', { year: y, lock: false }), 201);
+  ok(await sale(s, `${y}-12-20`), 201);   // after the year was closed, December still open
+  ok(await s.c.post('/api/accounting/close/start', { month: D }), 201);
+  const e = fail(await s.c.post('/api/accounting/close', { month: D, accept_warnings: true }), 409, 'CLOSE_BLOCKED');
+  assert.ok(e.details.blockers.some((b) => b.code === 'YEAR_CLOSE_OUTDATED'));
+  const m = fail(await s.c.post('/api/accounting/lock', { through: `${y}-12-31`, accept_warnings: true }), 409, 'CLOSE_BLOCKED');
+  assert.equal(m.details.month, D);
+  ok(await s.c.post('/api/accounting/year-reopen', { year: y, reason: 'late sale' }));
+  assert.equal(ok(await s.c.post('/api/accounting/close', { month: D, accept_warnings: true }), 201).year_close, 1);
+});
+
+test('migration v22: an existing lock gives «before the cycle» months; a lock inside a month can be released with a reason', () => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { openDb } = require('../src/db'), S = require('../src/services'), C = require('../src/close');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fp-v22-')), f = path.join(dir, 'v.db');
+  try {
+    let db = openDb(f);
+    const reg = S.registerOrg(db, { org_name: 'DEMO', name: 'Owner', email: 'v22@ex.com', password: PW, station: { name: 'A', currency: 'YER', timezone: 'Asia/Aden' } }, '127.0.0.1');
+    const u = { id: reg.user_id, org_id: reg.org_id, role: 'owner' }, sid = reg.station_id;
+    const fuel = S.createFuel(db, u, sid, { name: 'G', price_e4: 12_000_000, cost_e4: 10_800_000 }).id;
+    const tank = S.createTank(db, u, sid, { name: 'T', fuel_id: fuel, capacity_ml: 9_000_000, level_ml: 5_000_000 }).id;
+    const pump = S.createPump(db, u, sid, { name: 'P', tank_id: tank, meter_ml: 10_000 }).id;
+    const A = month(-3), B = month(-2);
+    for (const d of [A + '-05', B + '-05']) S.createSale(db, u, sid, { client_id: 'm-' + uniq(), pump_id: pump, quantity_ml: 1000, pay_type: 'cash', date: d });
+    /* back to schema 21 with the old date box's lock in the middle of month B */
+    db.exec(`DROP TABLE period_closes; ALTER TABLE orgs DROP COLUMN close_start; UPDATE orgs SET locked_through='${B}-15'; PRAGMA user_version=21`); db.close();
+    db = openDb(f);
+    const rows = db.prepare('SELECT month, kind, status FROM period_closes ORDER BY month').all().map((r) => ({ ...r }));
+    assert.ok(rows.some((r) => r.month === A && r.kind === 'before_cycle' && r.status === 'closed'), JSON.stringify(rows));
+    assert.ok(!rows.some((r) => r.month === B), 'the month holding the lock is not marked closed');
+    assert.equal(db.prepare('SELECT close_start c FROM orgs').get().c, B);
+    assert.equal(db.prepare('SELECT locked_through l FROM orgs').get().l, `${B}-15`);
+    /* releasing the part of B that is locked: back to the end of A, with a record */
+    const r = C.reopenMonth(db, u, { month: B, reason: 'fix a sale' });
+    assert.equal(r.locked_through, end(A));
+    assert.equal(db.prepare("SELECT reopen_reason r FROM period_closes WHERE month=? AND status='reopened'").get(B).r, 'fix a sale');
+    db.close();
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
