@@ -254,3 +254,49 @@ test('G-02 in the daily posting: a paper number already used, or twice in the sa
   assert.equal(d.sales.find((x) => x.pay_type === 'credit').paper_no, '900');
   await integrity(s);
 });
+
+test('G-02 posting: a repeat inside the lines and a repeat of an earlier sale are two separate answers; the old «bill» name still lands in paper_no', async () => {
+  const s = await station();
+  ok(await s.c.post(`${s.p}/sales`, { client_id: cid(), pump_id: s.p2, quantity_ml: L(5), pay_type: 'credit', customer_id: s.c1, paper_no: '900' }), 201);
+  ok(await read(s, day(0), [{ pump_id: s.p1, curr_ml: L(1100) }]), 201);
+  const lines = [{ customer_id: s.c2, quantity_ml: L(10), paper_no: '33' }, { customer_id: s.c2, quantity_ml: L(10), paper_no: '33' }, { customer_id: s.c1, quantity_ml: L(10), bill: '900' }];
+  /* accepting «33 twice» does not accept «900 already used» */
+  const r = await post(s, day(0), lines, { allow_repeat_in_posting: true }); fail(r, 409, 'DUPLICATE_PAPER_NO');
+  assert.equal(r.body.error.details.paper_no, '900'); assert.ok(!r.body.error.details.in_this_posting);
+  const d = ok(await post(s, day(0), lines, { allow_repeat_in_posting: true, allow_duplicate_paper: true }), 201);
+  assert.deepEqual(d.sales.filter((x) => x.pay_type === 'credit').map((x) => x.paper_no), ['33', '33', '900']);
+  const row = ok(await s.c.get(`${s.p}/audit`)); const a = (row.rows || row).find((x) => x.action === 'posting.create');
+  assert.match(JSON.stringify(a), /repeated_in_posting/); assert.match(JSON.stringify(a), /duplicate_paper_of/);
+  await integrity(s);
+});
+
+test('migration v21: paper numbers typed in daily postings move to paper_no; imported station bill numbers stay in bill only', () => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fp-v21-')), f = path.join(dir, 'v.db');
+  try {
+    const S = require('../src/services');
+    let db = openDb(f);
+    const reg = S.registerOrg(db, { org_name: 'DEMO', name: 'Owner', email: 'v21@ex.com', password: PW, station: { name: 'A', currency: 'YER', timezone: 'Asia/Aden' } }, '127.0.0.1');
+    const u = { id: reg.user_id, org_id: reg.org_id, role: 'owner' }, sid = reg.station_id;
+    const fuel = S.createFuel(db, u, sid, { name: 'G', price_e4: 12_000_000, cost_e4: 10_800_000 }).id;
+    const tank = S.createTank(db, u, sid, { name: 'T', fuel_id: fuel, capacity_ml: L(1000), level_ml: L(500) }).id;
+    const pump = S.createPump(db, u, sid, { name: 'P', tank_id: tank, meter_ml: L(10) }).id;
+    const cust = S.createCustomer(db, u, sid, { name: 'C' }).id;
+    const sale = (pay) => S.createSale(db, u, sid, { client_id: cid(), pump_id: pump, quantity_ml: L(1), pay_type: pay, ...(pay === 'credit' ? { customer_id: cust } : {}) }).id;
+    const posted = sale('credit'), imported = sale('credit'), cash = sale('cash');
+    /* back to schema 20 (no paper_no), with what 0.44 and the importer wrote into bill */
+    db.exec('DROP INDEX sales_paper_no; ALTER TABLE sales DROP COLUMN paper_no; PRAGMA user_version=20');
+    const pid = db.prepare(`INSERT INTO daily_postings(station_id,client_id,no,business_date,fuel_id,price_e4,user_id) VALUES(?,?,1,'2026-11-30',?,1,?)`).run(sid, 'p-v21', fuel, u.id).lastInsertRowid;
+    db.prepare('UPDATE sales SET posting_id=?, bill=? WHERE id=?').run(pid, '42110', posted);
+    db.prepare('UPDATE sales SET bill=? WHERE id=?').run('952', imported);
+    db.prepare('UPDATE sales SET posting_id=?, bill=? WHERE id=?').run(pid, 'X', cash);
+    db.close();
+    db = openDb(f);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 21);
+    const got = (id) => db.prepare('SELECT bill, paper_no FROM sales WHERE id=?').get(id);
+    assert.deepEqual({ ...got(posted) }, { bill: '42110', paper_no: '42110' });
+    assert.deepEqual({ ...got(imported) }, { bill: '952', paper_no: null });
+    assert.deepEqual({ ...got(cash) }, { bill: 'X', paper_no: null });
+    db.close();
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

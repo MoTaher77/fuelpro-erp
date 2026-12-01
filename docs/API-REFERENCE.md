@@ -83,7 +83,7 @@ Generated from `src/server.js` on 2026-11-23 (124 routes). VERIFIED route list; 
 | POST | `/api/stations/:sid/readings/:rid/cancel` | readings.js cancelReadings | reason |
 | GET | `/api/stations/:sid/postings/pending` | readings.js pendingPosting | ?date → groups by fuel and price |
 | GET | `/api/stations/:sid/postings` | readings.js listPostings | station archive ?from&to&fuel_id&status |
-| POST | `/api/stations/:sid/postings` | readings.js createPosting | client_id, date, fuel_id, price_e4, ref, note, lines[{customer_id, quantity_ml, paper_no, note}], allow_duplicate_paper (0.46) |
+| POST | `/api/stations/:sid/postings` | readings.js createPosting | client_id, date, fuel_id, price_e4, ref, note, lines[{customer_id, quantity_ml, paper_no, note}], allow_duplicate_paper (repeat of an earlier sale), allow_repeat_in_posting (same customer + number twice in these lines) (0.46) |
 | GET | `/api/stations/:sid/postings/:did` | readings.js getPosting | sales + readings |
 | POST | `/api/stations/:sid/postings/:did/void` | readings.js voidPosting | reason |
 

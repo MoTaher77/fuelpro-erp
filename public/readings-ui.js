@@ -229,7 +229,7 @@
       if (!window.confirm(T('dpConfirm', { f: fuels.find((x) => x.id === +fuel.value).name, d: dmy(date.value), t: lt(group.quantity_ml), c: lt(cq), k: lt(group.quantity_ml - cq) }))) return;
       const req = { client_id: cid, date: date.value, fuel_id: +fuel.value, price_e4: group.price_e4, ref: ref.value || undefined, note: note.value || undefined,
         lines: rows.map((tr) => ({ customer_id: tr.cust.id, quantity_ml: tr.q, paper_no: tr.querySelector('.b').value.trim() || undefined, note: tr.querySelector('.n').value.trim() || undefined })),
-        ...(dupPaper ? { allow_duplicate_paper: true } : {}) };   // a repeat inside these lines was already accepted above
+        ...(dupPaper ? { allow_repeat_in_posting: true } : {}) };   // a repeat inside these lines was accepted above; a repeat of an earlier sale is asked by paperCheck
       const r = await withDetail(() => F.paperCheck((anyway) => api('POST', sp('/postings'), anyway ? { ...req, allow_duplicate_paper: true } : req)));
       if (!r) return;
       toast(T('dpSaved', { n: r.no })); await F.render(); postingModal(r);
