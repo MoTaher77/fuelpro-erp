@@ -59,7 +59,7 @@
     const bar = h('div', { class: 'tabs', role: 'tablist' }, tabs.map(([k, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(S.rvTab === k),
       onclick: () => { S.rvTab = k; bar.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-selected', String(tabs[i][0] === k))); show(); } }, T(label))));
     main.append(sec(T('revrep'), h('p', { class: 'hint' }, T('rvHelp')), bar, periodRow, sinceRow,
-      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: run }, T('run')), h('button', { class: 'btn ghost', type: 'button', onclick: print }, '⎙ ', T('print'))), out));
+      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: run }, T('run')), h('button', { class: 'btn gold-btn', type: 'button', onclick: print }, '⎙ ', T('printPdf'))), out));
     show();
   };
 })();

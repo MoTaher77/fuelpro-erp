@@ -121,6 +121,17 @@
   /* ---- 2) account statement, A4 ---- */
   async function statement(cfg, r, rows, nature) {
     await ensureBrand();
+    const { node, paper } = statementNode(cfg, r, rows, nature);
+    return print(`${cfg.title} - ${r.name} - ${r.from} - ${r.to}`, node, { paper, footer: { start: footStart(cfg.title) } });
+  }
+  /** G-08: several statements in one print, each starting on its own page (same document as one statement). */
+  async function statements(cfg, list, fileTitle) {
+    await ensureBrand();
+    const docs = list.map(({ r, rows, nature }) => statementNode(cfg, r, rows, nature));
+    const box = h('div', { class: 'docs2' }, docs.map((d) => d.node));
+    return print(fileTitle, box, { paper: docs.some((d) => d.paper === 'a4l') ? 'a4l' : 'a4', footer: { start: footStart(cfg.title) } });
+  }
+  function statementNode(cfg, r, rows, nature) {
     const fc = cfg.fcCode, nat = (v) => { const n = nature(v); return n ? (n === T('natDr') ? T('p2.dr') : T('p2.cr')) : ''; };
     const bal = (v) => h('span', { class: 'bal' }, num(amt(Math.abs(v))), h('small', null, nat(v)));
     const cur = fc || (S.st && S.st.currency) || '';
@@ -156,7 +167,7 @@
         h('div', { class: 'end2-row' }, sigs(cfg.classicSigs || [T('receiverS'), T('accountantS'), T('managementS')]),
           qr(`FuelPro|${r.ref || ''}|${r.from}..${r.to}|BAL ${(r.balance / 10 ** dec()).toFixed(ddec())}`, 84))));
     const ncol = lead + 3 + (fc ? 2 : 0);   // more than 8 columns (entry numbers and references kept): turn the page, so the description has room
-    return print(`${cfg.title} - ${r.name} - ${r.from} - ${r.to}`, node, { paper: fc || ncol > 8 ? 'a4l' : 'a4', footer: { start: footStart(cfg.title) } });
+    return { node, paper: fc || ncol > 8 ? 'a4l' : 'a4' };
   }
 
   /* ---- 3) journal book, A4, many pages: one block per entry, never split across pages ---- */
@@ -223,5 +234,5 @@
     return print(fileTitle, node, { paper: 'auto', footer: { start: footStart(title) } });
   }
 
-  F.P2 = { print, legacy, letterhead, receipt, statement, jbook, amt, dshort };
+  F.P2 = { print, legacy, letterhead, receipt, statement, statements, jbook, amt, dshort };
 })();

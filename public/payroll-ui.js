@@ -116,7 +116,7 @@
         [h('b', null, T('total')), money(r.lines.reduce((t, l) => t + l.base, 0)), money(r.lines.reduce((t, l) => t + l.allowances, 0)), money(r.lines.reduce((t, l) => t + l.deductions, 0)), money(r.total_recovered), h('b', null, money(r.total_net)), '']]);
     out.replaceChildren(h('div', { class: 'card' },
       h('div', { class: 'row between' }, h('h2', null, T('payrollOf'), ' ', r.month, r.voided_at ? [' — ', h('span', { class: 'neg' }, T('voided'))] : ''),
-        h('div', { class: 'row' }, h('button', { class: 'btn gold-btn', onclick: () => print(T('payrollOf') + ' ' + r.month, fdate(r.business_date), tbl()) }, '⎙ ', T('print')),
+        h('div', { class: 'row' }, h('button', { class: 'btn gold-btn', onclick: () => print(T('payrollOf') + ' ' + r.month, fdate(r.business_date), tbl()) }, '⎙ ', T('printPdf')),
           !r.voided_at && canManage() ? h('button', { class: 'btn danger sm', onclick: () => askReason(guard(async (reason) => { await api('POST', sp(`/payroll/${r.id}/void`), { reason }); toast(T('voided')); F.render(); })) }, T('void')) : null)),
       h('p', { class: 'muted small' }, fdate(r.business_date), r.voided_at ? ' · ' + T('reason') + ': ' + r.void_reason : '', ' · ', T('salaryExpense'), ': ', money(r.total_expense)),
       tbl(), h('p', { class: 'hint' }, T('payrollPayHint'))));
@@ -165,7 +165,7 @@
           ...r.lines.map(l => [fdate(l.date), T(SRC[l.source] || ('src.' + l.source)) + (l.sys === 'emp_adv' && l.source === 'payroll' ? ' · ' + T('recovered') : ''), l.memo || l.jmemo || '', l.amount > 0 ? money(l.amount) : '', l.amount < 0 ? money(-l.amount) : '', bal(l.balance)]),
           ['', h('b', null, T('closingBal')), '', '', '', bal(r.closing)]]);
       out.replaceChildren(h('div', { class: 'grid' }, F.statN(T('empAdvance'), r.advance, money), F.statN(T('salaryOwed'), r.payable, money)),
-        h('div', { class: 'row' }, h('button', { class: 'btn gold-btn', onclick: () => print(T('empStmt') + ' — ' + r.employee.name, fdate(from.value) + ' — ' + fdate(to.value), tbl()) }, '⎙ ', T('print'))), tbl());
+        h('div', { class: 'row' }, h('button', { class: 'btn gold-btn', onclick: () => print(T('empStmt') + ' — ' + r.employee.name, fdate(from.value) + ' — ' + fdate(to.value), tbl()) }, '⎙ ', T('printPdf'))), tbl());
     });
     who.onchange = run;
     box.append(sec(T('empStmt'), h('div', { class: 'row' }, field(T('employee'), who), field(T('from'), from), field(T('to'), to), h('button', { class: 'btn', onclick: run }, T('run')))), out);

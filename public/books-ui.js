@@ -84,7 +84,12 @@
         const c = fcOf(); return { account_id: a.id, ...(c ? { fc_amount: num(v, (x) => parseDec(x, 2)) } : { amount: amt(v) }), memo: tr.querySelector('.lm').value || undefined, ...(ps ? { party_type: ps.dataset.type, party_id: +ps.value || undefined } : {}) };
       }).filter(Boolean);
       S.vBox = +bx.value;
-      const r = await api('POST', sp('/vouchers'), { kind, box_account_id: +bx.value, date: date.value, ref_no: ref.value || undefined, memo: memo.value || undefined, lines, ...(fcOf() ? { fc_rate_e6: Math.round(Number(rate.value) * 1e6) } : {}) });
+      const body = { kind, box_account_id: +bx.value, date: date.value, ref_no: ref.value || undefined, memo: memo.value || undefined, lines, ...(fcOf() ? { fc_rate_e6: Math.round(Number(rate.value) * 1e6) } : {}) };
+      let r; try { r = await api('POST', sp('/vouchers'), body); } catch (er) {   // G-15: a typed rate outside the currency's range asks first
+        if (er.code !== 'RATE_OUT_OF_RANGE') throw er; const d = er.details || {}, show = (v) => (v ? String(v / 1e6) : '—');
+        if (!confirm(T('rateOutQ', { r: show(d.rate_e6), lo: show(d.min_rate_e6), hi: show(d.max_rate_e6) }))) return;
+        r = await api('POST', sp('/vouchers'), { ...body, allow_out_of_range: true });
+      }
       toast(T('saved') + ' #' + r.id); bust(); S.vTab = 'list'; render();
       voucherModal(await api('GET', sp(`/vouchers/${r.id}`)));
     });
@@ -151,7 +156,7 @@
     q.addEventListener('input', () => { S.atQ = q.value; draw(); });
     box.append(sec(T('chart'), h('div', { class: 'row' }, field(T('asOf'), to), field(T('search'), q), h('label', { class: 'chk' }, zero, ' ', T('hideZero')),
       h('button', { class: 'btn', onclick: run }, T('run')), h('button', { class: 'btn ghost sm', onclick: () => { for (const a of rows) if (a.is_group) open.add(a.id); draw(); } }, T('expandAll')),
-      h('button', { class: 'btn ghost sm', onclick: () => { open.clear(); for (const a of rows) if (!a.parent_id) open.add(a.id); draw(); } }, T('collapseAll')), h('button', { class: 'btn ghost sm', onclick: () => printNode(T('chart'), out) }, T('print'))), out));
+      h('button', { class: 'btn ghost sm', onclick: () => { open.clear(); for (const a of rows) if (!a.parent_id) open.add(a.id); draw(); } }, T('collapseAll')), h('button', { class: 'btn gold-btn', onclick: () => printNode(T('chart'), out) }, '⎙ ', T('printPdf'))), out));
     await run();
     if (cd('account.edit')) {
       const groups = rows.filter(a => a.is_group);
@@ -159,7 +164,8 @@
       const par = sel('naPar', [['', '— ' + T('rootLevel') + ' —'], ...groups.map(g => [g.id, acctName(g)])], ''), isG = h('input', { type: 'checkbox', id: 'naGrp' }), bx = sel('naBox', [['', T('none')], ['cash', T('cashBox')], ['bank', T('bankBox')]], '');
       const curList = await api('GET', '/api/currencies').catch(() => []); const cu = sel('naCur', [['', S.st.currency + ' (' + T('baseCur') + ')'], ...curList.map(c => [c.code, c.code + ' · ' + c.name_ar])], '');
       par.onchange = () => { const g = groups.find(x => String(x.id) === par.value); if (g) { t.value = g.type; if (!c.value) { const sib = rows.filter(x => x.parent_id === g.id).map(x => x.code).sort().pop(); c.value = sib && /^\d+$/.test(sib) ? String(BigInt(sib) + 1n) : g.code + '01'; } } };
-      box.append(h('form', { class: 'card', onsubmit: guard(async (e) => { e.preventDefault(); await api('POST', '/api/accounts', { code: c.value, type: t.value, name_ar: ar.value, name_en: en.value || ar.value, parent_id: par.value ? +par.value : null, is_group: isG.checked, box: bx.value || null, currency: cu.value || null }); toast(T('saved')); bust(); render(); }) },
+      box.append(h('form', { class: 'card', onsubmit: guard(async (e) => { e.preventDefault(); const r = await api('POST', '/api/accounts', { code: c.value, type: t.value, name_ar: ar.value, name_en: en.value || ar.value, parent_id: par.value ? +par.value : null, is_group: isG.checked, box: bx.value || null, currency: cu.value || null });
+        toast([T('saved'), ...(r.warnings || []).map((w) => T('cw.' + w.code, { p: w.parent_code || '', t: w.parent_type ? T('ty.' + w.parent_type) : '' }))].join(' — ')); bust(); render(); })   /* G-16: saved, with the chart warnings */ },
         h('h2', null, T('addAccount')), h('div', { class: 'grid' }, field(T('parentAcct'), par), field(T('code'), c), field(T('type'), t), field(T('nameAr'), ar), field(T('nameEn'), en), field(T('boxKind'), bx), field(T('currency'), cu), h('label', { class: 'chk' }, isG, ' ', T('isGroup'))),
         h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('add')))));
     }
@@ -435,29 +441,33 @@
   }
 
   /* customers & suppliers */
-  async function partyStatement(main, type) {
-    const key = type === 'customer' ? 'stmt' : 'suppStmt'; const id = S[key]; if (!id) return false;
+  /** One customer's or supplier's statement, shaped for the statement screen and its printing (one place for the screen and G-08). */
+  async function partyStmtData(type, id, from, to, withActions) {
     const cust = type === 'customer';
     const desc = (e) => e.note && (e.kind === 'sale' || e.kind === 'journal' || e.kind === 'purchase') ? F.memoText(e.note)   // the document's own wording, as written in the source
       : e.kind === 'opening' ? T('openingBal') : e.kind === 'sale' ? T('saleRow', { f: e.fuel_name, q: vol(e.quantity_ml) }) : e.kind === 'purchase' ? T('purchaseRow', { q: vol(e.quantity_ml, 0) })
       : e.kind === 'journal' ? T('src.' + e.source) + (e.ref_no ? ' ' + e.ref_no : '') + (e.note ? ' — ' + F.memoText(e.note) : '')
       : (cust ? T('payRow') : T('payOut') + ' · ' + T(e.method === 'bank' ? 'mBank' : 'mCash')) + (e.note ? ' — ' + e.note : '');
+    const r = await api('GET', sp(`/${cust ? 'customers' : 'suppliers'}/${id}/statement?from=${from}&to=${to}`)); const p = r.customer || r.supplier;
+    return { name: p.name, ref: p.ref || '#' + p.id, phone: p.phone || '', opening: r.opening, total_debit: r.total_debit, total_credit: r.total_credit, balance: r.balance, from: r.from, to: r.to,
+      rows: r.entries.map(e => ({ date: e.date, ref: e.ref_no || '', docRef: e.doc_ref || '', kind: e.doc_type || T('mt.' + (e.kind === 'journal' ? e.source : e.kind)), desc: desc(e), debit: e.debit, credit: e.credit, balance: e.balance, voided: e.voided,
+        action: withActions && e.kind === 'payment' && !e.voided && cd(cust ? 'payment.void' : 'supplier.pay') ? F.voidBtn(() => `/${cust ? 'payments' : 'supplier-payments'}/${e.id}/void`) : null })) };
+  }
+  const partyStmtCfg = (cust) => ({ title: T(cust ? 'stmtCust' : 'stmtSupp'), who: T(cust ? 'customer' : 'supplierCol'), debitNormal: cust,
+    sigs: [T('accountantSig'), T('managerSig'), T(cust ? 'customerSig' : 'supplierSig')] });
+  async function partyStatement(main, type) {
+    const key = type === 'customer' ? 'stmt' : 'suppStmt'; const id = S[key]; if (!id) return false;
+    const cust = type === 'customer';
     return statementScreen(main, {
-      title: T(cust ? 'stmtCust' : 'stmtSupp'), who: T(cust ? 'customer' : 'supplierCol'), debitNormal: cust, whatsapp: true,
+      ...partyStmtCfg(cust), whatsapp: true,
       back: () => { S[key] = null; render(); }, backLabel: T(cust ? 'cust' : 'supp'),
-      sigs: [T('accountantSig'), T('managerSig'), T(cust ? 'customerSig' : 'supplierSig')],
-      load: async (from, to) => {
-        const r = await api('GET', sp(`/${cust ? 'customers' : 'suppliers'}/${id}/statement?from=${from}&to=${to}`)); const p = r.customer || r.supplier;
-        return { name: p.name, ref: p.ref || '#' + p.id, phone: p.phone || '', opening: r.opening, total_debit: r.total_debit, total_credit: r.total_credit, balance: r.balance, from: r.from, to: r.to,
-          rows: r.entries.map(e => ({ date: e.date, ref: e.ref_no || '', docRef: e.doc_ref || '', kind: e.doc_type || T('mt.' + (e.kind === 'journal' ? e.source : e.kind)), desc: desc(e), debit: e.debit, credit: e.credit, balance: e.balance, voided: e.voided,
-            action: e.kind === 'payment' && !e.voided && cd(cust ? 'payment.void' : 'supplier.pay') ? F.voidBtn(() => `/${cust ? 'payments' : 'supplier-payments'}/${e.id}/void`) : null })) };
-      }
+      load: (from, to) => partyStmtData(type, id, from, to, true)
     });
   }
 
   /* any ledger account: boxes, banks, employees, expenses, revenue… (كشف حساب عام) */
   F.VIEWS.stm = async (main) => {
-    const accts = (await refData()).accts.filter(a => !a.is_group);
+    const accts = (await refData()).accts;   // G-09: a group account gives the statement of everything under it
     const cur = accts.find(a => a.id === S.acctStmt) || null;
     const pick = acctPicker(accts, 'stmAcct', (a) => { if (a && a.id !== S.acctStmt) { S.acctStmt = a.id; render(); } }, cur);
     const pickRow = h('div', { class: 'row' }, field(T('account'), pick));
@@ -474,8 +484,8 @@
         const rows = r.lines.map(l => { td += l.debit; tc += l.credit;
           const f = fcC && l.fc_code === fcC ? l.fc_amount : 0, fDr = l.debit ? f : 0, fCr = l.credit ? f : 0; fb += fDr - fCr; fd += fDr; fcr += fCr;
           return { date: l.business_date, ref: l.ref || String(l.journal_id), docRef: l.doc_ref || '', kind: l.doc_type || T('mt.' + l.source), debit: l.debit, credit: l.credit, balance: l.balance * sign, fcDr: fDr, fcCr: fCr, fcBal: fcC ? fb : null,
-            desc: [F.memoText(l.sale_note || l.memo || l.jmemo) || T('src.' + l.source), l.party_name && !(l.sale_note || l.memo || '').includes(l.party_name) ? ' — ' + l.party_name : ''].join('') }; });
-        return { name: nm(r.account), ref: r.account.code, opening: r.opening * sign, balance: r.closing * sign, total_debit: td, total_credit: tc, from: r.from, to: r.to, rows, truncated: r.lines.length >= 30000,
+            desc: [l.account_code ? `${l.account_code} ${P.lang === 'en' ? l.account_name_en : l.account_name_ar} — ` : '', F.memoText(l.sale_note || l.memo || l.jmemo) || T('src.' + l.source), l.party_name && !(l.sale_note || l.memo || '').includes(l.party_name) ? ' — ' + l.party_name : ''].join('') }; });
+        return { name: nm(r.account), ref: r.account.code, opening: r.opening * sign, balance: r.closing * sign, total_debit: r.truncated ? r.total_debit : td, total_credit: r.truncated ? r.total_credit : tc, from: r.from, to: r.to, rows, truncated: !!r.truncated,   // cut lists: the period's totals come from the server
           fcOpening, fcDr: fd, fcCr: fcr, fcBal: fb };
       }
     });
@@ -583,9 +593,12 @@
     const q = h('input', { type: 'search', placeholder: T('searchParty'), value: S['pl' + type] || '' });
     const sortSel = sel('plSort' + type, [['name', T('sortName')], ['bal', T('sortBal')], ['ref', T('sortRef')]], S['plSort' + type] || 'name');
     const nz = h('input', { type: 'checkbox', checked: !!S['plNz' + type] });
+    /* G-20: filter by kind and the balances per kind (customers that have a kind on their card) */
+    const kinds = cust ? [...new Set(list.map((p) => p.kind).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar')) : [];
+    const kindSel = kinds.length ? sel('plKind', [['', T('all')], ...kinds.map((k) => [k, k])], S.plKind || '') : null;
     const box = h('div');
     const owed = (p) => cust ? p.balance : p.balance;   // customers: + owes us; suppliers: + we owe
-    const filtered = () => { const t = q.value.trim(); let r = list.filter(p => (!t || p.name.includes(t) || (p.ref || '').startsWith(t) || (p.phone || '').includes(t)) && (!nz.checked || p.balance));
+    const filtered = () => { const t = q.value.trim(); let r = list.filter(p => (!t || p.name.includes(t) || (p.ref || '').startsWith(t) || (p.phone || '').includes(t)) && (!nz.checked || p.balance) && (!kindSel || !kindSel.value || p.kind === kindSel.value));
       const k = sortSel.value; r = r.slice().sort((a, b) => k === 'bal' ? owed(b) - owed(a) : k === 'ref' ? String(a.ref || '').localeCompare(String(b.ref || '')) : a.name.localeCompare(b.name, 'ar')); return r; };
     const tbl = (rows, forPrint) => { const td = rows.reduce((s, p) => s + Math.max(cust ? p.balance : -p.balance, 0), 0), tc = rows.reduce((s, p) => s + Math.max(cust ? -p.balance : p.balance, 0), 0);
       return h('div', { class: forPrint ? 'tw-print' : 'tw' }, h('table', { class: 'stmt' },
@@ -596,21 +609,38 @@
             forPrint ? null : h('td', { class: 'nowrap' }, h('button', { class: 'btn ghost sm', onclick: () => onStmt(p.id) }, T('stmt')), ' ', cd(cust ? 'customer.edit' : 'supplier.manage') ? h('button', { class: 'btn ghost sm', onclick: () => editParty(type, p) }, T('edit')) : null)); })),
         h('tfoot', null, h('tr', null, h('td', { colspan: 5 }, T('total'), ' (', rows.length, ')'), h('td', { class: 'num' }, nf(td)), h('td', { class: 'num' }, nf(tc)), forPrint ? null : h('td', null, h('b', null, T('net'), ': ', nf(Math.abs(td - tc)), ' ', td >= tc ? T('natDr') : T('natCr')))))));
     };
-    const draw = () => { S['pl' + type] = q.value; S['plSort' + type] = sortSel.value; S['plNz' + type] = nz.checked; box.replaceChildren(tbl(filtered(), false)); };
-    q.addEventListener('input', draw); sortSel.onchange = draw; nz.onchange = draw;
+    const byKind = (rows) => { if (!kinds.length) return null; const m = new Map(); for (const p of rows) { const k = p.kind || T('custNoKind'); m.set(k, (m.get(k) || 0) + p.balance); }
+      return h('p', { class: 'hint' }, T('custByKind'), ': ', [...m].flatMap(([k, v], i) => [i ? ' · ' : '', k, ' ', h('b', null, nf(v))])); };
+    const draw = () => { S['pl' + type] = q.value; S['plSort' + type] = sortSel.value; S['plNz' + type] = nz.checked; if (kindSel) S.plKind = kindSel.value; const r = filtered(); box.replaceChildren(byKind(r) || '', tbl(r, false)); };
+    q.addEventListener('input', draw); sortSel.onchange = draw; nz.onchange = draw; if (kindSel) kindSel.onchange = draw;
     const doPrint = async () => { if (!S.brand) await loadBrand(); const title = T(cust ? 'custBalances' : 'suppBalances');
-      printDoc(`${title} ${todayIso()}`, h('div', { class: 'a4' }, letterhead(title, T('asOf') + ' ' + todayIso().replace(/-/g, '/')), tbl(filtered(), true), h('div', { class: 'signs' }, h('div', null, T('accountantSig')), h('div', null, T('managerSig')), h('div')), printFooter())); };
+      printDoc(`${title} ${todayIso()}`, h('div', { class: 'a4' }, letterhead(title, T('asOf') + ' ' + todayIso().replace(/-/g, '/')), byKind(filtered()) || '', tbl(filtered(), true), h('div', { class: 'signs' }, h('div', null, T('accountantSig')), h('div', null, T('managerSig')), h('div')), printFooter())); };
     draw();
-    return sec(T(cust ? 'cust' : 'supp'), h('div', { class: 'row' }, field(T('search'), q), field(T('sortBy'), sortSel), h('label', { class: 'chk' }, nz, ' ', T('onlyNonZero')),
-      h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T(cust ? 'custBalances' : 'suppBalances'))), box);
+    /* G-08 «طباعة أكثر من حساب»: the statements of every party shown (search, kind and «only with a balance» apply), one per page */
+    const batchPrint = () => {
+      const rows = filtered(); if (!rows.length) return toast(T('noData'));
+      const f = dateIn('bsFrom', S.psFrom || todayIso().slice(0, 5) + '01-01'), t = dateIn('bsTo', S.psTo || todayIso());
+      const m = modal(T('batchStmt'), h('form', { onsubmit: guard(async (e) => { e.preventDefault(); if (!F.P2) return;
+        const max = 300, pick = rows.slice(0, max), list = [], nature = (v) => !v ? '' : (cust ? v > 0 : v < 0) ? T('natDr') : T('natCr');
+        for (const [i, p] of pick.entries()) { if (i % 10 === 0) toast(T('batchProgress', { i: i + 1, n: pick.length })); const r = await partyStmtData(type, p.id, f.value, t.value, false); list.push({ r, rows: r.rows, nature }); }
+        m.remove(); await F.P2.statements(partyStmtCfg(cust), list, `${T(cust ? 'stmtCust' : 'stmtSupp')} (${list.length}) ${f.value} - ${t.value}`); }) },
+        h('p', { class: 'hint' }, T('batchStmtHelp', { n: Math.min(rows.length, 300) })), h('div', { class: 'grid' }, field(T('from'), f), field(T('to'), t)),
+        h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, '⎙ ', T('printPdf')))));
+    };
+    return sec(T(cust ? 'cust' : 'supp'), h('div', { class: 'row' }, field(T('search'), q), field(T('sortBy'), sortSel), kindSel ? field(T('custKind'), kindSel) : null, h('label', { class: 'chk' }, nz, ' ', T('onlyNonZero')),
+      h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T(cust ? 'custBalances' : 'suppBalances')), h('button', { class: 'btn ghost', type: 'button', onclick: batchPrint }, '⎙ ', T('batchStmt'))), box);
   };
   function editParty(type, p) {
     const cust = type === 'customer';
     const n = h('input', { value: p.name }), ph = h('input', { value: p.phone || '', dir: 'ltr' }), cl = h('input', { inputmode: 'decimal', value: p.credit_limit ? String(p.credit_limit / 10 ** dec()) : '' }), tm = h('input', { inputmode: 'numeric', value: String(p.terms_days ?? 30) });
+    /* G-20: the customer card of the old system (kind offers the kinds already used) */
+    const kl = 'dlKind' + Math.random().toString(36).slice(2), kinds = [...new Set((S.customers || []).map((c) => c.kind).filter(Boolean))];
+    const kd = h('input', { value: p.kind || '', list: kl, maxlength: 40 }), rg = h('input', { value: p.region || '', maxlength: 60 }), tx = h('input', { value: p.tax_no || '', dir: 'ltr', maxlength: 30 }), nt = h('textarea', { rows: 2, maxlength: 300 }, p.note || '');
     const m = modal(T('edit') + ': ' + p.name, h('form', { onsubmit: guard(async (e) => { e.preventDefault();
-      const body = { name: n.value, phone: ph.value, terms_days: +tm.value || 0 }; if (cust) body.credit_limit = cl.value.trim() ? num(cl.value, (v) => parseDec(v, dec())) : 0;
+      const body = { name: n.value, phone: ph.value, terms_days: +tm.value || 0 }; if (cust) Object.assign(body, { credit_limit: cl.value.trim() ? num(cl.value, (v) => parseDec(v, dec())) : 0, kind: kd.value, region: rg.value, tax_no: tx.value, note: nt.value });
       await api('PATCH', sp(`/${cust ? 'customers' : 'suppliers'}/${p.id}`), body); m.remove(); toast(T('saved')); await F.refresh(); }) },
-      h('div', { class: 'grid' }, field(T('name'), n), field(T('phone'), ph), cust ? field(T('creditLimit'), cl) : null, field(T('termsDays'), tm)),
+      h('div', { class: 'grid' }, field(T('name'), n), field(T('phone'), ph), cust ? field(T('creditLimit'), cl) : null, field(T('termsDays'), tm),
+        cust ? [field(T('custKind'), kd), field(T('custRegion'), rg), field(T('custTaxNo'), tx), field(T('custNote'), nt), h('datalist', { id: kl }, kinds.map((k) => h('option', { value: k })))] : null),
       h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save')))));
   }
 
@@ -841,10 +871,18 @@
     const curs = await api('GET', '/api/currencies');
     const base = S.st.currency;
     main.append(h('div', { class: 'grid' }, stat(T('baseCur'), base), ...curs.map(c => h('div', { class: 'stat price-card' }, h('div', { class: 'k' }, c.name_ar, ' · ', c.code),
-      h('div', { class: 'v' }, c.rate_e6 ? String(c.rate_e6 / 1e6) : '—', h('small', null, ' ', base, ' / 1 ', c.code)), h('div', { class: 'muted small' }, c.rate_date ? T('since') + ' ' + fdate(c.rate_date) : T('noRate'))))));
+      h('div', { class: 'v' }, c.rate_e6 ? String(c.rate_e6 / 1e6) : '—', h('small', null, ' ', base, ' / 1 ', c.code)), h('div', { class: 'muted small' }, c.rate_date ? T('since') + ' ' + fdate(c.rate_date) : T('noRate'), c.min_rate_e6 || c.max_rate_e6 ? [' · ', T('rateRange', { lo: c.min_rate_e6 ? String(c.min_rate_e6 / 1e6) : '—', hi: c.max_rate_e6 ? String(c.max_rate_e6 / 1e6) : '—' })] : null)))));
     if (cd('config.edit') && curs.length) {
       const cc = sel('rtCur', curs.map(c => [c.code, c.code + ' · ' + c.name_ar])), rv = h('input', { inputmode: 'decimal' }), rd = dateIn('rtDate', todayIso());
-      main.append(h('form', { class: 'card', onsubmit: guard(async (e) => { e.preventDefault(); await api('POST', '/api/currencies/rates', { code: cc.value, rate_e6: Math.round(Number(rv.value) * 1e6), date: rd.value }); toast(T('saved')); render(); }) },
+      /* G-15: a rate outside the currency's accepted range asks before it is saved */
+      const sendRate = (anyway) => api('POST', '/api/currencies/rates', { code: cc.value, rate_e6: Math.round(Number(rv.value) * 1e6), date: rd.value, ...(anyway ? { allow_out_of_range: true } : {}) });
+      main.append(h('form', { class: 'card', onsubmit: guard(async (e) => { e.preventDefault();
+        try { await sendRate(false); } catch (er) {
+          if (er.code !== 'RATE_OUT_OF_RANGE') throw er; const d = er.details || {}, show = (v) => (v ? String(v / 1e6) : '—');
+          if (!confirm(T('rateOutQ', { r: show(d.rate_e6), lo: show(d.min_rate_e6), hi: show(d.max_rate_e6) }))) return;
+          await sendRate(true);
+        }
+        toast(T('saved')); render(); }) },
         h('h2', null, T('setRate')), h('div', { class: 'grid' }, field(T('currency'), cc), field(T('rateLbl') + ' (' + base + ')', rv), field(T('date'), rd)), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save')))));
     }
     /* revaluation */
@@ -861,8 +899,10 @@
       c.accounts.length ? h('p', { class: 'muted small' }, T('fcAccounts'), ': ', c.accounts.map(a => a.code + ' ' + nm(a)).join('، ')) : null))));
     if (cd('config.edit')) {
       const code = h('input', { maxlength: 3, placeholder: 'USD', dir: 'ltr' }), na = h('input'), ne = h('input', { dir: 'ltr' }), rt = h('input', { inputmode: 'decimal' });
-      main.append(h('form', { class: 'card', onsubmit: guard(async (e) => { e.preventDefault(); await api('POST', '/api/currencies', { code: code.value, name_ar: na.value, name_en: ne.value || na.value, ...(rt.value ? { rate_e6: Math.round(Number(rt.value) * 1e6) } : {}) }); toast(T('saved')); render(); }) },
-        h('h2', null, T('addCurrency')), h('div', { class: 'grid' }, field(T('code'), code), field(T('nameAr'), na), field(T('nameEn'), ne), field(T('rateLbl') + ' (' + base + ')', rt)), h('p', { class: 'hint' }, T('curHelp')),
+      const lo = h('input', { inputmode: 'decimal' }), hi = h('input', { inputmode: 'decimal' });   // G-15: accepted range (empty = no limit)
+      const e6 = (v) => (v.value.trim() ? Math.round(Number(v.value) * 1e6) : null);
+      main.append(h('form', { class: 'card', onsubmit: guard(async (e) => { e.preventDefault(); await api('POST', '/api/currencies', { code: code.value, name_ar: na.value, name_en: ne.value || na.value, ...(rt.value ? { rate_e6: Math.round(Number(rt.value) * 1e6) } : {}), min_rate_e6: e6(lo), max_rate_e6: e6(hi) }); toast(T('saved')); render(); }) },
+        h('h2', null, T('addCurrency')), h('div', { class: 'grid' }, field(T('code'), code), field(T('nameAr'), na), field(T('nameEn'), ne), field(T('rateLbl') + ' (' + base + ')', rt), field(T('rateMin'), lo), field(T('rateMax'), hi)), h('p', { class: 'hint' }, T('curHelp')),
         h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('add')))));
     }
     await runRv();
@@ -913,11 +953,19 @@
     const L = (ml) => volNum(ml, 0), pctBp = (bp) => (bp / 100).toFixed(2) + '%';
     const tankTbl = (t, forPrint) => h('div', { class: forPrint ? 'tw-print' : 'tw' }, h('table', { class: 'stmt' },
       h('thead', null, h('tr', null, [T('month'), T('openingQty'), T('received'), T('soldQty'), T('shortage'), T('surplus'), T('lossPct'), T('lossValue'), T('closingQty')].map((x, i) => h('th', { class: i ? 'num' : '' }, x)))),
-      h('tbody', null, t.months.map(m => h('tr', { class: m.over_tolerance ? 'over' : '' }, h('td', null, h('b', null, m.month)), h('td', { class: 'num' }, L(m.opening_ml)), h('td', { class: 'num' }, L(m.received_ml)), h('td', { class: 'num' }, L(m.sold_ml)),
+      h('tbody', null, t.months.map(m => h('tr', { class: m.over_tolerance ? 'over' : '' }, h('td', null, h('b', null, forPrint ? m.month : F.dtf({ month: 'long', year: 'numeric' }).format(new Date(m.month + '-15T12:00:00Z')))), h('td', { class: 'num' }, L(m.opening_ml)), h('td', { class: 'num' }, L(m.received_ml)), h('td', { class: 'num' }, L(m.sold_ml)),
         h('td', { class: 'num' + (m.shortage_ml ? ' neg' : '') }, m.shortage_ml ? L(m.shortage_ml) : ''), h('td', { class: 'num pos' }, m.surplus_ml ? L(m.surplus_ml) : ''),
         h('td', { class: 'num' + (m.over_tolerance ? ' neg' : '') }, m.sold_ml ? pctBp(m.loss_bp) : ''), h('td', { class: 'num' }, m.loss_value ? nf(m.loss_value) : ''), h('td', { class: 'num bal' }, L(m.closing_ml))))),
-      h('tfoot', null, h('tr', null, h('td', { colspan: 2 }, T('total')), h('td', { class: 'num' }, L(t.totals.received_ml)), h('td', { class: 'num' }, L(t.totals.sold_ml)), h('td', { class: 'num', colspan: 2 }, L(-t.totals.counted_ml)),
+      h('tfoot', null, h('tr', null, h('td', { colspan: 2 }, T('total')), h('td', { class: 'num' }, L(t.totals.received_ml)), h('td', { class: 'num' }, L(t.totals.sold_ml)), (() => { const sh = t.months.reduce((s, m) => s + (m.shortage_ml || 0), 0), su = t.months.reduce((s, m) => s + (m.surplus_ml || 0), 0);   // each total under its own column
+          return [h('td', { class: 'num' + (sh ? ' neg' : '') }, sh ? L(sh) : ''), h('td', { class: 'num pos' }, su ? L(su) : '')]; })(),
         h('td', { class: 'num' }, pctBp(t.totals.loss_bp)), h('td', { class: 'num' }, nf(t.totals.loss_value)), h('td', { class: 'num' }, L(t.level_ml))))));
+    /* G-13 (comparison only): month-end stock at the books' average cost and at the last purchase price, as the old system valued it */
+    const valTbl = (t, forPrint) => { const ms = t.months.filter((m) => m.closing_ml || m.closing_value);
+      return ms.length ? h('div', { class: forPrint ? 'tw-print' : 'tw' }, h('table', { class: 'stmt' },
+        h('thead', null, h('tr', null, [T('month'), T('closingQty'), T('valAvg'), T('valLastPrice', { u: F.uLbl() }), T('valAtLast'), T('diffCol')].map((x, i) => h('th', { class: i ? 'num' : '' }, x)))),
+        h('tbody', null, ms.map((m) => h('tr', null, h('td', null, forPrint ? m.month : F.dtf({ month: 'long', year: 'numeric' }).format(new Date(m.month + '-15T12:00:00Z'))),
+          h('td', { class: 'num' }, L(m.closing_ml)), h('td', { class: 'num' }, nf(m.closing_value)), h('td', { class: 'num' }, m.last_cost_e4 == null ? '—' : priceShow(m.last_cost_e4)),
+          h('td', { class: 'num' }, m.last_cost_value == null ? '—' : nf(m.last_cost_value)), h('td', { class: 'num' }, m.last_cost_value == null ? '' : nf(m.last_cost_value - m.closing_value))))))) : null; };
     const oldTbl = (rows) => rows.length ? h('div', { class: 'tw' }, h('table', { class: 'stmt' },
       h('thead', null, h('tr', null, [T('month'), T('oldValue'), T('fpValue'), T('diffCol')].map((x, i) => h('th', { class: i ? 'num' : '' }, x)))),
       h('tbody', null, rows.map(x => h('tr', null, h('td', null, fdate(x.month_end)), h('td', { class: 'num' }, nf(x.value)), h('td', { class: 'num' }, x.fuelpro_value == null ? '—' : nf(x.fuelpro_value)),
@@ -925,7 +973,8 @@
     const run = guard(async () => { S.cntYear = yr.value; const [rr, old] = await Promise.all([api('GET', sp(`/stock/monthly?year=${yr.value}`)), api('GET', sp(`/stock/old-values?year=${yr.value}`)).catch(() => ({ rows: [] }))]); r = rr;
       out.replaceChildren(h('p', { class: 'hint' }, T('cntHelp', { t: pctBp(r.tolerance_bp) })),
         ...r.tanks.map(t => { const o = old.rows.filter(x => x.tank_id === t.tank_id);
-          return sec(h('span', null, t.tank_name, ' · ', t.fuel_name, ' — ', T('bookNow'), ': ', h('b', null, vol(t.level_ml, 0))), tankTbl(t, false), o.length ? h('h3', null, T('oldStock')) : '', oldTbl(o) || ''); }),
+          const vt = valTbl(t, false);
+          return sec(h('span', null, t.tank_name, ' · ', t.fuel_name, ' — ', T('bookNow'), ': ', h('b', null, vol(t.level_ml, 0))), tankTbl(t, false), vt ? [h('h3', null, T('valTitle')), h('p', { class: 'hint' }, T('valHelp')), vt] : '', o.length ? h('h3', null, T('oldStock')) : '', oldTbl(o) || ''); }),
         old.rows.length ? h('p', { class: 'hint' }, T('oldStockHelp')) : ''); });
     const doPrint = async () => { if (!r) return; if (!S.brand) await loadBrand(); printDoc(`${T('cnt')} ${r.year}`, h('div', { class: 'a4 wide-doc' }, letterhead(T('cntReport'), String(r.year)),
       ...r.tanks.map(t => h('div', { class: 'stack' }, h('h3', null, t.tank_name, ' · ', t.fuel_name), tankTbl(t, true))), h('div', { class: 'signs' }, h('div', null, T('storekeeperSig')), h('div', null, T('accountantSig')), h('div', null, T('managerSig'))), printFooter())); };
@@ -995,7 +1044,7 @@
     });
     const exp = h('button', { class: 'btn ghost sm', onclick: () => last && csv(`meters-${last.from}_${last.to}.csv`, ['date', 'pump', 'fuel', 'open_l', 'close_l', 'qty_l', 'cash', 'credit', 'total'],
       last.days.flatMap(d => d.pumps.map(p => [d.date, p.pump_name, p.fuel_name, p.open_ml / 1000, p.close_ml / 1000, p.qty_ml / 1000, (p.cash / 10 ** dec()).toFixed(dec()), (p.credit / 10 ** dec()).toFixed(dec()), (p.amount / 10 ** dec()).toFixed(dec())]))) }, 'CSV');
-    main.append(sec(T('mtr'), h('p', { class: 'hint' }, T('mtrHelp')), h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), h('button', { class: 'btn', onclick: run }, T('run')), exp, h('button', { class: 'btn ghost sm', onclick: () => printNode(T('mtr'), out) }, T('print')))), out);
+    main.append(sec(T('mtr'), h('p', { class: 'hint' }, T('mtrHelp')), h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), h('button', { class: 'btn', onclick: run }, T('run')), exp, h('button', { class: 'btn gold-btn', onclick: () => printNode(T('mtr'), out) }, '⎙ ', T('printPdf')))), out);
     await run();
   };
 })();

@@ -131,4 +131,8 @@ test('analytics dashboard agrees with the sales and the books, compares periods,
   assert.ok(a.years.some(y => y.source === 'fuelpro'));
   assert.equal(ok(await s.c.get(`${s.p}/analytics?from=2025-01-01&to=2026-12-31`)).granularity, 'month');
   const o = await org(); assert.equal((await o.c.get(`${s.p}/analytics`)).status, 404);
+  /* only this station's fuels and pumps, never another organisation's (they exist in the same database) */
+  const mine = ok(await s.c.get(`${s.p}/fuels`)).map((f) => f.id).sort(), myPumps = ok(await s.c.get(`${s.p}/pumps`)).map((p) => p.id).sort();
+  const again = ok(await s.c.get(`${s.p}/analytics`));
+  assert.deepEqual(again.fuels.map((f) => f.fuel_id).sort(), mine); assert.deepEqual(again.pumps.map((p) => p.pump_id).sort(), myPumps);
 });

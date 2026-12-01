@@ -19,7 +19,7 @@ In real use at **محطة التميز** with one year of data imported from the
 ## 3. Stack (verified)
 Node.js ≥ 22.5, built-in `node:sqlite` (WAL). **Libraries are allowed (owner, 2026-11-23, ADR-22)** but the SQLite mode must keep running with nothing installed: the runtime dependency `pg` (PostgreSQL, Phase 2) is `require`d lazily, only when a PostgreSQL URL is configured. Dev tools (`npm ci`): `eslint`, `sql.js` (pinned 1.10.3 = the page engine), `playwright`, `typescript` (type check only, no build). Plain HTTP server `src/server.js`
 (171 routes). Front end: vanilla JS SPA in `public/` (no framework, no build step), PWA service worker.
-Schema migrations in `src/db.js` (`PRAGMA user_version`, currently 22 = month-end close cycle (`period_closes`, `orgs.close_start`; `src/close.js`); 21 = `sales.paper_no` (paper invoice number, G-02); 20 = meter readings + daily posting (`meter_readings`, `meter_reading_lines`, `daily_postings`, `pumps.machine_no/counter_no`, `sales.posting_id`); `openDb` also runs `PRAGMA optimize`).
+Schema migrations in `src/db.js` (`PRAGMA user_version`, currently 23 = customer card fields + currency rate range (G-20, G-15); 22 = month-end close cycle (`period_closes`, `orgs.close_start`; `src/close.js`); 21 = `sales.paper_no` (paper invoice number, G-02); 20 = meter readings + daily posting (`meter_readings`, `meter_reading_lines`, `daily_postings`, `pumps.machine_no/counter_no`, `sales.posting_id`); `openDb` also runs `PRAGMA optimize`).
 Front end stays vanilla JS, no framework/build (ADR-24); SQLite stays the engine, PostgreSQL = Phase 2 (ADR-25). Speed work: `docs/PERFORMANCE.md`.
 
 ## 4. Non-negotiable invariants
@@ -40,7 +40,7 @@ Front end stays vanilla JS, no framework/build (ADR-24); SQLite stays the engine
 - **Demo Artifact page deleted 2026-11-23 (owner); only the station page below remains.**
 - **Own VPS allowed (owner, 2026-11-24, ADR-26):** `deploy/vps/` + `docs/VPS.md` (Ubuntu/Debian, systemd, Caddy HTTPS, `REGISTRATION=first`). The agent has no SSH access: it ships code and scripts; the owner runs them. Real data reaches the VPS only through the owner's own `laptop-send-data.ps1` → `sudo fuelpro-restore` (books checked first, old DB kept); afterwards data is entered on one system only.
 - **Online demo = Claude Artifact only (owner, 2026-11-23, ADR-20):** the Artifact edition (`web/`, `docs/ARTIFACT-EDITION.md`) runs the unchanged `src/` in a claude.ai page on **demo data only**, saved in the Artifact's own storage. Do **not** use Render, Railway, ChatGPT Sites or Codex (owner's instruction; supersedes the Render plan in ADR-19). Real station data is allowed **only** in the owner's separate private page «FuelPro المحطة» (https://claude.ai/artifact/Dbe4L4cWnvRSbeswvYAENF, owner's explicit OK 2026-11-23), built from the password-free snapshot with `web/build.js --seed-db` and a throwaway admin from `scripts/dev-admin.js`, and refreshed by the owner himself from a laptop backup (chip menu → «تحديث البيانات من نسخة اللابتوب», 0.17; the file then carries the users' password hashes, which stay in the owner's private page storage); never in the demo page, never shared or made public, never re-seeded over saved data without the owner. It is a copy: it does not sync with the laptop. **Moving real data anywhere off the laptop needs the owner's separate OK each time** (backup first, then `--dry-run`). Never commit or print passwords, keys, `APP_SECRET`, SMTP credentials or real customer/financial data; verify a deployment with `node scripts/smoke-online.js <url> <email> <password>`.
-- Any front-end change: bump `CACHE` in `public/sw.js` (now `fuelpro-shell-v63`) or users keep the old UI.
+- Any front-end change: bump `CACHE` in `public/sw.js` (now `fuelpro-shell-v69`) or users keep the old UI.
 - **Never cache balances or report totals** (ADR-23). A query rewrite must be proved with `scripts/compare-dump.js` (all responses identical).
 
 ## 6. Commands (verified 2026-11-24)
@@ -82,7 +82,7 @@ Build: `DEMO_PASSWORD=<pw> node web/build.js` → `web/dist/` (git-ignored), the
 ## 8. Documentation map → `docs/00-MASTER-INDEX.md`
 Stable: ARCHITECTURE, PROJECT-STRUCTURE, DATABASE-SCHEMA, MODULES, API-REFERENCE, ACCOUNTING-RULES, SECURITY,
 TESTING, DEPLOYMENT, DECISIONS. Moving: PROJECT-MEMORY, PROGRESS, NEXT-TASK, KNOWN-ISSUES, SESSION-HISTORY.
-On-demand skills: `.claude/skills/fuelpro-*` (incl. `fuelpro-performance`). Review agents: `.claude/agents/fuelpro-ledger-guard`, `fuelpro-perf-profiler`.
+On-demand skills: `.claude/skills/fuelpro-*` (incl. `fuelpro-performance`). Third-party design skills installed by the owner (2026-12-01, `npx ui-ux-pro-max-cli@2.15.0 init --ai claude`): `ui-ux-pro-max`, `design`, `design-system`, `brand`, `ui-styling`, `slides`, `banner-design` — **advice only: ADR-43 (Arial face, emerald & gold) and ADR-24 (vanilla JS, no Tailwind/shadcn/build) always win**; their scripts are not product code (eslint ignores them). Review agents: `.claude/agents/fuelpro-ledger-guard`, `fuelpro-perf-profiler`.
 Old-system (M7) history is carried into the normal tables by `scripts/import-m7-history.js` → `src/m7archive.js` (ADR-14). Hash routes are letters only (`#[a-z]+`).
 Root files `ARCHITECTURE.md DATABASE_SCHEMA.md PROJECT_PROGRESS.md RESUME.md QA_REPORT.md` are **legacy (v0.4.0)**; `docs/` wins.
 

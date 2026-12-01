@@ -111,7 +111,7 @@
     const body = h('div', { class: 'stack' });
     const show = () => body.replaceChildren(...(S.clTab === 'clChecks'
       ? [checksBlock(st0.checks), yearEnd]
-      : [h('div', { class: 'row end' }, h('button', { class: 'btn ghost sm', type: 'button', onclick: guard(() => printReport(st0)) }, '⎙ ', T('print'))), ...st0.report.stations.flatMap((st) => stationReport(st, false))]));
+      : [h('div', { class: 'row end' }, h('button', { class: 'btn gold-btn', type: 'button', onclick: guard(() => printReport(st0)) }, '⎙ ', T('printPdf'))), ...st0.report.stations.flatMap((st) => stationReport(st, false))]));
     const tabBar = h('div', { class: 'tabs', role: 'tablist' }, tabs.map((k) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(S.clTab === k),
       onclick: () => { S.clTab = k; tabBar.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-selected', String(tabs[i] === k))); show(); F.fitTables(body); } }, T(k))));
     show();

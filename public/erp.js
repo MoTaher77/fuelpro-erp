@@ -33,7 +33,7 @@
       h('p', { class: 'hint' }, T('shiftFormula')));
     main.append(card);
     main.append(sec(T('meters'), table([T('pump'), T('fuel'), T('openMeter'), T('closeMeterCol'), T('meterQty'), T('recorded'), T('unrecorded')],
-      shift.meters.map(m => [m.pump_name, m.fuel_name, volNum(m.open_ml, 3), volNum(m.close_ml, 3), volNum(m.meter_ml, 3), volNum(m.sold_ml, 3), m.unrecorded_ml ? h('b', { class: 'bad' }, volNum(m.unrecorded_ml, 3)) : '0']))));
+      shift.meters.map(m => [m.pump_name, m.fuel_name, volNum(m.open_ml, 3), volNum(m.close_ml, 3), volNum(m.meter_ml, 3), volNum(m.sold_ml, 3), m.unrecorded_ml ? h('b', { class: 'bad' }, volNum(m.unrecorded_ml, 3)) : volNum(0, 3)]))));
     const forms = h('div', { class: 'grid2' });
     if (cd('cash.move')) {
       const k = sel('cmKind', [['withdrawal', T('withdrawal')], ['deposit', T('deposit')]]), c = sel('cmTo', [['bank', T('toBank')], ['owner', T('toOwner')]]), a = h('input', { id: 'cmAmt', inputmode: 'decimal' }), n = h('input', { id: 'cmNote' });
@@ -64,7 +64,7 @@
     const m = modal(T('shift') + ' #' + sh.id + ' — ' + fdate(sh.business_date), h('div', null, body, h('div', { class: 'row' },
       cd('shift.approve') && sh.status === 'closed' ? [act('approve', T('approve')), act('reopen', T('reopen'), true)] : null,
       cd('shift.approve') && sh.status === 'approved' ? act('unapprove', T('unapprove'), true) : null,
-      h('button', { class: 'btn ghost', type: 'button', onclick: () => printNode(T('shift') + ' #' + sh.id, body) }, T('print')))));
+      h('button', { class: 'btn gold-btn', type: 'button', onclick: () => printNode(T('shift') + ' #' + sh.id, body) }, '⎙ ', T('printPdf')))));
     m.classList.add('wide');
   }
   F.VIEWS.shift = async (main) => {
@@ -96,7 +96,7 @@
         S.mvTank = tk.value; S.mvFrom = from.value; S.mvTo = to.value;
         const rows = await api('GET', sp(`/stock/moves?from=${from.value}&to=${to.value}&limit=200${tk.value ? '&tank_id=' + tk.value : ''}`));
         out.replaceChildren(rows.length ? table([T('date'), T('tank'), T('kind'), T('qty') + ` (${uLbl()})`, T('valueCol'), T('balanceCol') + ` (${uLbl()})`, T('avgCost'), T('user')],
-          rows.map(r => [fdate(r.business_date), r.tank_name, T('k.' + r.kind), signed(r.qty_ml, (v) => volNum(v, 3)), signed(r.value, money), volNum(r.balance_ml, 0), priceShow(r.avg_cost_e4), r.user_name || ''])) : h('p', { class: 'muted' }, T('noData')),
+          rows.map(r => [fdate(r.business_date), r.tank_name, T('k.' + r.kind), signed(r.qty_ml, (v) => volNum(v, 3)), signed(r.value, money), volNum(r.balance_ml, 3), priceShow(r.avg_cost_e4), r.user_name || ''])) : h('p', { class: 'muted' }, T('noData')),
           rows.length === 200 ? h('p', { class: 'hint' }, '200+') : '');
       });
       box.append(sec(null, h('div', { class: 'row' }, field(T('tank'), tk), field(T('from'), from), field(T('to'), to), h('button', { class: 'btn', onclick: run }, T('run'))), out)); await run();
@@ -122,7 +122,7 @@
             volNum(x.book_closing_ml, 0), signed(x.count_variance_ml, (v) => volNum(v, 0)), h('b', null, volNum(x.closing_ml, 0)), x.variance_pct == null ? '—' : signed(x.variance_pct, (v) => v + '%'), x.consistent ? pill('approved', T('consistent')) : pill('closed', T('mismatch'))])),
           h('p', { class: 'hint' }, `${T('qty')} (${uLbl()})`));
       });
-      box.append(sec(null, h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), h('button', { class: 'btn', onclick: run }, T('run')), h('button', { class: 'btn ghost sm', onclick: () => printNode(T('reconciliation') + ' ' + from.value + ' → ' + to.value, out) }, T('print'))), out)); await run();
+      box.append(sec(null, h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), h('button', { class: 'btn', onclick: run }, T('run')), h('button', { class: 'btn gold-btn', onclick: () => printNode(T('reconciliation') + ' ' + F.period(from.value, to.value), out) }, '⎙ ', T('printPdf'))), out)); await run();
     }
   };
 
@@ -135,7 +135,7 @@
     if (stm) {
       const st = sec(T('stmt') + ': ' + stm.supplier.name, table([T('date'), T('desc'), T('dueDate'), T('debit'), T('creditCol'), T('balance'), ''], stm.entries.map(e => [fdate(e.date), e.kind === 'opening' ? T('openingBal') : e.kind === 'purchase' ? T('purchaseRow', { q: vol(e.quantity_ml, 0) }) : e.kind === 'journal' ? T('src.' + e.source) + (e.ref_no ? ' ' + e.ref_no : '') + (e.note ? ' — ' + e.note : '') : T('payOut') + ' · ' + T(e.method === 'bank' ? 'mBank' : 'mCash') + (e.note ? ' — ' + e.note : ''),
         e.due_date ? fdate(e.due_date) : '', e.debit ? money(e.debit) : '', e.credit ? money(e.credit) : '', e.voided ? h('span', { class: 'muted' }, T('voided')) : h('b', null, money(e.balance)), e.kind === 'payment' && !e.voided && cd('supplier.pay') ? voidBtn(() => `/supplier-payments/${e.id}/void`) : ''])));
-      st.append(h('div', { class: 'row' }, h('b', null, T('owed'), ': ', money(stm.balance)), h('button', { class: 'btn ghost sm', onclick: () => printNode(T('stmt') + ': ' + stm.supplier.name, st) }, T('print')), h('button', { class: 'btn ghost sm', onclick: () => { S.suppStmt = null; render(); } }, T('close'))));
+      st.append(h('div', { class: 'row' }, h('b', null, T('owed'), ': ', money(stm.balance)), h('button', { class: 'btn gold-btn', onclick: () => printNode(T('stmt') + ': ' + stm.supplier.name, st) }, '⎙ ', T('printPdf')), h('button', { class: 'btn ghost sm', onclick: () => { S.suppStmt = null; render(); } }, T('close'))));
       main.append(st);
     }
     const g = h('div', { class: 'grid2' });
@@ -158,7 +158,7 @@
       r.rows.length ? table([T('party'), T('current'), T('d30'), T('d60'), T('d90'), T('over90'), T('advance'), T('balance')],
         [...r.rows.map(x => [x.name, m(x.current), m(x.d30), m(x.d60), m(x.d90), x.over90 ? h('b', { class: 'bad' }, m(x.over90)) : m(0), x.advance ? m(x.advance) : '', h('b', null, m(x.balance))]),
           [h('b', null, T('total')), ...['current', 'd30', 'd60', 'd90', 'over90', 'advance', 'balance'].map(k => h('b', null, m(r.totals[k])))]]) : h('p', { class: 'muted' }, T('noData')));
-    s.append(h('div', { class: 'row' }, h('button', { class: 'btn ghost sm', onclick: () => printNode(T('ageing'), s) }, T('print'))));
+    s.append(h('div', { class: 'row' }, h('button', { class: 'btn gold-btn', onclick: () => printNode(T('ageing'), s) }, '⎙ ', T('printPdf'))));
     return s;
   }
 
@@ -254,7 +254,7 @@
         const rowsOf = (pred) => r.rows.filter(pred).map(x => [x.code, P.lang === 'ar' ? x.name_ar : x.name_en, m(x.amount)]);
         const np = F.statN(T('netProfit'), r.net_profit, m); np.classList.add(r.net_profit >= 0 ? 'good' : 'badv');
         out.replaceChildren(h('div', { class: 'grid' }, F.statN(T('revenue'), r.revenue, m), F.statN(T('grossProfit'), r.gross_profit, m), F.statN(T('opex'), r.operating_expenses, m), np),
-          sec(T('incomeStatement') + ` — ${fdate(r.from)} → ${fdate(r.to)}`, table([T('code'), T('account'), T('amount')], [
+          sec(T('incomeStatement') + ' — ' + F.period(r.from, r.to), table([T('code'), T('account'), T('amount')], [
             [h('b', null, T('revenue')), '', ''], ...rowsOf(x => x.sec === 'revenue'),
             [h('b', null, T('cogsL')), '', ''], ...rowsOf(x => x.sec === 'cos'), ['', h('b', null, T('grossProfit')), h('b', null, m(r.gross_profit))],
             [h('b', null, T('opex')), '', ''], ...rowsOf(x => x.sec === 'opex'),
@@ -276,7 +276,7 @@
         const net = F.statN(T('cfNet'), r.net_change, m); net.classList.add(r.net_change >= 0 ? 'good' : 'badv');
         out.replaceChildren(h('p', { class: r.reconciled ? 'note good' : 'note' }, r.reconciled ? T('cfOk') : T('cfBad')),
           h('div', { class: 'grid' }, F.statN(T('cfOpenCash'), r.opening_cash, m), F.statN(T('cfOperating'), r.operating.total, m), net, F.statN(T('cfCloseCash'), r.closing_cash, m)),
-          sec(T('cashFlow') + ` — ${fdate(r.from)} → ${fdate(r.to)}`, table([T('code'), T('account'), T('amount')], [
+          sec(T('cashFlow') + ' — ' + F.period(r.from, r.to), table([T('code'), T('account'), T('amount')], [
             ['', h('b', null, T('cfOpenCash')), h('b', null, m(r.opening_cash))],
             ...part('operating', T('cfOperating'), true), ...part('investing', T('cfInvesting'), true), ...part('financing', T('cfFinancing'), true),
             ...part('opening', T('cfOpening')), ...part('fx', T('cfFx')),
@@ -292,7 +292,7 @@
       if (S.finTab === 'tb') {
         const r = await api('GET', '/api/accounting/trial-balance?' + q()); const m = mf(r.currency, r.cur_dec); const z = (v) => v ? m(v) : '';
         out.replaceChildren(h('p', { class: r.balanced ? 'note good' : 'note' }, r.balanced ? T('balancedOk') : T('notBalanced')),
-          sec(T('trialBalance') + ` — ${fdate(r.from)} → ${fdate(r.to)}`, table([T('code'), T('account'), T('openingCol') + ' ' + T('debit'), T('openingCol') + ' ' + T('creditCol'), T('periodCol') + ' ' + T('debit'), T('periodCol') + ' ' + T('creditCol'), T('closingCol') + ' ' + T('debit'), T('closingCol') + ' ' + T('creditCol')],
+          sec(T('trialBalance') + ' — ' + F.period(r.from, r.to), table([T('code'), T('account'), T('openingCol') + ' ' + T('debit'), T('openingCol') + ' ' + T('creditCol'), T('periodCol') + ' ' + T('debit'), T('periodCol') + ' ' + T('creditCol'), T('closingCol') + ' ' + T('debit'), T('closingCol') + ' ' + T('creditCol')],
             [...r.rows.map(x => [x.code, P.lang === 'ar' ? x.name_ar : x.name_en, z(x.opening_dr), z(x.opening_cr), z(x.debit), z(x.credit), z(x.closing_dr), z(x.closing_cr)]),
               ['', h('b', null, T('total')), ...['opening_dr', 'opening_cr', 'debit', 'credit', 'closing_dr', 'closing_cr'].map(k => h('b', null, m(r.totals[k])))]])));
         const exp = h('button', { class: 'btn ghost sm', onclick: () => csv(`trial-balance-${r.from}_${r.to}.csv`, ['code', 'account', 'opening_dr', 'opening_cr', 'debit', 'credit', 'closing_dr', 'closing_cr'], r.rows.map(x => [x.code, x.name_en, ...['opening_dr', 'opening_cr', 'debit', 'credit', 'closing_dr', 'closing_cr'].map(k => (x[k] / 10 ** r.cur_dec).toFixed(r.cur_dec))])) }, 'CSV');
@@ -302,16 +302,16 @@
         const r = await api('GET', `/api/accounting/ledger?${q()}&account_id=${ac.value}`); const m = mf(r.currency, r.cur_dec);
         let showN = 500;   // the first 500 lines, then more on request (opening and closing balances always shown)
         const drawGl = () => { const rest = r.lines.length - Math.min(showN, r.lines.length);
-          out.replaceChildren(sec(acctName(r.account) + ` — ${fdate(r.from)} → ${fdate(r.to)}`, table([T('date'), T('source'), T('memo'), T('debit'), T('creditCol'), T('runningBal')],
+          out.replaceChildren(sec(acctName(r.account) + ' — ' + F.period(r.from, r.to), table([T('date'), T('source'), T('memo'), T('debit'), T('creditCol'), T('runningBal')],
             [['', h('b', null, T('openingCol')), '', '', '', h('b', null, m(r.opening))], ...r.lines.slice(0, showN).map(l => [fdate(l.business_date), T('src.' + l.source) + (l.source_id ? ' #' + l.source_id : ''), l.jmemo || '', l.debit ? m(l.debit) : '', l.credit ? m(l.credit) : '', m(l.balance)]),
               ['', h('b', null, T('closingCol')), '', '', '', h('b', null, m(r.closing))]]),
             rest > 0 ? h('div', { class: 'row noprint' }, h('span', { class: 'muted small' }, T('shownOf', { n: showN, m: r.lines.length })), h('button', { class: 'btn ghost sm', onclick: () => { showN += 500; drawGl(); } }, T('loadMore'), ` (+${Math.min(500, rest)})`),
-              h('button', { class: 'btn ghost sm', 'data-expand': '1', onclick: () => { showN = Infinity; drawGl(); } }, T('showAllN', { n: r.lines.length }))) : null), r.lines.length >= 5000 ? h('p', { class: 'hint' }, '5000+') : ''); };
+              h('button', { class: 'btn ghost sm', 'data-expand': '1', onclick: () => { showN = Infinity; drawGl(); } }, T('showAllN', { n: r.lines.length }))) : null), r.truncated ? h('p', { class: 'note' }, T('stmtTruncated')) : r.lines.length >= 5000 ? h('p', { class: 'hint' }, '5000+') : ''); };   // the closing balance counts every line even when the list is cut
         drawGl();
       }
     });
     main.append(sec(null, h('div', { class: 'row' }, field(T('scope'), scope), S.finTab !== 'bs' ? field(T('from'), from) : null, field(S.finTab === 'bs' ? T('asOf') : T('to'), to), S.finTab === 'gl' ? field(T('account'), ac) : null,
-      h('button', { class: 'btn', onclick: run }, T('run')), h('button', { class: 'btn ghost sm', onclick: () => printNode(T(({ is: 'incomeStatement', bs: 'balanceSheet', cf: 'cashFlow', tb: 'trialBalance', gl: 'ledger' })[S.finTab]), out) }, T('print')))), out);
+      h('button', { class: 'btn', onclick: run }, T('run')), h('button', { class: 'btn gold-btn', onclick: () => printNode(T(({ is: 'incomeStatement', bs: 'balanceSheet', cf: 'cashFlow', tb: 'trialBalance', gl: 'ledger' })[S.finTab]), out) }, '⎙ ', T('printPdf')))), out);
     await run();
   };
 
@@ -373,7 +373,7 @@
     // the server keeps UTC days; the list is shown in the station's time (fdt)
     const s = sec(T('loginHistory'), h('p', { class: 'hint' }, T('loginHistoryHint')),
       h('div', { class: 'row noprint' }, field(T('name'), who), field(T('evKind'), kind), field(T('from'), from), field(T('to'), to),
-        h('button', { class: 'btn', onclick: guard(() => load(false)) }, T('run')), h('button', { class: 'btn ghost sm', onclick: () => printNode(T('loginHistory'), out) }, T('print'))), out);
+        h('button', { class: 'btn', onclick: guard(() => load(false)) }, T('run')), h('button', { class: 'btn gold-btn', onclick: () => printNode(T('loginHistory'), out) }, '⎙ ', T('printPdf'))), out);
     await load(false);
     return s;
   }

@@ -137,6 +137,13 @@ h2::before{content:"";width:3px;height:18px;border-radius:8px;background:var(--g
 .modal h2::before,.auth h2::before{display:none}
 h3{font-size:15px;margin:0 0 8px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:16px}
+/* rows of figures: 6 tiles = 3 + 3 and 8 = 4 + 4 on a wide screen, never 5 + 1 with one tile left alone */
+@media (min-width:901px){
+  .grid:has(> .stat:nth-child(6):last-child),.xtiles:has(> .xtile:nth-child(6):last-child){grid-template-columns:repeat(3,1fr)}
+  .grid:has(> .stat:nth-child(8):last-child),.xtiles:has(> .xtile:nth-child(8):last-child){grid-template-columns:repeat(4,1fr)}
+  .kpis:has(> .kpi:nth-child(6):last-child){grid-template-columns:repeat(3,1fr)}
+  .kpis:has(> .kpi:nth-child(8):last-child){grid-template-columns:repeat(4,1fr)}
+}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;align-items:start}
 .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;align-items:start}
 .stack{display:flex;flex-direction:column;gap:16px}
@@ -577,6 +584,7 @@ table.stmt.fit.dense{font-size:var(--fs-15)}
 table.fit.dense tfoot td{font-size:inherit}
 table.fit.squeeze{font-size:var(--fs-15)}table.fit.squeeze td,table.fit.squeeze th{padding:8px 4px}
 table.fit.squeeze2 td.f-tight{white-space:normal}table.fit.squeeze2 th{font-size:var(--fs-13)}
+table.fit td.f-date,table.fit.squeeze2 td.f-date{white-space:nowrap}
 .stat .v{font-size:var(--fs-20)}.xtile b{font-size:var(--fs-17);white-space:nowrap}
 
 /* ---------- analytics dashboard (لوحة التحليلات): chart roles, validated with the dataviz palette checker ---------- */
@@ -587,10 +595,10 @@ table.fit.squeeze2 td.f-tight{white-space:normal}table.fit.squeeze2 th{font-size
 .an-card{position:relative;padding:16px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);min-width:0}
 .an-card h3{margin:0 0 4px;font-size:var(--fs-15)}.an-card .sub{color:var(--muted);font-size:var(--fs-13);margin:0 0 12px}
 .an-chart{width:100%;height:auto;display:block;overflow:visible;direction:ltr}
-.an-chart .grid{stroke:var(--viz-grid);stroke-width:1}.an-chart .axis{fill:var(--muted);font-size:var(--fs-13)}
+.an-chart .grid{stroke:var(--viz-grid);stroke-width:1}.an-chart .axis{fill:var(--muted);font-size:calc(var(--fs-13) * var(--k, 1))}
 .an-chart .bar{transition:opacity .15s}.an-chart .hit{fill:transparent;cursor:crosshair}
 .an-chart g.col:hover .bar,.an-chart g.col:focus .bar{opacity:.78}
-.an-chart .lbl{fill:var(--ink);font-size:var(--fs-13);font-weight:700}.an-chart .lbl.m{fill:var(--muted);font-weight:600}
+.an-chart .lbl{fill:var(--ink);font-size:calc(var(--fs-13) * var(--k, 1));font-weight:700}.an-chart .lbl.m{fill:var(--muted);font-weight:600}
 .an-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:var(--fs-13);color:var(--muted);margin:2px 0 8px}
 .an-legend i{display:inline-block;width:12px;height:12px;border-radius:8px;margin-inline-end:8px;vertical-align:-1px}
 .an-legend i.line{height:2px;border-radius:8px;vertical-align:3px}
@@ -744,9 +752,11 @@ body{font-size:var(--fs-15)}
 }
 
 /* WhatsApp actions (0.15) */
-button.btn.wa-btn,a.btn.wa-go{background:linear-gradient(135deg,var(--whatsapp-dark),var(--whatsapp));color:var(--white);box-shadow:0 8px 20px -10px color-mix(in srgb,var(--whatsapp-dark) 80%,transparent);display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:700;min-height:46px;padding:8px 24px;border-radius:12px}
+/* WhatsApp actions: outlined like the other secondary buttons (one filled button per screen; the bright WhatsApp green on white text failed contrast); the icon keeps its green */
+button.btn.wa-btn,a.btn.wa-go{background:var(--surface);color:var(--ink);border:1px solid var(--line2);box-shadow:none;display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:700;min-height:46px;padding:8px 24px;border-radius:12px}
 a.btn.wa-go{justify-content:center}
-button.btn.wa-mini{color:var(--whatsapp-dark);padding:4px 8px;margin-inline-start:4px;vertical-align:middle}
+button.btn.wa-mini{color:var(--whatsapp-dark);padding:4px 8px;margin-inline-start:4px;vertical-align:middle;display:inline-flex;align-items:center;justify-content:center;min-height:36px}
+button.btn.wa-btn svg,a.btn.wa-go svg{color:var(--whatsapp-dark)}
 @media (max-width:600px){a.btn.wa-go{flex:1 1 100%}}
 @media print{.wa-btn,.wa-mini{display:none!important}}
 
@@ -814,6 +824,11 @@ a.btn.wa-go.sm{min-height:36px;padding:4px 12px;font-size:13px;border-radius:8px
     .side .ph-only{display:flex}
     .top select.compact{max-width:42vw;text-overflow:ellipsis}
     .bottom a{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  }
+  /* a narrow phone: the screen title may take two lines instead of being cut after a few letters, and the station picker gives it room */
+  @media (max-width:420px){
+    .top select.compact{max-width:32vw}
+    .top h1{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:var(--lh-head);font-size:var(--fs-15)}
   }
 }
 @media screen{

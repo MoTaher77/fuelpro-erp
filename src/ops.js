@@ -351,6 +351,8 @@ function updateCustomer(db, user, sid, id, b) {
       b.name === undefined ? c.name : V.str(b.name, 'name', { max: 120 }), b.phone === undefined ? c.phone : (V.str(b.phone, 'phone', { max: 40, optional: true }) || null),
       b.credit_limit === undefined ? c.credit_limit : V.int(b.credit_limit, 'credit_limit', { min: 0, max: 10 ** 13 }),
       b.terms_days === undefined ? c.terms_days : V.int(b.terms_days, 'terms_days', { min: 0, max: 365 }), b.active === undefined ? c.active : (V.bool(b.active) ? 1 : 0), id);
+    const card = S.customerCard(b, c);   // G-20
+    db.prepare('UPDATE customers SET kind=?, region=?, tax_no=?, note=? WHERE id=?').run(card.kind, card.region, card.tax_no, card.note, id);
     audit(db, user, sid, 'customer.update', 'customer', id, { fields: Object.keys(b) }); return { ok: true };
   });
 }
@@ -576,7 +578,9 @@ function accountLedger(db, user, q) {
   const a = db.prepare('SELECT * FROM accounts WHERE id=? AND org_id=?').get(V.int(Number(q.account_id), 'account_id', { min: 1 }), user.org_id); if (!a) throw notFound('Account');
   const to = V.date(q.to, 'to'), from = V.date(q.from, 'from', { optional: true }) || to.slice(0, 8) + '01';
   const sign = NORMAL_DEBIT.has(a.type) ? 1 : -1;
-  const ob = db.prepare(`SELECT COALESCE(SUM(l.debit-l.credit),0) v FROM journal_lines l JOIN journals j ON j.id=l.journal_id WHERE l.account_id=? AND j.status='posted' AND j.station_id IN (${inList(sc.ids)}) AND j.business_date<?`).get(a.id, ...sc.ids, from).v * sign;
+  /* G-09 «كشف حساب رئيسي»: a group account's statement is the lines of every account under it, each line naming its account */
+  const accIds = a.is_group ? descendants(db, user.org_id, a.id) : [a.id], acc = inList(accIds);
+  const ob = db.prepare(`SELECT COALESCE(SUM(l.debit-l.credit),0) v FROM journal_lines l JOIN journals j ON j.id=l.journal_id WHERE l.account_id IN (${acc}) AND j.status='posted' AND j.station_id IN (${inList(sc.ids)}) AND j.business_date<?`).get(...accIds, ...sc.ids, from).v * sign;
   let bal = ob;
   /* one primary-key join per source table instead of five correlated look-ups per line (the same values) */
   const lines = db.prepare(`SELECT l.*, j.business_date, j.source, j.source_id, j.memo jmemo, j.station_id, j.created_at,
@@ -585,9 +589,25 @@ function accountLedger(db, user, q) {
     FROM journal_lines l JOIN journals j ON j.id=l.journal_id
       LEFT JOIN vouchers v ON j.source='voucher' AND v.id=j.source_id LEFT JOIN sales s ON j.source='sale' AND s.id=j.source_id
       LEFT JOIN customers c ON l.party_type='customer' AND c.id=l.party_id LEFT JOIN suppliers su ON l.party_type='supplier' AND su.id=l.party_id
-    WHERE l.account_id=? AND j.status='posted' AND j.station_id IN (${inList(sc.ids)}) AND j.business_date BETWEEN ? AND ? ORDER BY j.business_date, j.created_at, j.id, l.id LIMIT 30000`).all(a.id, ...sc.ids, from, to);
+    WHERE l.account_id IN (${acc}) AND j.status='posted' AND j.station_id IN (${inList(sc.ids)}) AND j.business_date BETWEEN ? AND ? ORDER BY j.business_date, j.created_at, j.id, l.id LIMIT 30000`).all(...accIds, ...sc.ids, from, to);
   for (const l of lines) { bal += (l.debit - l.credit) * sign; l.balance = bal; }
-  return { account: a, from, to, currency: sc.currency, cur_dec: sc.cur_dec, opening: ob, closing: bal, lines };
+  /* over 30000 lines only the first ones are listed, but the closing balance always counts every line of the period (§4.3) */
+  const truncated = lines.length >= 30000; let totals = null;
+  if (truncated) {
+    const t = db.prepare(`SELECT COALESCE(SUM(l.debit),0) d, COALESCE(SUM(l.credit),0) c FROM journal_lines l JOIN journals j ON j.id=l.journal_id WHERE l.account_id IN (${acc}) AND j.status='posted' AND j.station_id IN (${inList(sc.ids)}) AND j.business_date BETWEEN ? AND ?`).get(...accIds, ...sc.ids, from, to);
+    bal = ob + (t.d - t.c) * sign; totals = { total_debit: t.d, total_credit: t.c };
+  }
+  if (a.is_group) {
+    const names = new Map(db.prepare(`SELECT id, code, name_ar, name_en FROM accounts WHERE id IN (${acc})`).all(...accIds).map((x) => [x.id, x]));
+    for (const l of lines) { const x = names.get(l.account_id); l.account_code = x.code; l.account_name_ar = x.name_ar; l.account_name_en = x.name_en; }
+  }
+  return { account: a, from, to, currency: sc.currency, cur_dec: sc.cur_dec, opening: ob, closing: bal, lines, ...(truncated ? { truncated: true, ...totals } : {}) };
+}
+/** The postable accounts under a group, at any depth (a group never carries lines itself). */
+function descendants(db, orgId, id) {
+  const kids = db.prepare('SELECT id, is_group FROM accounts WHERE org_id=? AND parent_id=?'), out = [], seen = new Set([id]);
+  for (const stack = [id]; stack.length;) for (const k of kids.all(orgId, stack.pop())) { if (seen.has(k.id)) continue; seen.add(k.id); if (k.is_group) stack.push(k.id); else out.push(k.id); }
+  return out.length ? out : [-1];   // an empty group: no lines
 }
 /** The old «locked through» date (POST /api/accounting/lock) now goes through the month-end cycle (src/close.js): whole months only,
     forward = each month closed with its checks, back = a reopen with a reason; the station's own date decides (KI-26). */

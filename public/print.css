@@ -37,6 +37,7 @@ body.p2-measure #print.p2-r80{width:75mm}body.p2-measure #print.p2-r58{width:53m
 
 /* ===== A4 documents ===== */
 #print.p2 .doc2{display:flex;flex-direction:column;gap:5.5mm}
+#print.p2 .docs2 > .doc2 + .doc2{break-before:page}   /* several statements (G-08): one per page */
 /* head: the organisation at the start, the document's own box at the end; a fine emerald line over a gold hairline */
 #print.p2 .lh2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:8mm;align-items:end;padding-bottom:4mm;border-bottom:1.1pt solid var(--em);position:relative;break-inside:avoid}
 #print.p2 .lh2::after{content:"";position:absolute;inset-inline:0;bottom:-2.6pt;border-bottom:.5pt solid var(--gold)}

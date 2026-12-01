@@ -182,7 +182,7 @@ test('staff & payroll screen: add an employee, give an advance, post the month, 
   await page.waitForSelector('main#main #mvAmt');
   await page.fill('#mvAmt', '50000'); await page.selectOption('#mvMethod', 'bank');
   await page.evaluate(() => document.getElementById('mvAmt').closest('form').requestSubmit());
-  await page.waitForFunction(() => document.querySelectorAll('main table tbody tr').length > 0, null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelectorAll('main table tbody tr:not(.empty-row)').length > 0, null, { timeout: 15000 });   // a real row, not «no data»
   /* the month: only the new employee is changed by this test; post the draft as proposed */
   await page.evaluate(() => { const m = document.getElementById('main'); if (m) m.id = 'old-main'; window.FP.S.empTab = 'run'; window.FP.render(); });
   await page.waitForSelector('main#main form button[type=submit]', { timeout: 15000 }).catch(() => {});
@@ -402,6 +402,22 @@ test('trial balance filters (G-10): an account range and «only with a balance»
   const codes = await page.$$eval('main#main table.tb tbody td.ref', (tds) => tds.map((t) => t.textContent.trim()));
   assert.ok(codes.length > 0 && codes.every((c) => c.startsWith('1')), codes.join(','));
   assert.equal(await page.locator('main#main p.note.good').count(), 1, 'still balanced as a whole');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('batch statements (G-08): the customers shown print as one document, one statement per page', async () => {
+  const { ctx, page, errors } = await signedIn();
+  await page.addInitScript(() => { window.print = () => {}; });
+  await page.evaluate(() => { window.print = () => {}; });
+  await openTab(page, 'cust'); await page.waitForSelector('main#main table.stmt');
+  await page.locator('main#main button', { hasText: /طباعة كشوف المعروضين|Print the statements shown/ }).click();
+  await page.waitForSelector('.modal #bsFrom');
+  await page.locator('.modal form button[type=submit]').click();
+  await page.waitForFunction(() => document.querySelectorAll('#print .docs2 > .doc2').length >= 2, null, { timeout: 30000 });
+  const n = await page.$$eval('#print .docs2 > .doc2', (d) => d.length);
+  const shown = await page.$$eval('main#main table.stmt tbody tr', (r) => r.length);
+  assert.equal(n, shown, 'one statement per customer in the list');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

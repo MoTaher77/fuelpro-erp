@@ -217,7 +217,7 @@ Generated from `src/server.js` on 2026-11-23 (124 routes). VERIFIED route list; 
 | GET | `/api/stations/:sid/stock/old-values?year=` | m7archive.js oldStockValues | old monthly store value vs FuelPro value |
 | GET | `/api/journals/:id/history` | m7archive.js journalHistory | audit rows of a journal incl. old edit copies and approvals, `journal.read` |
 | GET | `/api/accounting/cash-flow` | ops.js cashFlow | `from`, `to`, `station_id` or `currency`; returns opening/closing cash, `operating`/`investing`/`financing`/`opening`/`fx` sections (rows, inflow, outflow, total), `boxes`, `reconciled` |
-| GET | `/api/accounting/ledger` | ops.js accountLedger |  |
+| GET | `/api/accounting/ledger` | ops.js accountLedger | account_id (0.50: a group account = the lines of every account under it, each with account_code / account_name_ar / account_name_en), from, to, station_id \| currency |
 | GET | `/api/accounting/lock` | inline |  |
 | POST | `/api/accounting/lock` | ops.js lockPeriod → close.js moveLock | through (a month end) \| null, reason (back), accept_warnings (0.47) |
 | GET | `/api/accounting/close` | close.js state | month? → checks, report, can_close, year_end (0.47) |
