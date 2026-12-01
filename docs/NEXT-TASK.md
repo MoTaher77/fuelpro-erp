@@ -1,5 +1,15 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-01 — 0.47.0 month-end close cycle (ADR-46)
+- Done: see CHANGELOG 0.47.0, ACCOUNTING-RULES §17. **Owner after merge:** `sudo fuelpro-update` (migration v22: one table + one column), then «الإقفال الشهري» → «بدء دورة الإقفال» → August 2026. On a snapshot copy August shows only the warning «صندوق سالب» ×2 (KI-06).
+- Note: the lock can no longer be set to a day inside a month (whole months only, owner's design).
+- Next by the agreed order: permissions per user (G-18/G-19), then the small reports; the Flutter API design still waits.
+
+## 2026-12-01 — 0.46.0 paper invoice number done (G-02)
+- Done: see CHANGELOG 0.46.0 and ACCOUNTING-RULES §16 «Paper invoice». **Owner after merge:** `sudo fuelpro-update` (migration v21 adds a column + index; copies the paper numbers typed in daily postings since 0.44).
+- Not covered on purpose: paper numbers of the imported year are inside the memo text («كرت96551…»), so the duplicate check starts with new entries (the register search still finds them in the memo).
+- Next by the agreed order: permissions per user (G-18/G-19), then the small reports (G-11, G-12, G-08, G-10, G-13, G-14); the Flutter API design still waits for the owner's approval.
+
 ## 2026-12-01 — 0.45.0 customer search done (G-03), G-02 waits for the owner
 - Done: `public/party-pick.js` in every customer picker (see CHANGELOG 0.45.0). `F.partyPick(list, opts)` behaves like a <select> (`.value`, `.party`, `change`); `F.normAr` is the shared Arabic normaliser — reuse it for any future search (accounts picker `acctPicker` still uses a <datalist>; moving it is a separate change).
 - **G-02 next, needs the owner's answer:** duplicate paper number for the same customer = warning with «save anyway» (proposed) or refusal. Finding: imported `sales.bill` holds the old station bill id (MBMID), 2,435 same-day repeats per customer; the posting screen (0.44) writes the paper number into the same column → add `sales.paper_no` (migration v21), move 0.44 postings' values there, search + statement + duplicate check on it.

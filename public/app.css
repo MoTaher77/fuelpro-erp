@@ -287,6 +287,12 @@ select.compact{width:auto;min-height:40px;padding:4px 12px;max-width:46vw;backgr
 .note{background:var(--surface);border:1px solid var(--line);border-inline-start:3px solid var(--gold);border-radius:12px;padding:12px 16px;font-size:var(--fs-13);animation:rise var(--dur) var(--ease) both}
 .note.good{background:color-mix(in srgb,var(--ok) 11%,var(--surface));border-color:color-mix(in srgb,var(--ok) 38%,var(--line))}
 .linkbtn{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-size:var(--fs-13);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+/* month-end close checklist (close-ui.js): a mark and a word for every line, never colour alone */
+.cl-checks{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-2)}
+.cl-checks li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1);padding:var(--sp-2) var(--sp-3);border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface)}
+.cl-checks li.bad{border-color:var(--bad)}.cl-checks li.bad .mark{color:var(--bad)}
+.cl-checks li.warn .mark{color:var(--gold)}.cl-checks li.ok .mark{color:var(--ok)}
+.cl-checks li a{margin-inline-start:auto}
 .tabs{position:relative;display:flex;gap:4px;overflow-x:auto;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);scrollbar-width:thin}   /* a thin bar shows there are more tabs */
 .tabs button{flex:none;font:inherit;font-size:var(--fs-13);border:0;background:none;color:var(--muted);padding:8px 16px;cursor:pointer;border-radius:12px}
 .tabs button:hover{color:var(--ink);background:var(--surface2)}

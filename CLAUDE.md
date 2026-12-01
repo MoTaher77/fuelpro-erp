@@ -18,8 +18,8 @@ In real use at **محطة التميز** with one year of data imported from the
 
 ## 3. Stack (verified)
 Node.js ≥ 22.5, built-in `node:sqlite` (WAL). **Libraries are allowed (owner, 2026-11-23, ADR-22)** but the SQLite mode must keep running with nothing installed: the runtime dependency `pg` (PostgreSQL, Phase 2) is `require`d lazily, only when a PostgreSQL URL is configured. Dev tools (`npm ci`): `eslint`, `sql.js` (pinned 1.10.3 = the page engine), `playwright`, `typescript` (type check only, no build). Plain HTTP server `src/server.js`
-(162 routes). Front end: vanilla JS SPA in `public/` (no framework, no build step), PWA service worker.
-Schema migrations in `src/db.js` (`PRAGMA user_version`, currently 20 = meter readings + daily posting (`meter_readings`, `meter_reading_lines`, `daily_postings`, `pumps.machine_no/counter_no`, `sales.posting_id`); `openDb` also runs `PRAGMA optimize`).
+(168 routes). Front end: vanilla JS SPA in `public/` (no framework, no build step), PWA service worker.
+Schema migrations in `src/db.js` (`PRAGMA user_version`, currently 22 = month-end close cycle (`period_closes`, `orgs.close_start`; `src/close.js`); 21 = `sales.paper_no` (paper invoice number, G-02); 20 = meter readings + daily posting (`meter_readings`, `meter_reading_lines`, `daily_postings`, `pumps.machine_no/counter_no`, `sales.posting_id`); `openDb` also runs `PRAGMA optimize`).
 Front end stays vanilla JS, no framework/build (ADR-24); SQLite stays the engine, PostgreSQL = Phase 2 (ADR-25). Speed work: `docs/PERFORMANCE.md`.
 
 ## 4. Non-negotiable invariants
@@ -40,7 +40,7 @@ Front end stays vanilla JS, no framework/build (ADR-24); SQLite stays the engine
 - **Demo Artifact page deleted 2026-11-23 (owner); only the station page below remains.**
 - **Own VPS allowed (owner, 2026-11-24, ADR-26):** `deploy/vps/` + `docs/VPS.md` (Ubuntu/Debian, systemd, Caddy HTTPS, `REGISTRATION=first`). The agent has no SSH access: it ships code and scripts; the owner runs them. Real data reaches the VPS only through the owner's own `laptop-send-data.ps1` → `sudo fuelpro-restore` (books checked first, old DB kept); afterwards data is entered on one system only.
 - **Online demo = Claude Artifact only (owner, 2026-11-23, ADR-20):** the Artifact edition (`web/`, `docs/ARTIFACT-EDITION.md`) runs the unchanged `src/` in a claude.ai page on **demo data only**, saved in the Artifact's own storage. Do **not** use Render, Railway, ChatGPT Sites or Codex (owner's instruction; supersedes the Render plan in ADR-19). Real station data is allowed **only** in the owner's separate private page «FuelPro المحطة» (https://claude.ai/artifact/Dbe4L4cWnvRSbeswvYAENF, owner's explicit OK 2026-11-23), built from the password-free snapshot with `web/build.js --seed-db` and a throwaway admin from `scripts/dev-admin.js`, and refreshed by the owner himself from a laptop backup (chip menu → «تحديث البيانات من نسخة اللابتوب», 0.17; the file then carries the users' password hashes, which stay in the owner's private page storage); never in the demo page, never shared or made public, never re-seeded over saved data without the owner. It is a copy: it does not sync with the laptop. **Moving real data anywhere off the laptop needs the owner's separate OK each time** (backup first, then `--dry-run`). Never commit or print passwords, keys, `APP_SECRET`, SMTP credentials or real customer/financial data; verify a deployment with `node scripts/smoke-online.js <url> <email> <password>`.
-- Any front-end change: bump `CACHE` in `public/sw.js` (now `fuelpro-shell-v60`) or users keep the old UI.
+- Any front-end change: bump `CACHE` in `public/sw.js` (now `fuelpro-shell-v62`) or users keep the old UI.
 - **Never cache balances or report totals** (ADR-23). A query rewrite must be proved with `scripts/compare-dump.js` (all responses identical).
 
 ## 6. Commands (verified 2026-11-24)
@@ -73,7 +73,7 @@ Windows: `start-fuelpro-online.bat` (project root, online via Cloudflare tunnel)
 - Add a test in `test/*.test.js` for every accounting rule you touch; record a CHANGELOG entry.
 
 ## 7a. v2 (PAUSED 2026-12-01, ADR-45 — develop on v1 only)
-**Owner's decision: desktop & Android (and v2 in general) are paused; all new work goes to v1 (`src/`, `public/`). Do not start v2 work unless the owner asks. Keep `v2/` CI green (leave new v1 fields out of the parity comparison).**
+**Owner's decision: desktop & Android (and v2 in general) are paused; all new work goes to v1 (`src/`, `public/`). Do not start v2 work unless the owner asks. v2 CI (`.github/workflows/v2.yml`) runs only by hand since 2026-12-01 (owner); when v2 resumes, leave v1 fields added meanwhile (`sales.paper_no`) out of the parity comparison first.**
 `v2/` = the new TypeScript core + three editions (server, Tauri desktop, Capacitor phone), built beside v1 module by module (phase 1: sales & shifts; phase 2: stock & deliveries; phase 3: customers, suppliers & collections; phase 4: finance; phase 5: financial reports & printing; phase 6: foreign currencies & year close; phase 7: users & sign-in, ADR-41). Own workspace/CI: `cd v2 && npm ci && npm run typecheck && npm test` (add `V2_PG_URL` for PostgreSQL). Every ported module needs a parity scenario against v1 (`v2/tests/parity.test.ts`). Reports: `docs/V2-PHASE1.md`, `docs/V2-PHASE2.md`, `docs/V2-PHASE3.md`, `docs/V2-PHASE4.md`, `docs/V2-PHASE5.md`, `docs/V2-PHASE6.md`, `docs/V2-PHASE7.md` (after a move, `node tools/compare-reports.ts` proves every report equal); every command checks before its first write (ADR-40); v1 stays the live system until the owner switches.
 
 ## 7b. Artifact edition

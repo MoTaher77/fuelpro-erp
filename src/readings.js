@@ -147,11 +147,12 @@ function createPosting(db, user, sid, b) {
   const clientId = V.str(b.client_id, 'client_id', { min: 8, max: 64 });
   const date = resolveDate(st, user, b.date);
   const fuelId = V.int(b.fuel_id, 'fuel_id', { min: 1 }), price = V.int(b.price_e4, 'price_e4', { min: 1 });
-  const ref = strOpt(b.ref, 'ref', 30), note = strOpt(b.note, 'note', 200);
+  const ref = strOpt(b.ref, 'ref', 30), note = strOpt(b.note, 'note', 200), allowDupPaper = b.allow_duplicate_paper === true, allowRepeat = b.allow_repeat_in_posting === true;
   const input = b.lines === undefined ? [] : b.lines;
   if (!Array.isArray(input) || input.length > MAX_LINES) throw bad('VALIDATION', 'lines must be a list of at most ' + MAX_LINES + ' credit lines');
+  /* a line's paper number; «bill» is what a page cached before 0.46 still sends */
   const credit = input.map((l, i) => { V.obj(l, `lines[${i}]`); return { customer_id: V.int(l.customer_id, `lines[${i}].customer_id`, { min: 1 }),
-    qty: V.int(l.quantity_ml, `lines[${i}].quantity_ml`, { min: 1, max: S.MAX_SALE_ML }), bill: strOpt(l.bill, `lines[${i}].bill`, 30), note: strOpt(l.note, `lines[${i}].note`, 200) }; });
+    qty: V.int(l.quantity_ml, `lines[${i}].quantity_ml`, { min: 1, max: S.MAX_SALE_ML }), paper_no: strOpt(l.paper_no ?? l.bill, `lines[${i}].paper_no`, 30), note: strOpt(l.note, `lines[${i}].note`, 200) }; });
 
   return tx(db, () => {
     const dup = db.prepare('SELECT id FROM daily_postings WHERE station_id=? AND client_id=?').get(sid, clientId);
@@ -196,6 +197,19 @@ function createPosting(db, user, sid, b) {
       if (!c.active) throw conflict('CUSTOMER_INACTIVE', 'This customer is not active', { customer: c.name });
       const d = due.get(c.id) || { c, gross: 0 }; d.gross += p.money.gross; due.set(c.id, d);
     }
+    /* G-02: a paper number already used for the customer needs «save anyway» (allow_duplicate_paper); the same number twice
+       in these lines is a separate question the screen asks first (allow_repeat_in_posting), so one answer never hides the other. */
+    const repeated = [], inPosting = [], seen = new Set();
+    for (const l of credit) {
+      if (!l.paper_no) continue;
+      const k = l.customer_id + '\u0000' + l.paper_no;
+      if (seen.has(k)) {
+        if (!allowRepeat) throw conflict('DUPLICATE_PAPER_NO', 'This paper invoice number is already recorded for this customer', { paper_no: l.paper_no, customer_id: l.customer_id, in_this_posting: true });
+        inPosting.push(l.paper_no); continue;
+      }
+      seen.add(k);
+      const earlier = S.assertPaperNo(db, sid, l.customer_id, l.paper_no, allowDupPaper); if (earlier) repeated.push(earlier.id);
+    }
     for (const { c, gross } of due.values()) if (c.credit_limit > 0) { const bal = customerBalance(db, c.id); if (bal + gross > c.credit_limit) throw conflict('CREDIT_LIMIT', 'This sale exceeds the customer credit limit', { customer: c.name, balance: bal, credit_limit: c.credit_limit, sale: gross }); }
 
     /* stock, tank by tank */
@@ -212,14 +226,14 @@ function createPosting(db, user, sid, b) {
     for (const p of plan) {   /* sales on one counter follow each other: each opens where the previous one closed */
       const seg = p.seg, open = seg.cursor, close = open + p.qty; seg.cursor = close;
       bookSale(db, user, st, { clientId: `post-${pid}-${++n}`, pump: seg.pump, date, qty: p.qty, open, close, priceE4: price, money: p.money, payType: p.line ? 'credit' : 'cash',
-        custId: p.line ? p.line.customer_id : null, shift, note: p.line ? p.line.note : null, ref: String(no), bill: p.line ? p.line.bill : null, postingId: pid });
+        custId: p.line ? p.line.customer_id : null, shift, note: p.line ? p.line.note : null, ref: String(no), paperNo: p.line ? p.line.paper_no : null, postingId: pid });
       if (p.line) creditAmount += p.money.gross; else cashAmount += p.money.gross;
     }
     for (const s of segs) if (s.cursor !== s.end) throw new Error('posting: counter allocation does not end at the reading');   // cannot happen; guards the books
 
     db.prepare(`UPDATE meter_reading_lines SET posting_id=? WHERE id IN (${group.map(() => '?').join(',')})`).run(pid, ...group.map((g) => g.id));
     db.prepare('UPDATE daily_postings SET quantity_ml=?, amount=?, credit_ml=?, credit_amount=? WHERE id=?').run(total, creditAmount + cashAmount, creditQty, creditAmount, pid);
-    audit(db, user, sid, 'posting.create', 'daily_posting', pid, { no, date, fuel_id: fuelId, qty_ml: total, amount: creditAmount + cashAmount, credit_ml: creditQty, credit_amount: creditAmount, lines: credit.length });
+    audit(db, user, sid, 'posting.create', 'daily_posting', pid, { no, date, fuel_id: fuelId, qty_ml: total, amount: creditAmount + cashAmount, credit_ml: creditQty, credit_amount: creditAmount, lines: credit.length, ...(repeated.length ? { duplicate_paper_of: repeated } : {}), ...(inPosting.length ? { repeated_in_posting: inPosting } : {}) });
     return getPosting(db, user, sid, pid);
   });
 }
@@ -246,7 +260,7 @@ function getPosting(db, user, sid, id) {
   need(user, 'read'); const st = station(db, user, sid);
   const p = db.prepare(`${POSTING_ROW} WHERE dp.id=? AND dp.station_id=?`).get(id, sid);
   if (!p) throw notFound('Posting');
-  const sales = db.prepare(`SELECT s.id, s.pay_type, s.customer_id, c.name customer_name, c.ref customer_ref, s.quantity_ml, s.gross, s.bill, s.note, s.pump_id, pu.name pump_name,
+  const sales = db.prepare(`SELECT s.id, s.pay_type, s.customer_id, c.name customer_name, c.ref customer_ref, s.quantity_ml, s.gross, s.paper_no, s.note, s.pump_id, pu.name pump_name,
       pu.machine_no, pu.counter_no, s.open_ml, s.close_ml, s.voided_at FROM sales s JOIN pumps pu ON pu.id=s.pump_id LEFT JOIN customers c ON c.id=s.customer_id WHERE s.posting_id=? ORDER BY s.id`).all(id);
   const readings = db.prepare(`SELECT l.*, mr.no reading_no, p.name pump_name, p.machine_no, p.counter_no FROM meter_reading_lines l JOIN meter_readings mr ON mr.id=l.reading_id
     JOIN pumps p ON p.id=l.pump_id WHERE l.posting_id=? ORDER BY p.machine_no, p.counter_no`).all(id);

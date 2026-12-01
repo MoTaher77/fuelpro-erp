@@ -184,15 +184,21 @@ test('manual journals: must balance, draft then post, reverse; operation entries
   assert.equal((await s.c.post(`/api/journals/${sj.id}/reverse`, { reason: 'x y z' })).body.error.code, 'USE_DOCUMENT_VOID');
   const led = ok(await s.c.get(`/api/accounting/ledger?account_id=${A('1010')}&from=${daysAgo(1)}&to=${today()}`)); assert.equal(led.closing, 180_000);
 
-  // close yesterday: back-dating into it and voiding documents dated in it are refused
-  ok(await s.c.post('/api/accounting/lock', { through: daysAgo(1) }));
-  assert.equal((await sale(s, { date: daysAgo(2) })).body.error.code, 'PERIOD_LOCKED');
-  ok(await sale(s), 201);                                                         // today is still open
+  // the lock moves by whole months (0.47 close cycle): a sale in last month, then the cycle starts this month = last month closed
+  const lastMonthEnd = daysAgo(+today().slice(8, 10));
+  assert.equal((await s.c.post('/api/accounting/lock', { through: daysAgo(1) === lastMonthEnd ? daysAgo(0) : daysAgo(1) })).body.error.code, 'MONTH_END_ONLY');
+  ok(await sale(s, { date: lastMonthEnd }), 201);
+  ok(await s.c.post('/api/accounting/close/start', { month: today().slice(0, 7) }), 201);
+  assert.equal(ok(await s.c.get('/api/accounting/lock')).locked_through, lastMonthEnd);
+  assert.equal((await sale(s, { date: lastMonthEnd })).body.error.code, 'PERIOD_LOCKED');
+  ok(await sale(s), 201);                                                         // this month is still open
   const acc = client(); const email = `acc${uniq()}@ex.com`;
   ok(await s.c.post('/api/users', { name: 'Acc', email, password: PW, role: 'accountant', station_ids: [s.sid] }), 201);
   ok(await acc.post('/api/auth/login', { email, password: PW }));
-  assert.equal((await acc.post('/api/accounting/lock', { through: null })).status, 403);   // only owner/admin may reopen
-  ok(await s.c.post('/api/accounting/lock', { through: null }));
+  assert.equal((await acc.post('/api/accounting/lock', { through: null, reason: 'fix a sale' })).status, 403);   // only owner/admin may reopen
+  assert.equal((await s.c.post('/api/accounting/lock', { through: null })).body.error.code, 'VALIDATION');      // a reopen needs a reason
+  ok(await s.c.post('/api/accounting/lock', { through: null, reason: 'fix a sale' }));
+  assert.equal(ok(await s.c.get('/api/accounting/lock')).locked_through, null);
   assert.equal(sl.id > 0, true);
   await integrity(s.c);
 });

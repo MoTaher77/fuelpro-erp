@@ -1,12 +1,11 @@
 name: v2
 # FuelPro v2 (docs/ARCHITECTURE-V2.md): the TypeScript core on SQLite and PostgreSQL, and the parity check
 # against v1 (src/) — the same scenario must give identical books, to the minor unit, on every engine.
+# PAUSED (owner, 2026-12-01, ADR-45): v2 — core, desktop (Windows/Ubuntu) and Android — no longer runs on pushes or pull
+# requests. It runs only when started by hand (Actions → v2 → Run workflow). Before resuming v2, the parity scenario must leave
+# out v1 fields added after the pause (sales.paper_no, 0.46.0), as it already does for sales.posting_id.
 on:
-  push:
-    branches: [main]
-    paths: ['v2/**', 'src/**', '.github/workflows/v2.yml']
-  pull_request:
-    paths: ['v2/**', 'src/**', '.github/workflows/v2.yml']
+  workflow_dispatch:
 jobs:
   core:
     runs-on: ubuntu-latest

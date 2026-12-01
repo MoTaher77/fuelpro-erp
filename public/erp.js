@@ -224,10 +224,9 @@
     }
     if (S.acTab === 'chart') { await F.treeView(box); }
     if (S.acTab === 'lock') {
-      const cur = await api('GET', '/api/accounting/lock'); const d = dateIn('lkDate', cur.locked_through || '');
-      box.append(h('form', { class: 'card', onsubmit: guard(async (e) => { e.preventDefault(); await api('POST', '/api/accounting/lock', { through: d.value }); toast(T('saved')); render(); }) },
-        h('h2', null, T('lockPeriod')), h('p', null, cur.locked_through ? [T('lockedThrough'), ': ', h('b', null, fdate(cur.locked_through))] : T('notLocked')),
-        h('div', { class: 'grid' }, field(T('lockUntil'), d)), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save')), cur.locked_through && cd('users.manage') ? h('button', { class: 'btn ghost', type: 'button', onclick: guard(async () => { await api('POST', '/api/accounting/lock', { through: null }); render(); }) }, T('unlock')) : null)));
+      const cur = await api('GET', '/api/accounting/lock');   // the lock now moves by whole months in «الإقفال الشهري» (0.47)
+      box.append(h('div', { class: 'card' }, h('h2', null, T('lockPeriod')), h('p', null, cur.locked_through ? [T('lockedThrough'), ': ', h('b', null, fdate(cur.locked_through))] : T('notLocked')),
+        h('p', { class: 'hint' }, T('clMovedHere')), h('div', { class: 'row' }, h('a', { class: 'btn', href: '#close' }, T('close')))));
     }
   };
 

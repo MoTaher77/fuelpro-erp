@@ -147,23 +147,36 @@ function yearClose(db, user, b, doPost) {
   const end = `${year}-12-31`;
   const today = S.tzToday((S.listStations(db, user)[0] || {}).timezone || 'UTC');
   if (today < end) throw bad('YEAR_NOT_ENDED', 'A year can be closed on or after 31 December');
+  /* with «lock», closing the year is closing December in the month-end cycle (src/close.js): same checks, same record */
+  if (b.lock) return require('./close').closeMonth(db, user, { month: `${year}-12`, accept_warnings: b.accept_warnings === true });
   return tx(db, () => {
-    const sts = yearState(db, user, year); let posted = 0;
-    if (sts.some(s => s.closed)) throw conflict('ALREADY_CLOSED', 'This year is already closed');
+    if (yearIsClosed(db, user, year)) throw conflict('ALREADY_CLOSED', 'This year is already closed');
     const drafts = db.prepare("SELECT COUNT(*) n FROM journals WHERE org_id=? AND status='draft' AND business_date<=?").get(user.org_id, end).n;
     if (drafts) throw conflict('DRAFTS_PENDING', 'Post or delete draft journals in this period first', { drafts });
-    for (const s of sts) {
-      if (!s.rows.length) continue;
-      const lines = s.rows.map(r => ({ a: r.id, dr: r.balance < 0 ? -r.balance : 0, cr: r.balance > 0 ? r.balance : 0, memo: 'إقفال ' + year }));
-      const net = s.net_profit;
-      if (net) lines.push({ a: s.retained_account.id, dr: net < 0 ? -net : 0, cr: net > 0 ? net : 0, memo: (net > 0 ? 'صافي ربح ' : 'صافي خسارة ') + year });
-      const jid = L.post(db, { org_id: user.org_id, station_id: s.station_id, date: end, source: 'year_close', source_id: year, user_id: user.id, memo: 'قيد إقفال السنة المالية ' + year, lines });
-      db.prepare("UPDATE journals SET doc_type='قيد إقفال', ref=? WHERE id=?").run('YC' + year, jid); posted++;
-    }
-    if (b.lock) { const cur = L.lockedThrough(db, user.org_id); if (!cur || cur < end) db.prepare('UPDATE orgs SET locked_through=? WHERE id=?').run(end, user.org_id); }
-    audit(db, user, null, 'year.close', 'org', user.org_id, { year, stations: posted, lock: !!b.lock });
+    const posted = postYearClose(db, user, year);
+    audit(db, user, null, 'year.close', 'org', user.org_id, { year, stations: posted, lock: false });
     return { year, posted, locked_through: L.lockedThrough(db, user.org_id) };
   });
+}
+const yearIsClosed = (db, user, year) => !!db.prepare("SELECT 1 FROM journals WHERE org_id=? AND source='year_close' AND source_id=? AND status='posted' AND reversal_of IS NULL AND reversed_by IS NULL").get(user.org_id, year);
+const yearPreview = (db, user, year) => ({ year, closed: yearIsClosed(db, user, year), stations: yearState(db, user, year) });
+/** The closing entries of one year, one per station (inside the caller's transaction); null when the year is already closed. */
+function postYearClose(db, user, year) {
+  if (yearIsClosed(db, user, year)) return null;
+  const end = `${year}-12-31`, sts = yearState(db, user, year); let posted = 0;
+  for (const s of sts) {
+    if (!s.rows.length) continue;
+    const lines = s.rows.map(r => ({ a: r.id, dr: r.balance < 0 ? -r.balance : 0, cr: r.balance > 0 ? r.balance : 0, memo: 'إقفال ' + year }));
+    const net = s.net_profit;
+    if (net) lines.push({ a: s.retained_account.id, dr: net < 0 ? -net : 0, cr: net > 0 ? net : 0, memo: (net > 0 ? 'صافي ربح ' : 'صافي خسارة ') + year });
+    const jid = L.post(db, { org_id: user.org_id, station_id: s.station_id, date: end, source: 'year_close', source_id: year, user_id: user.id, memo: 'قيد إقفال السنة المالية ' + year, lines });
+    db.prepare("UPDATE journals SET doc_type='قيد إقفال', ref=? WHERE id=?").run('YC' + year, jid); posted++;
+  }
+  return posted;
+}
+/** Takes one year's closing entries back (inside the caller's transaction, after the lock has moved before 31 December). */
+function reverseYearClose(db, user, year, reason) {
+  L.reverseSource(db, user.org_id, 'year_close', year, user.id, 'إلغاء إقفال ' + year + ': ' + reason);
 }
 function yearReopen(db, user, b) {
   need(user, 'period.lock'); V.obj(b, 'body');
@@ -173,10 +186,10 @@ function yearReopen(db, user, b) {
     const n = db.prepare("SELECT COUNT(*) n FROM journals WHERE org_id=? AND source='year_close' AND source_id=? AND status='posted' AND reversal_of IS NULL AND reversed_by IS NULL").get(user.org_id, year).n;
     if (!n) throw conflict('NOT_CLOSED', 'This year is not closed');
     L.assertOpen(db, user.org_id, `${year}-12-31`);
-    L.reverseSource(db, user.org_id, 'year_close', year, user.id, 'إلغاء إقفال ' + year + ': ' + r);
+    reverseYearClose(db, user, year, r);
     audit(db, user, null, 'year.reopen', 'org', user.org_id, { year, reason: r });
     return { ok: true, year };
   });
 }
 
-module.exports = { boxReport, collections, dailyReport, yearClose, yearReopen };
+module.exports = { boxReport, collections, dailyReport, yearClose, yearReopen, yearPreview, yearIsClosed, postYearClose, reverseYearClose };

@@ -192,6 +192,16 @@ window.FPFMT = (function () {
      the server), the user gets a clear message instead. */
   const NET_RETRY = [400, 1200, 2500];
   const netError = (save) => { const err = new Error(T(save ? 'err.NETWORK_SAVE' : 'err.NETWORK')); err.code = 'NETWORK'; return err; };
+  /* G-02: a paper invoice number already used for the customer comes back as DUPLICATE_PAPER_NO with the earlier sale's date;
+     the user may save anyway, which sends the same request again with allow_duplicate_paper */
+  async function paperCheck(send) {
+    try { return await send(false); } catch (e) {
+      if (e.code !== 'DUPLICATE_PAPER_NO') throw e;
+      const d = e.details || {};
+      if (!confirm(T('dupPaperQ', { n: d.paper_no || '', d: d.date ? fdate(d.date) : '' }))) return null;   // the user kept the form to correct it
+      return send(true);
+    }
+  }
   async function api(method, path, body) {
     const read = method === 'GET';
     let res;
@@ -392,7 +402,7 @@ window.FPFMT = (function () {
     ana: 'M4 20V10M10 20V4M16 20v-7M22 20H2', bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0', bank: 'M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18', fin: 'M12 3v18M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0zM8 21h8', rep: 'M3 3v18h18M7 15l4-4 3 3 5-6', vch: 'M4 5h16v14H4zM4 9h16M8 13h4M8 16h6M16 13h1', prc: 'M20 12l-8 8-9-9V3h8zM7.5 7.5h.01', cnt: 'M9 3h6v3H9zM6 5h12v16H6zM9 11l2 2 4-4M9 17h6', cur: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.8 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2', fa: 'M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6', sreg: 'M4 3h16v18l-3-2-2 2-3-2-3 2-2-2-3 2zM8 8h8M8 12h8M8 16h5', pur: 'M3 4h2l2.4 11h11l2-8H6.3M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM18 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z', stm: 'M7 3h10l4 4v14H7zM17 3v4h4M10 11h7M10 15h7M3 7v14h4', mtr: 'M12 21a9 9 0 1 1 9-9M12 12l4-4M7 12h1M12 7v1M17 17l3 3',
     setup: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4',
     users: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM12 11a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8 16a4 4 0 0 1 8 0', audit: 'M9 6h12M9 12h12M9 18h12M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',
-    day: 'M4 5h16v15H4zM4 9h16M8 3v4M16 3v4M8 13h3M8 16h6', col: 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6', box: 'M3 7h18v12H3zM3 11h18M7 15h3M16 4l-4 3-4-3', jbook: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6', yc: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4M12 15v2',
+    day: 'M4 5h16v15H4zM4 9h16M8 3v4M16 3v4M8 13h3M8 16h6', col: 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6', box: 'M3 7h18v12H3zM3 11h18M7 15h3M16 4l-4 3-4-3', jbook: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6', yc: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4M12 15v2', close: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4M9 15l2 2 4-4',
     mread: 'M4 18a8 8 0 1 1 16 0M12 18l4-6M8 14h.01M7 10h.01M12 8h.01M17 10h.01', mpost: 'M6 3h9l4 4v14H6zM14 3v5h5M9 14l2 2 4-4',
     emp: 'M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 20v-2a4 4 0 0 0-3-3.9M16 2.1a4 4 0 0 1 0 7.8', menu: 'M3 6h18M3 12h18M3 18h18', chev: 'M6 9l6 6 6-6', xls: 'M4 4h16v16H4zM4 9h16M9 9v11M8 13l3 4M11 13l-3 4', theme: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z', out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9'
   };
@@ -402,7 +412,7 @@ window.FPFMT = (function () {
     ['gOps', [['dash', ['read']], ['ana', ['report.read']], ['sales', ['sale.create']], ['mread', ['sale.create', 'read']], ['mpost', ['sale.create', 'read']], ['shift', ['shift.open', 'shift.approve']], ['day', ['report.read']], ['sreg', ['report.read']], ['mtr', ['report.read']]]],
     ['gStock', [['inv', ['read']], ['stock', ['delivery.create', 'adjust.create', 'report.read']], ['pur', ['report.read']], ['cnt', ['report.read']], ['prc', ['read']]]],
     ['gParties', [['cust', ['read']], ['col', ['report.read']], ['supp', ['supplier.manage', 'supplier.pay', 'report.read']], ['emp', ['payroll.manage', 'payroll.pay', 'report.read']]]],
-    ['gFinance', [['exp', ['expense.create']], ['vch', ['journal.read']], ['box', ['report.read']], ['bank', ['report.read']], ['stm', ['report.read']], ['acct', ['journal.read']], ['jbook', ['journal.read']], ['cur', ['report.read']], ['fa', ['report.read']], ['fin', ['report.read']], ['rep', ['report.read']], ['yc', ['period.lock']]]],
+    ['gFinance', [['exp', ['expense.create']], ['vch', ['journal.read']], ['box', ['report.read']], ['bank', ['report.read']], ['stm', ['report.read']], ['acct', ['journal.read']], ['jbook', ['journal.read']], ['cur', ['report.read']], ['fa', ['report.read']], ['fin', ['report.read']], ['rep', ['report.read']], ['close', ['period.lock', 'report.read']], ['yc', ['period.lock']]]],
     ['gAdmin', [['setup', ['config.edit', 'users.manage']], ['users', ['users.manage']], ['audit', ['audit.read']]]]
   ];
   const allowedTabs = () => NAV.flatMap(([, items]) => items.filter(([k, ps]) => VIEWS[k] && cd(...ps)).map(([k]) => k));
@@ -542,13 +552,14 @@ window.FPFMT = (function () {
       const pump = h('select', { id: 'sPump' }, S.pumps.map(p => h('option', { value: p.id }, `${p.name} — ${p.fuel_name}`)));
       const open = h('input', { id: 'sOpen', readonly: true }), close = h('input', { id: 'sClose', inputmode: 'decimal' }), qty = h('input', { id: 'sQty', inputmode: 'decimal' }), preview = h('div', { class: 'hint', id: 'sPrev' });
       const type = sel('sType', [['cash', T('cash')], ['credit', T('credit')]], 'cash'), cust = window.FP.partyPick(S.customers, { type: 'customer', id: 'sCust' }); const custW = field(T('customer'), cust); custW.hidden = true;
+      const paper = h('input', { id: 'sPaper', autocomplete: 'off', maxlength: 30 }), paperW = field(T('dpPaperNo'), paper); paperW.hidden = true;
       const disc = h('input', { id: 'sDisc', inputmode: 'decimal', placeholder: T('discHint') }); const discW = cd('sale.discount') ? field(T('discount'), disc) : null;
       const discOf = (amount) => { const v = disc.value.trim(); if (!v || !discW) return {}; if (/%$/.test(v)) { const p = Number(v.slice(0, -1).replace(',', '.')); return p > 0 ? { discount_bp: Math.round(p * 100), off: Math.round(amount * p / 100) } : {}; } const m = parseDec(v, dec()); return m > 0 ? { discount: m, off: m } : {}; };
       const cur = () => S.pumps.find(x => x.id === +pump.value);
       const sync = () => { open.value = priceFree(cur().meter_ml); upd(); };
       const upd = () => { const f = S.fuels.find(x => x.id === cur().fuel_id); let ml = null; if (close.value.trim()) { const c = volMl(close.value); ml = c == null ? null : c - cur().meter_ml; } else if (qty.value.trim()) ml = volMl(qty.value); const amt = ml > 0 && f && f.price_e4 ? Math.round(ml * f.price_e4 / 1e7) : 0, d = amt ? discOf(amt) : {};
         preview.textContent = amt ? `${vol(ml, 3)} × ${priceShow(f.price_e4)} ≈ ${money(amt)}` + (d.off ? ` − ${T('discount')} ${money(d.off)} = ${money(amt - d.off)}` : '') : ''; };
-      pump.onchange = () => { close.value = ''; qty.value = ''; sync(); }; type.onchange = () => (custW.hidden = type.value !== 'credit'); close.oninput = () => { qty.value = ''; upd(); }; qty.oninput = () => { close.value = ''; upd(); }; disc.oninput = () => upd();
+      pump.onchange = () => { close.value = ''; qty.value = ''; sync(); }; type.onchange = () => { custW.hidden = paperW.hidden = type.value !== 'credit'; }; close.oninput = () => { qty.value = ''; upd(); }; qty.oninput = () => { close.value = ''; upd(); }; disc.oninput = () => upd();
       let cid = crypto.randomUUID();
       const form = h('form', { class: 'card', autocomplete: 'off', onsubmit: guard(async (e) => {
         e.preventDefault(); const p = cur();
@@ -557,9 +568,11 @@ window.FPFMT = (function () {
         if (S.salesDate !== todayIso()) body.date = S.salesDate;
         if (close.value.trim()) body.close_ml = num(close.value, volMl); else body.quantity_ml = num(qty.value, volMl);
         { const d = discOf(1); if (d.discount) body.discount = d.discount; if (d.discount_bp) body.discount_bp = d.discount_bp; }
-        try { await api('POST', sp('/sales'), body); } catch (er) { if (er.code === 'METER_MISMATCH') await loadBase(); throw er; }
-        cid = crypto.randomUUID(); disc.value = ''; toast(T('saved')); await refresh();
-      }) }, h('h2', null, T('newSale')), h('div', { class: 'grid' }, field(T('pump'), pump), field(T('prevMeter', { u: uLbl() }), open), field(T('closeMeter', { u: uLbl() }), close), field(T('qtyOr', { u: uLbl() }), qty), field(T('payType'), type), custW, discW), preview, h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save'))));
+        if (type.value === 'credit' && paper.value.trim()) body.paper_no = paper.value.trim();
+        let saved; try { saved = await paperCheck((anyway) => api('POST', sp('/sales'), anyway ? { ...body, allow_duplicate_paper: true } : body)); } catch (er) { if (er.code === 'METER_MISMATCH') await loadBase(); throw er; }
+        if (!saved) { paper.focus(); return; }
+        cid = crypto.randomUUID(); disc.value = ''; paper.value = ''; toast(T('saved')); await refresh();
+      }) }, h('h2', null, T('newSale')), h('div', { class: 'grid' }, field(T('pump'), pump), field(T('prevMeter', { u: uLbl() }), open), field(T('closeMeter', { u: uLbl() }), close), field(T('qtyOr', { u: uLbl() }), qty), field(T('payType'), type), custW, paperW, discW), preview, h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save'))));
       const list = sec(null); main.append(form, list); sync(); await salesList(list);
     },
     async stock(main) {
@@ -879,6 +892,6 @@ window.FPFMT = (function () {
   const memoText = (m) => { const t = String(m ?? '').trim(), k = 'cat.' + t; if (D[k]) return T(k);
     return t.replace(/^Void:\s*/, () => (window.FP_I18N && window.FP_I18N['p2.void'] ? T('p2.void') : 'VOID') + ': ');   // «Void: reason» written by the server when a document is voided
   };
-  window.FP = { h, T, D, P, S, api, sp, guard, toast, field, sel, table, stat, sec, modal, askReason, voidBtn, refresh, render, loadBase, cd, money, vol, volNum, volMl, parseDec, dec, memoText,
+  window.FP = { h, T, D, P, S, api, paperCheck, sp, guard, toast, field, sel, table, stat, sec, modal, askReason, voidBtn, refresh, render, loadBase, cd, money, vol, volNum, volMl, parseDec, dec, memoText,
     fdate, fdt, ftime, todayIso, num, volFree: (ml) => priceFree(ml), priceShow, priceE4, uLbl, nfmt, dtf, csv, printNode, fitTables, icon, VIEWS, boot, countUp, statN, tankViz, animateIn };
 })();

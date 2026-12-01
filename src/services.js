@@ -365,6 +365,7 @@ function createSale(db, user, sid, b) {
   const discIn = V.int(b.discount, 'discount', { min: 0, optional: true }), discBp = V.int(b.discount_bp, 'discount_bp', { min: 0, max: 10000, optional: true });
   if (discIn !== undefined && discBp !== undefined) throw bad('VALIDATION', 'Send either discount or discount_bp, not both');
   if ((discIn || discBp) && !auth.can(user.role, 'sale.discount')) throw forbidden('You are not allowed to give discounts');
+  const paperNo = V.str(b.paper_no, 'paper_no', { max: 30, optional: true }) || null, allowDupPaper = b.allow_duplicate_paper === true;
 
   return tx(db, () => {
     const dup = db.prepare('SELECT * FROM sales WHERE station_id=? AND client_id=?').get(sid, clientId);
@@ -403,10 +404,19 @@ function createSale(db, user, sid, b) {
       if (c.credit_limit > 0) { const bal = customerBalance(db, c.id); if (bal + gross > c.credit_limit) throw conflict('CREDIT_LIMIT', 'This sale exceeds the customer credit limit', { balance: bal, credit_limit: c.credit_limit, sale: gross }); }
       custId = c.id;
     }
-    const id = bookSale(db, user, st, { clientId, pump, date, qty, open, close, priceE4: fuel.price_e4, money, discount, payType, custId, shift });
-    audit(db, user, sid, 'sale.create', 'sale', id, { qty_ml: qty, gross, pay_type: payType, ...(discount ? { discount } : {}) });
+    const repeated = assertPaperNo(db, sid, custId, paperNo, allowDupPaper);
+    const id = bookSale(db, user, st, { clientId, pump, date, qty, open, close, priceE4: fuel.price_e4, money, discount, payType, custId, shift, paperNo });
+    audit(db, user, sid, 'sale.create', 'sale', id, { qty_ml: qty, gross, pay_type: payType, ...(discount ? { discount } : {}), ...(paperNo ? { paper_no: paperNo } : {}), ...(repeated ? { duplicate_paper_of: repeated.id } : {}) });
     return db.prepare('SELECT * FROM sales WHERE id=?').get(id);
   });
+}
+/** G-02: the same paper invoice / card number for the same customer on a sale not voided. Refused with DUPLICATE_PAPER_NO
+    (409, naming the earlier sale) unless the user chose «save anyway»; then the earlier sale is returned for the audit trail. */
+function assertPaperNo(db, sid, custId, paperNo, allow) {
+  if (!paperNo || !custId) return null;
+  const earlier = db.prepare('SELECT id, business_date FROM sales WHERE station_id=? AND customer_id=? AND paper_no=? AND voided_at IS NULL ORDER BY id LIMIT 1').get(sid, custId, paperNo);
+  if (earlier && !allow) throw conflict('DUPLICATE_PAPER_NO', 'This paper invoice number is already recorded for this customer', { paper_no: paperNo, customer_id: custId, sale_id: earlier.id, date: earlier.business_date });
+  return earlier || null;
 }
 /** The money of one sale line: the amount at the price, the discount off it, VAT on what the customer pays (ACCOUNTING-RULES §5, §12). */
 function saleMoney(st, qty, priceE4, discount = 0) {
@@ -417,9 +427,9 @@ function saleMoney(st, qty, priceE4, discount = 0) {
     the single sale form and the daily posting (src/readings.js); the caller has validated everything and runs it inside tx(). */
 function bookSale(db, user, st, s) {
   const tank = db.prepare('SELECT * FROM tanks WHERE id=?').get(s.pump.tank_id), m = s.money;
-  const id = Number(db.prepare(`INSERT INTO sales(station_id,client_id,pump_id,fuel_id,tank_id,business_date,quantity_ml,price_e4,cost_e4,net,vat,gross,vat_bp,vat_included,pay_type,customer_id,open_ml,close_ml,user_id,shift_id,cogs,discount,note,ref,bill,posting_id)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?)`).run(st.id, s.clientId, s.pump.id, s.pump.fuel_id, tank.id, s.date, s.qty, s.priceE4, tank.avg_cost_e4, m.net, m.vat, m.gross, st.vat_bp, st.vat_included,
-    s.payType, s.custId, s.open, s.close, user.id, s.shift ? s.shift.id : null, s.discount || 0, s.note ?? null, s.ref ?? null, s.bill ?? null, s.postingId ?? null).lastInsertRowid);
+  const id = Number(db.prepare(`INSERT INTO sales(station_id,client_id,pump_id,fuel_id,tank_id,business_date,quantity_ml,price_e4,cost_e4,net,vat,gross,vat_bp,vat_included,pay_type,customer_id,open_ml,close_ml,user_id,shift_id,cogs,discount,note,ref,bill,paper_no,posting_id)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?)`).run(st.id, s.clientId, s.pump.id, s.pump.fuel_id, tank.id, s.date, s.qty, s.priceE4, tank.avg_cost_e4, m.net, m.vat, m.gross, st.vat_bp, st.vat_included,
+    s.payType, s.custId, s.open, s.close, user.id, s.shift ? s.shift.id : null, s.discount || 0, s.note ?? null, s.ref ?? null, s.bill ?? null, s.paperNo ?? null, s.postingId ?? null).lastInsertRowid);
   db.prepare('UPDATE pumps SET meter_ml=? WHERE id=?').run(s.close, s.pump.id);
   const cogs = -L.stockMove(db, tank.id, { qty: -Math.min(s.qty, tank.level_ml), kind: 'sale', ref_type: 'sale', ref_id: id, date: s.date, user_id: user.id });
   db.prepare('UPDATE sales SET cogs=? WHERE id=?').run(cogs, id);
@@ -630,8 +640,8 @@ function auditLog(db, user, sid, q) {
 function statement(db, user, sid, cid, q) {
   station(db, user, sid);
   const c = scoped(db, 'customers', cid, sid, 'Customer');
-  const sales = db.prepare(`SELECT s.id, s.business_date date, s.created_at, s.gross debit, s.quantity_ml, s.note, s.ref, s.bill, f.name fuel_name, s.voided_at FROM sales s JOIN fuels f ON f.id=s.fuel_id WHERE s.customer_id=?`).all(cid)
-    .map(r => ({ kind: 'sale', id: r.id, date: r.date, created_at: r.created_at, debit: r.debit, credit: 0, quantity_ml: r.quantity_ml, fuel_name: r.fuel_name, note: r.note || undefined, ref_no: r.ref || undefined, doc_ref: r.bill || undefined, voided: !!r.voided_at }));
+  const sales = db.prepare(`SELECT s.id, s.business_date date, s.created_at, s.gross debit, s.quantity_ml, s.note, s.ref, s.bill, s.paper_no, f.name fuel_name, s.voided_at FROM sales s JOIN fuels f ON f.id=s.fuel_id WHERE s.customer_id=?`).all(cid)
+    .map(r => ({ kind: 'sale', id: r.id, date: r.date, created_at: r.created_at, debit: r.debit, credit: 0, quantity_ml: r.quantity_ml, fuel_name: r.fuel_name, note: r.note || undefined, ref_no: r.ref || undefined, doc_ref: r.paper_no || r.bill || undefined, voided: !!r.voided_at }));
   const pays = db.prepare('SELECT id, business_date date, created_at, amount credit, note, voided_at FROM payments WHERE customer_id=?').all(cid)
     .map(r => ({ kind: 'payment', id: r.id, date: r.date, created_at: r.created_at, debit: 0, credit: r.credit, note: r.note, voided: !!r.voided_at }));
   const entries = sales.concat(pays).sort((a, b) => a.date.localeCompare(b.date) || a.created_at.localeCompare(b.created_at) || (a.kind === b.kind ? a.id - b.id : (a.kind === 'sale' ? -1 : 1)));   // by business date; same-second ties: a sale precedes the payment that settles it
@@ -782,5 +792,5 @@ function resetPassword(db, input, ip) {
   });
 }
 
-module.exports = { openShift, customerBalance, partyBalances, beforeDate, scoped, need, audit, tzToday, addDays, resolveDate, pageArgs, voidRow, forgotPassword, resetPassword, twoFactorSetup, twoFactorEnable, twoFactorDisable, twoFactorNewCodes, recoveryLeft, statement, exportSales, changePassword, registerOrg, login, listUsers, createUser, updateUser, listStations, createStation, updateStation, station, listFuels, createFuel, updateFuelPrice, listTanks, createTank, listPumps, createPump, updatePump, correctMeter, saleMoney, bookSale, assertNoPendingReadings, MAX_SALE_ML,
+module.exports = { openShift, customerBalance, partyBalances, beforeDate, scoped, need, audit, tzToday, addDays, resolveDate, pageArgs, voidRow, forgotPassword, resetPassword, twoFactorSetup, twoFactorEnable, twoFactorDisable, twoFactorNewCodes, recoveryLeft, statement, exportSales, changePassword, registerOrg, login, listUsers, createUser, updateUser, listStations, createStation, updateStation, station, listFuels, createFuel, updateFuelPrice, listTanks, createTank, listPumps, createPump, updatePump, correctMeter, saleMoney, bookSale, assertPaperNo, assertNoPendingReadings, MAX_SALE_ML,
   listCustomers, createCustomer, createSale, voidSale, listSales, createDelivery, voidDelivery, listDeliveries, createAdjustment, createExpense, voidExpense, listExpenses, createPayment, voidPayment, dashboard, summary, auditLog, logout, signOutUser, loginHistory };

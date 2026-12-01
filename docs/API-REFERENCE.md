@@ -83,7 +83,7 @@ Generated from `src/server.js` on 2026-11-23 (124 routes). VERIFIED route list; 
 | POST | `/api/stations/:sid/readings/:rid/cancel` | readings.js cancelReadings | reason |
 | GET | `/api/stations/:sid/postings/pending` | readings.js pendingPosting | ?date → groups by fuel and price |
 | GET | `/api/stations/:sid/postings` | readings.js listPostings | station archive ?from&to&fuel_id&status |
-| POST | `/api/stations/:sid/postings` | readings.js createPosting | client_id, date, fuel_id, price_e4, ref, note, lines[{customer_id, quantity_ml, bill, note}] |
+| POST | `/api/stations/:sid/postings` | readings.js createPosting | client_id, date, fuel_id, price_e4, ref, note, lines[{customer_id, quantity_ml, paper_no, note}], allow_duplicate_paper (repeat of an earlier sale), allow_repeat_in_posting (same customer + number twice in these lines) (0.46) |
 | GET | `/api/stations/:sid/postings/:did` | readings.js getPosting | sales + readings |
 | POST | `/api/stations/:sid/postings/:did/void` | readings.js voidPosting | reason |
 
@@ -100,7 +100,7 @@ Generated from `src/server.js` on 2026-11-23 (124 routes). VERIFIED route list; 
 |---|---|---|---|
 | GET | `/api/stations/:sid/sales` | services.js listSales |  |
 | GET | `/api/stations/:sid/sales/export` | services.js exportSales |  |
-| POST | `/api/stations/:sid/sales` | services.js createSale |  |
+| POST | `/api/stations/:sid/sales` | services.js createSale | client_id, pump_id, close_ml \| quantity_ml, pay_type, customer_id, paper_no, allow_duplicate_paper (0.46: 409 `DUPLICATE_PAPER_NO` with the earlier sale's id and date) |
 | POST | `/api/stations/:sid/sales/:id/void` | services.js voidSale |  |
 
 ### station: deliveries
@@ -219,7 +219,13 @@ Generated from `src/server.js` on 2026-11-23 (124 routes). VERIFIED route list; 
 | GET | `/api/accounting/cash-flow` | ops.js cashFlow | `from`, `to`, `station_id` or `currency`; returns opening/closing cash, `operating`/`investing`/`financing`/`opening`/`fx` sections (rows, inflow, outflow, total), `boxes`, `reconciled` |
 | GET | `/api/accounting/ledger` | ops.js accountLedger |  |
 | GET | `/api/accounting/lock` | inline |  |
-| POST | `/api/accounting/lock` | ops.js lockPeriod |  |
+| POST | `/api/accounting/lock` | ops.js lockPeriod → close.js moveLock | through (a month end) \| null, reason (back), accept_warnings (0.47) |
+| GET | `/api/accounting/close` | close.js state | month? → checks, report, can_close, year_end (0.47) |
+| POST | `/api/accounting/close` | close.js closeMonth | month, accept_warnings |
+| POST | `/api/accounting/close/start` | close.js startCycle | month, reason? (owner/admin, once) |
+| POST | `/api/accounting/reopen` | close.js reopenMonth | month, reason (owner/admin) |
+| GET | `/api/accounting/closes` | close.js history |  |
+| GET | `/api/accounting/close/report` | close.js closedReport | month (the report stored at close) |
 | GET | `/api/accounting/integrity` | ops.js integrity |  |
 
 ### station: assets

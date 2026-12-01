@@ -412,8 +412,8 @@ function salesRegister(db, user, sid, q) {
   const fuel = q.fuel_id ? V.int(Number(q.fuel_id), 'fuel_id', { min: 1 }) : null, cust = q.customer_id ? V.int(Number(q.customer_id), 'customer_id', { min: 1 }) : null;
   const pay = q.pay_type ? V.oneOf(q.pay_type, 'pay_type', ['cash', 'credit']) : null, term = q.q ? '%' + V.str(q.q, 'q', { max: 60 }) + '%' : null;
   const where = `s.station_id=? AND s.business_date BETWEEN ? AND ? AND s.voided_at IS NULL AND (? IS NULL OR s.fuel_id=?) AND (? IS NULL OR s.customer_id=?) AND (? IS NULL OR s.pay_type=?)
-    AND (? IS NULL OR s.note LIKE ? OR c.name LIKE ? OR s.ref = ?)`;
-  const args = [sid, from, to, fuel, fuel, cust, cust, pay, pay, term, term, term, q.q || null];
+    AND (? IS NULL OR s.note LIKE ? OR c.name LIKE ? OR s.ref = ? OR s.paper_no = ?)`;
+  const args = [sid, from, to, fuel, fuel, cust, cust, pay, pay, term, term, term, q.q || null, q.q || null];
   /* one row per bill: imported bills keep their number (ref); sales made here are one bill each */
   const bills = db.prepare(`SELECT COALESCE(s.ref, 'S' || s.id) bill, MIN(s.business_date) date, f.name fuel_name, GROUP_CONCAT(DISTINCT p.name) pumps,
       SUM(s.quantity_ml) qty_ml, SUM(s.gross) amount, SUM(CASE s.pay_type WHEN 'cash' THEN s.gross ELSE 0 END) cash, SUM(CASE s.pay_type WHEN 'credit' THEN s.gross ELSE 0 END) credit,

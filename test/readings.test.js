@@ -98,7 +98,7 @@ test('daily posting: credit lines + cash rest in one transaction; books, stock, 
   fail(await post(s, day(0), [{ customer_id: s.c1, quantity_ml: L(30) }, { customer_id: s.c2, quantity_ml: L(130) }]), 400, 'CREDIT_EXCEEDS_TOTAL');
   fail(await post(s, day(-1), []), 409, 'NO_PENDING_READINGS');
   const lvl = await tankLevel(s);
-  const d = ok(await post(s, day(0), [{ customer_id: s.c1, quantity_ml: L(30), bill: '42110', note: 'card 42110' }, { customer_id: s.c2, quantity_ml: L(50) }], { ref: 'D-1' }), 201);
+  const d = ok(await post(s, day(0), [{ customer_id: s.c1, quantity_ml: L(30), paper_no: '42110', note: 'card 42110' }, { customer_id: s.c2, quantity_ml: L(50) }], { ref: 'D-1' }), 201);
   assert.equal(d.quantity_ml, L(150)); assert.equal(d.credit_ml, L(80)); assert.equal(d.cash_ml, L(70));
   assert.equal(d.amount, 180_000); assert.equal(d.credit_amount, 96_000); assert.equal(d.cash_amount, 84_000);
   /* C1 30 L and C2 50 L fit counter 1 (100 L); the cash rest is 20 L on counter 1 and 50 L on counter 2 */
@@ -128,7 +128,7 @@ test('a credit line larger than any counter is split; older readings are posted 
   fail(await post(s, day(0), []), 409, 'OLDER_READINGS_PENDING');
   ok(await s.c.patch(`${s.p}/customers/${s.c2}`, { credit_limit: 50_000 }));
   fail(await post(s, day(-1), [{ customer_id: s.c2, quantity_ml: L(60) }]), 409, 'CREDIT_LIMIT');
-  const d = ok(await post(s, day(-1), [{ customer_id: s.c1, quantity_ml: L(60), bill: '7' }]), 201);
+  const d = ok(await post(s, day(-1), [{ customer_id: s.c1, quantity_ml: L(60), paper_no: '7' }]), 201);
   assert.deepEqual(d.sales.map(x => [x.pay_type, x.pump_id === s.p1 ? 1 : 2, x.quantity_ml / 1000]), [['credit', 1, 40], ['credit', 2, 20], ['cash', 2, 20]]);
   assert.equal(await custBal(s, s.c1), 72_000);
   ok(await post(s, day(0), []), 201);   // nothing on credit: all cash
@@ -214,4 +214,89 @@ test('a split credit line is checked against the limit with the amounts actually
   ok(await read(s, day(0), [{ pump_id: s.p1, curr_ml: 1_000_003 }, { pump_id: s.p2, curr_ml: 5_000_004 }]), 201);
   ok(await s.c.patch(`${s.p}/customers/${s.c1}`, { credit_limit: 8 }));
   fail(await post(s, day(0), [{ customer_id: s.c1, quantity_ml: 7 }]), 409, 'CREDIT_LIMIT');   // 3 ml + 4 ml book 4 + 5 = 9 > 8
+});
+
+test('G-02 paper invoice number: a repeat for the same customer is a warning the user may override; voided and other customers do not count', async () => {
+  const s = await station();
+  const sale = (b) => s.c.post(`${s.p}/sales`, { client_id: cid(), pump_id: s.p1, quantity_ml: L(10), pay_type: 'credit', customer_id: s.c1, ...b });
+  const first = ok(await sale({ paper_no: '5001' }), 201); assert.equal(first.paper_no, '5001');
+  /* the same number for the same customer: refused with the earlier sale named, nothing booked */
+  const bal = await custBal(s, s.c1);
+  const r = await sale({ paper_no: '5001' }); fail(r, 409, 'DUPLICATE_PAPER_NO');
+  assert.equal(r.body.error.details.sale_id, first.id); assert.equal(r.body.error.details.date, first.business_date);
+  assert.equal(await custBal(s, s.c1), bal);
+  /* «save anyway»: booked, and the audit trail records which sale it repeats */
+  const again = ok(await sale({ paper_no: '5001', allow_duplicate_paper: true }), 201); assert.equal(again.paper_no, '5001');
+  const log = ok(await s.c.get(`${s.p}/audit`)); const row = (log.rows || log).find((a) => a.action === 'sale.create' && a.entity_id === again.id);
+  assert.match(JSON.stringify(row), /duplicate_paper_of/);
+  /* another customer may carry the same number; a voided sale frees it; cash without a customer is never checked */
+  ok(await sale({ paper_no: '5001', customer_id: s.c2 }), 201);
+  ok(await sale({ paper_no: '6001' }), 201);
+  const v = ok(await sale({ paper_no: '7001' }), 201); ok(await s.c.post(`${s.p}/sales/${v.id}/void`, { reason: 'typed twice' }));
+  ok(await sale({ paper_no: '7001' }), 201);
+  fail(await sale({ paper_no: 'x'.repeat(31) }), 400, 'VALIDATION');
+  /* the sales register finds the sale by its paper number; the statement shows it */
+  const reg = ok(await s.c.get(`${s.p}/sales-register?from=${day(0)}&to=${day(0)}&q=6001`)); assert.equal(reg.bills.length, 1);
+  const st = ok(await s.c.get(`${s.p}/customers/${s.c1}/statement`)); assert.ok(st.entries.some((e) => e.doc_ref === '6001'));
+  await integrity(s);
+});
+
+test('G-02 in the daily posting: a paper number already used, or twice in the same posting, needs «save anyway»', async () => {
+  const s = await station();
+  ok(await s.c.post(`${s.p}/sales`, { client_id: cid(), pump_id: s.p2, quantity_ml: L(5), pay_type: 'credit', customer_id: s.c1, paper_no: '900' }), 201);
+  ok(await read(s, day(0), [{ pump_id: s.p1, curr_ml: L(1100) }]), 201);
+  const lvl = await tankLevel(s);
+  const r = await post(s, day(0), [{ customer_id: s.c1, quantity_ml: L(20), paper_no: '900' }]); fail(r, 409, 'DUPLICATE_PAPER_NO');
+  fail(await post(s, day(0), [{ customer_id: s.c2, quantity_ml: L(10), paper_no: '33' }, { customer_id: s.c2, quantity_ml: L(10), paper_no: '33' }]), 409, 'DUPLICATE_PAPER_NO');
+  assert.equal(await tankLevel(s), lvl, 'a refused posting books nothing');
+  assert.equal(ok(await s.c.get(`${s.p}/postings?from=${day(0)}&to=${day(0)}`)).totals.n, 0);
+  const d = ok(await post(s, day(0), [{ customer_id: s.c1, quantity_ml: L(20), paper_no: '900' }], { allow_duplicate_paper: true }), 201);
+  assert.equal(d.sales.find((x) => x.pay_type === 'credit').paper_no, '900');
+  await integrity(s);
+});
+
+test('G-02 posting: a repeat inside the lines and a repeat of an earlier sale are two separate answers; the old «bill» name still lands in paper_no', async () => {
+  const s = await station();
+  ok(await s.c.post(`${s.p}/sales`, { client_id: cid(), pump_id: s.p2, quantity_ml: L(5), pay_type: 'credit', customer_id: s.c1, paper_no: '900' }), 201);
+  ok(await read(s, day(0), [{ pump_id: s.p1, curr_ml: L(1100) }]), 201);
+  const lines = [{ customer_id: s.c2, quantity_ml: L(10), paper_no: '33' }, { customer_id: s.c2, quantity_ml: L(10), paper_no: '33' }, { customer_id: s.c1, quantity_ml: L(10), bill: '900' }];
+  /* accepting «33 twice» does not accept «900 already used» */
+  const r = await post(s, day(0), lines, { allow_repeat_in_posting: true }); fail(r, 409, 'DUPLICATE_PAPER_NO');
+  assert.equal(r.body.error.details.paper_no, '900'); assert.ok(!r.body.error.details.in_this_posting);
+  const d = ok(await post(s, day(0), lines, { allow_repeat_in_posting: true, allow_duplicate_paper: true }), 201);
+  assert.deepEqual(d.sales.filter((x) => x.pay_type === 'credit').map((x) => x.paper_no), ['33', '33', '900']);
+  const row = ok(await s.c.get(`${s.p}/audit`)); const a = (row.rows || row).find((x) => x.action === 'posting.create');
+  assert.match(JSON.stringify(a), /repeated_in_posting/); assert.match(JSON.stringify(a), /duplicate_paper_of/);
+  await integrity(s);
+});
+
+test('migration v21: paper numbers typed in daily postings move to paper_no; imported station bill numbers stay in bill only', () => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fp-v21-')), f = path.join(dir, 'v.db');
+  try {
+    const S = require('../src/services');
+    let db = openDb(f);
+    const reg = S.registerOrg(db, { org_name: 'DEMO', name: 'Owner', email: 'v21@ex.com', password: PW, station: { name: 'A', currency: 'YER', timezone: 'Asia/Aden' } }, '127.0.0.1');
+    const u = { id: reg.user_id, org_id: reg.org_id, role: 'owner' }, sid = reg.station_id;
+    const fuel = S.createFuel(db, u, sid, { name: 'G', price_e4: 12_000_000, cost_e4: 10_800_000 }).id;
+    const tank = S.createTank(db, u, sid, { name: 'T', fuel_id: fuel, capacity_ml: L(1000), level_ml: L(500) }).id;
+    const pump = S.createPump(db, u, sid, { name: 'P', tank_id: tank, meter_ml: L(10) }).id;
+    const cust = S.createCustomer(db, u, sid, { name: 'C' }).id;
+    const sale = (pay) => S.createSale(db, u, sid, { client_id: cid(), pump_id: pump, quantity_ml: L(1), pay_type: pay, ...(pay === 'credit' ? { customer_id: cust } : {}) }).id;
+    const posted = sale('credit'), imported = sale('credit'), cash = sale('cash');
+    /* back to schema 20 (no paper_no), with what 0.44 and the importer wrote into bill */
+    db.exec('DROP INDEX sales_paper_no; ALTER TABLE sales DROP COLUMN paper_no; DROP TABLE period_closes; ALTER TABLE orgs DROP COLUMN close_start; PRAGMA user_version=20');
+    const pid = db.prepare(`INSERT INTO daily_postings(station_id,client_id,no,business_date,fuel_id,price_e4,user_id) VALUES(?,?,1,'2026-11-30',?,1,?)`).run(sid, 'p-v21', fuel, u.id).lastInsertRowid;
+    db.prepare('UPDATE sales SET posting_id=?, bill=? WHERE id=?').run(pid, '42110', posted);
+    db.prepare('UPDATE sales SET bill=? WHERE id=?').run('952', imported);
+    db.prepare('UPDATE sales SET posting_id=?, bill=? WHERE id=?').run(pid, 'X', cash);
+    db.close();
+    db = openDb(f);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 22);
+    const got = (id) => db.prepare('SELECT bill, paper_no FROM sales WHERE id=?').get(id);
+    assert.deepEqual({ ...got(posted) }, { bill: '42110', paper_no: '42110' });
+    assert.deepEqual({ ...got(imported) }, { bill: '952', paper_no: null });
+    assert.deepEqual({ ...got(cash) }, { bill: 'X', paper_no: null });
+    db.close();
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
