@@ -109,14 +109,14 @@
       const r = await api('GET', sp(`/vouchers?from=${from.value}&to=${to.value}&limit=200${kind.value ? '&kind=' + kind.value : ''}${bx.value ? '&box_account_id=' + bx.value : ''}${q.value.trim() ? '&q=' + encodeURIComponent(q.value.trim()) : ''}`));
       last = r.rows; const tr = r.totals.receipt || { count: 0, amount: 0 }, tp = r.totals.payment || { count: 0, amount: 0 };
       out.replaceChildren(h('div', { class: 'grid' }, F.statN(T('receiptsTotal') + ` (${tr.count})`, tr.amount, money), F.statN(T('paymentsTotal') + ` (${tp.count})`, tp.amount, money), F.statN(T('netFlow'), tr.amount - tp.amount, money)),
-        r.rows.length ? table([T('date'), T('refNo'), T('kind'), T('box'), T('memo'), T('amount'), ''], r.rows.map(v => [fdate(v.business_date), v.ref_no || '#' + v.id,
+        r.rows.length ? table([T('date'), T('refNo'), T('kind'), T('boxBank'), T('memo'), T('amount'), ''], r.rows.map(v => [fdate(v.business_date), v.ref_no || '#' + v.id,
           pill(v.kind === 'receipt' ? 'cash' : 'credit', T(v.kind === 'receipt' ? 'receiptV' : 'paymentV')), `${v.box_code} · ${P.lang === 'ar' ? v.box_name_ar : v.box_name_en}`,
           h('span', { class: 'small' }, v.memo || v.lines.map(l => l.party_name || (P.lang === 'ar' ? l.name_ar : l.name_en)).slice(0, 3).join('، ')),
           [v.voided_at ? h('span', { class: 'struck' }, money(v.amount)) : h('b', null, money(v.amount)), v.fc_code ? h('div', { class: 'muted small' }, nf(v.fc_amount), ' ', v.fc_code, ' @ ', v.fc_rate_e6 / 1e6) : null], h('button', { class: 'btn ghost sm', onclick: () => voucherModal(v) }, T('open'))])) : h('p', { class: 'muted' }, T('noData')),
         r.rows.length >= 200 ? h('p', { class: 'hint' }, T('first200')) : '');
     });
     const exp = h('button', { class: 'btn ghost sm', onclick: () => csv(`vouchers-${from.value}_${to.value}.csv`, ['date', 'ref', 'kind', 'box', 'memo', 'amount', 'voided'], last.map(v => [v.business_date, v.ref_no || v.id, v.kind, v.box_code, v.memo || '', (v.amount / 10 ** dec()).toFixed(dec()), v.voided_at ? 'yes' : ''])) }, 'CSV');
-    box.append(sec(null, h('div', { class: 'row' }, field(T('kind'), kind), field(T('box'), bx), field(T('from'), from), field(T('to'), to), field(T('search'), q), h('button', { class: 'btn', onclick: run }, T('run')), exp)), out);
+    box.append(sec(null, h('div', { class: 'row' }, field(T('kind'), kind), field(T('boxBank'), bx), field(T('from'), from), field(T('to'), to), field(T('search'), q), h('button', { class: 'btn', onclick: run }, T('run')), exp)), out);
     q.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
     await run();
   };
