@@ -509,9 +509,14 @@
     const from = dateIn('tbFrom', S.tbFrom || todayIso().slice(0, 5) + '01-01'), to = dateIn('tbTo', S.tbTo || todayIso());
     const lvl = sel('tbLvl', [['0', T('lvlDetail')], ['1', T('lvlN', { n: 1 })], ['2', T('lvlN', { n: 2 })], ['3', T('lvlN', { n: 3 })], ['4', T('lvlN', { n: 4 })]], S.tbLvl || '0');
     const zero = h('input', { type: 'checkbox', id: 'tbZero', checked: S.tbHideZero !== false });
+    /* G-10, as in the old system: an account range (a group code takes its children) and «only accounts with a balance» */
+    const cFrom = h('input', { id: 'tbCodeFrom', class: 'ltr-num', inputmode: 'numeric', value: S.tbCodeFrom || '', placeholder: T('tbCodeAny') });
+    const cTo = h('input', { id: 'tbCodeTo', class: 'ltr-num', inputmode: 'numeric', value: S.tbCodeTo || '', placeholder: T('tbCodeAny') });
+    const balOnly = h('input', { type: 'checkbox', id: 'tbBalOnly', checked: !!S.tbBalOnly });
     const out = h('div', { class: 'stack' }); let view = null;
     const run = guard(async () => {
-      S.tbFrom = from.value; S.tbTo = to.value; S.tbLvl = lvl.value; S.tbHideZero = zero.checked;
+      S.tbFrom = from.value; S.tbTo = to.value; S.tbLvl = lvl.value; S.tbHideZero = zero.checked; S.tbCodeFrom = cFrom.value.trim(); S.tbCodeTo = cTo.value.trim(); S.tbBalOnly = balOnly.checked;
+      const lo = S.tbCodeFrom, hi = S.tbCodeTo, inRange = (code) => (!lo || code >= lo) && (!hi || code <= hi || code.startsWith(hi));   // codes prefix their children: text order = chart order
       const [tb, tree] = await Promise.all([api('GET', `/api/accounting/trial-balance?station_id=${S.sid}&from=${from.value}&to=${to.value}`), api('GET', '/api/accounts/tree')]);
       const byId = new Map(tree.rows.map(a => [a.id, { ...a, o: 0, d: 0, c: 0 }]));
       const depth = (a) => { let n = 0; for (let x = a; x && x.parent_id; x = byId.get(x.parent_id)) n++; return n + 1; };
@@ -522,7 +527,8 @@
       const walk = (pid) => { for (const a of (kids.get(pid) || []).sort((x, y) => x.code.localeCompare(y.code))) {
         const dp = depth(a); const leaf = !(kids.get(a.id) || []).length;
         const show = L === 0 ? true : dp <= L && (dp === L || leaf);
-        if (show && !(zero.checked && !a.o && !a.d && !a.c)) rows.push({ a, dp, leaf, cb: a.o + a.d - a.c });
+        const cb = a.o + a.d - a.c;
+        if (show && !(zero.checked && !a.o && !a.d && !a.c) && inRange(a.code) && !(balOnly.checked && !cb)) rows.push({ a, dp, leaf, cb });
         if (L === 0 || dp < L) walk(a.id);
       } };
       walk(0);
@@ -538,13 +544,13 @@
           h('td', { class: 'num' }, z(Math.max(r.a.o, 0))), h('td', { class: 'num' }, z(Math.max(-r.a.o, 0))), h('td', { class: 'num' }, z(r.a.d)), h('td', { class: 'num' }, z(r.a.c)),
           h('td', { class: 'num bal' }, z(Math.max(r.cb, 0))), h('td', { class: 'num bal' }, z(Math.max(-r.cb, 0)))))),
         h('tfoot', null, h('tr', null, h('td', { colspan: 2 }, T('total')), ...[tot.od, tot.oc, tot.d, tot.c, tot.cd, tot.cc].map(v => h('td', { class: 'num' }, nf(v)))))));
-      const ok = tot.d === tot.c && tot.cd === tot.cc;
+      const ok = tb.balanced;   // the whole trial balance, whatever part of it is shown
       view = { tbl, tb };
       out.replaceChildren(h('p', { class: ok ? 'note good' : 'note' }, ok ? T('balancedOk') : T('notBalanced')), tbl(false));
     });
     const doPrint = () => { if (!view) return; printDoc(`${T('trialBalance')} ${from.value} - ${to.value}`, h('div', { class: 'a4 wide-doc' }, letterhead(T('trialBalance'), `${from.value.replace(/-/g, '/')} — ${to.value.replace(/-/g, '/')} · ${lvl.options[lvl.selectedIndex].text}`), view.tbl(true),
       h('div', { class: 'signs' }, h('div', null, T('accountantSig')), h('div', null, T('managerSig')), h('div', null, T('auditorSig'))), printFooter())); };
-    main.append(sec(T('trialBalance'), h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), field(T('level'), lvl), h('label', { class: 'chk' }, zero, ' ', T('hideZero')),
+    main.append(sec(T('trialBalance'), h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), field(T('level'), lvl), field(T('tbCodeFrom'), cFrom), field(T('tbCodeTo'), cTo), h('label', { class: 'chk' }, zero, ' ', T('hideZero')), h('label', { class: 'chk' }, balOnly, ' ', T('tbBalOnly')),
       h('button', { class: 'btn', onclick: run }, T('run')), h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T('printPdf')))), out);
     await run();
   };
@@ -686,10 +692,14 @@
     const from = dateIn('srFrom', S.srFrom || monthStart()), to = dateIn('srTo', S.srTo || todayIso());
     const fu = sel('srFuel', [['', T('all')], ...fuels.map(f => [f.id, f.name])], S.srFuel || ''), pt = sel('srPay', [['', T('all')], ['cash', T('cash')], ['credit', T('credit')]], S.srPay || '');
     const cu = F.partyPick(S.customers || [], { type: 'customer', id: 'srCust', initial: S.srCust || '', placeholder: T('all') }), q = h('input', { type: 'search', placeholder: T('srSearch'), value: S.srQ || '' });
+    /* G-06: who entered the sale and the unit price; their choices come with each answer (people and prices of the period) */
+    const by = h('select', { id: 'srBy' }), price = h('select', { id: 'srPrice' });
+    const fill = (box, opts, cur) => { box.replaceChildren(h('option', { value: '' }, T('all')), ...opts.map(([v, l]) => h('option', { value: String(v), selected: String(v) === String(cur || '') }, l))); };
+    fill(by, S.srBy ? [[S.srBy, '…']] : [], S.srBy); fill(price, S.srPrice ? [[S.srPrice, priceShow(+S.srPrice)]] : [], S.srPrice);
     const out = h('div', { class: 'stack' }); let r = null;
     /* on screen: the first 300 bills, then «show more / show all»; totals, printing and the PDF always use every bill */
     const STEP = matchMedia('(max-width:600px)').matches ? 60 : matchMedia('(max-width:900px)').matches ? 120 : 200; let showN = STEP;   // fewer rows at a time on the phone
-    const qs = () => `from=${from.value}&to=${to.value}${fu.value ? '&fuel_id=' + fu.value : ''}${pt.value ? '&pay_type=' + pt.value : ''}${cu.value ? '&customer_id=' + cu.value : ''}${q.value.trim() ? '&q=' + encodeURIComponent(q.value.trim()) : ''}`;
+    const qs = () => `from=${from.value}&to=${to.value}${fu.value ? '&fuel_id=' + fu.value : ''}${pt.value ? '&pay_type=' + pt.value : ''}${cu.value ? '&customer_id=' + cu.value : ''}${q.value.trim() ? '&q=' + encodeURIComponent(q.value.trim()) : ''}${by.value ? '&user_id=' + by.value : ''}${price.value ? '&price_e4=' + price.value : ''}`;
     const tbl = (forPrint) => h('div', { class: forPrint ? 'tw-print' : 'tw' }, h('table', { class: 'stmt' },
       h('thead', null, h('tr', null, [T('billNo'), T('date'), T('fuel'), T('pumps'), T('qty'), T('price', { u: F.uLbl() }), T('cashSales'), T('creditSales'), T('total'), T('grossProfit'), forPrint ? null : ''].filter(x => x !== null).map((x, i) => h('th', { class: i >= 4 && i <= 9 ? 'num' : '' }, x)))),
       h('tbody', null, (forPrint ? r.bills : r.bills.slice(0, showN)).map(b => h('tr', null, h('td', { class: 'ref' }, b.bill), h('td', { class: 'nowrap' }, forPrint ? b.date.replace(/-/g, '/') : fdate(b.date)), h('td', { class: 'fuel' }, b.fuel_name), h('td', { class: 'small nowrap pumps', title: b.pumps }, String(b.pumps || '').split(',').length > 1 ? T('nPumps', { n: String(b.pumps).split(',').length }) : String(b.pumps || '').replace(/ — عداد \d+$/, '')),
@@ -698,8 +708,9 @@
       h('tfoot', null, h('tr', null, h('td', { colspan: 4 }, T('total'), ' (', r.bills.length, ')'), h('td', { class: 'num' }, volNum(r.totals.qty_ml, 2)), h('td'), h('td', { class: 'num' }, nf(r.totals.cash)), h('td', { class: 'num' }, nf(r.totals.credit)),
         h('td', { class: 'num' }, nf(r.totals.amount)), h('td', { class: 'num' }, nf(r.totals.amount - r.totals.cogs)), forPrint ? null : h('td')))));
     const run = guard(async () => {
-      Object.assign(S, { srFrom: from.value, srTo: to.value, srFuel: fu.value, srPay: pt.value, srCust: cu.value, srQ: q.value }); showN = STEP;
+      Object.assign(S, { srFrom: from.value, srTo: to.value, srFuel: fu.value, srPay: pt.value, srCust: cu.value, srQ: q.value, srBy: by.value, srPrice: price.value }); showN = STEP;
       r = await api('GET', sp('/sales-register?' + qs())); const t = r.totals;
+      fill(by, (r.users || []).map((u) => [u.id, u.name]), S.srBy); fill(price, (r.prices || []).map((x) => [x.price_e4, x.fuel_name + ' — ' + priceShow(x.price_e4)]), S.srPrice);
       out.replaceChildren(h('div', { class: 'grid' }, F.statN(T('volSold'), t.qty_ml, (v) => vol(v, 0)), F.statN(T('sales'), t.amount, nf), F.statN(T('cashSales'), t.cash, nf), F.statN(T('creditSales'), t.credit, nf),
           F.statN(T('grossProfit'), t.amount - t.cogs, nf), stat(T('marginPct'), pct(t.amount - t.cogs, t.amount))),
         r.by_fuel.length > 1 ? h('div', { class: 'chips' }, r.by_fuel.map(f => h('span', { class: 'chip' }, h('b', null, f.fuel_name), ': ', vol(f.qty_ml, 0), ' · ', money(f.amount), ' · ', T('grossProfit'), ' ', money(f.amount - f.cogs)))) : null,
@@ -719,7 +730,7 @@
         total: [String(r.bills.length), '', T('total'), volNum(t.qty_ml, 2), '', nf(t.cash), nf(t.credit), nf(t.amount)] }); };
     const doPrint = async () => { if (!r) return; if (!S.brand) await loadBrand(); printDoc(`${T('sreg')} ${from.value} - ${to.value}`, h('div', { class: 'a4 wide-doc' }, letterhead(T('sreg'), `${from.value.replace(/-/g, '/')} — ${to.value.replace(/-/g, '/')}`), tbl(true), printFooter())); };
     q.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
-    main.append(sec(T('sreg'), h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), field(T('fuel'), fu), field(T('payType'), pt), field(T('customer'), cu), field(T('search'), q),
+    main.append(sec(T('sreg'), h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), field(T('fuel'), fu), field(T('payType'), pt), field(T('customer'), cu), field(T('srEnteredBy'), by), field(T('srUnitPrice'), price), field(T('search'), q),
       h('button', { class: 'btn', onclick: run }, T('run')), h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T('printPdf')), h('button', { class: 'btn wa-btn', onclick: guard(sregPdf) }, waIcon(), ' ', T('waPdf')))), out);
     await run();
   };

@@ -18,7 +18,7 @@ function client() {
     const t = await res.text(); let j; try { j = t ? JSON.parse(t) : undefined; } catch { j = t; }
     return { status: res.status, body: j };
   };
-  return { get: (p) => call('GET', p), post: (p, b) => call('POST', p, b ?? {}) };
+  return { get: (p) => call('GET', p), post: (p, b) => call('POST', p, b ?? {}), patch: (p, b) => call('PATCH', p, b) };
 }
 const uniq = () => `${Date.now()}-${++n}`;
 const PW = 'correct horse battery';
@@ -89,4 +89,23 @@ test('G-17 dormant accounts: postable accounts with no movement after the date, 
   const yesterday = new Date(Date.parse(t + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10);
   assert.ok(!ok(await s.c.get(`/api/accounting/dormant?since=${yesterday}`)).rows.some((x) => x.id === cash.id), 'moved after the date: not dormant');
   assert.ok(r.rows.every((x) => !accts.find((a) => a.id === x.id).is_group));
+});
+
+test('G-06 sales register: filter by who entered the sale and by unit price; the choices come with the answer; no filter = as before', async () => {
+  const s = await org(), t = today();
+  const a = ok(await sale(s, s.g.pump, 10_000), 201);
+  const accEmail = `acc${uniq()}@ex.com`; ok(await s.c.post('/api/users', { name: 'Cashier', email: accEmail, password: PW, role: 'cashier', station_ids: [s.sid] }), 201);
+  const cash = client(); ok(await cash.post('/api/auth/login', { email: accEmail, password: PW }));
+  const b = ok(await cash.post(`${s.p}/sales`, { client_id: 'cid-' + uniq(), pump_id: s.g.pump, quantity_ml: 20_000, pay_type: 'cash' }), 201);
+  ok(await s.c.patch(`${s.p}/fuels/${s.g.fuel}`, { price_e4: 13_000_000 }));
+  const c = ok(await sale(s, s.g.pump, 30_000), 201);
+  const all = ok(await s.c.get(`${s.p}/sales-register?from=${t}&to=${t}`));
+  assert.equal(all.totals.n, 3); assert.deepEqual(all.users.map((u) => u.name).sort(), ['Cashier', 'Owner']);
+  assert.deepEqual(all.prices.map((x) => x.price_e4).sort(), [12_000_000, 13_000_000]);
+  const mine = ok(await s.c.get(`${s.p}/sales-register?from=${t}&to=${t}&user_id=${all.users.find((u) => u.name === 'Cashier').id}`));
+  assert.equal(mine.totals.n, 1); assert.equal(mine.totals.amount, b.gross);
+  const dear = ok(await s.c.get(`${s.p}/sales-register?from=${t}&to=${t}&price_e4=13000000`));
+  assert.equal(dear.totals.n, 1); assert.equal(dear.totals.amount, c.gross);
+  assert.equal(ok(await s.c.get(`${s.p}/sales-register?from=${t}&to=${t}&price_e4=12000000`)).totals.amount, a.gross + b.gross);
+  assert.equal((await s.c.get(`${s.p}/sales-register?user_id=abc`)).status, 400);
 });

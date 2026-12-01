@@ -617,5 +617,12 @@ window.FP_I18N = {
   'rv.kind.employee_move': ['حركة موظف', 'Employee move', 'Mouvement employé'],
   'rv.kind.payroll': ['رواتب شهر', 'Payroll', 'Paie'],
   'rv.kind.posting': ['ترحيل مبيعات المحطة', 'Daily posting', 'Report journalier'],
-  'rv.kind.journal': ['قيد يدوي معكوس', 'Reversed manual journal', 'Écriture manuelle contrepassée']
+  'rv.kind.journal': ['قيد يدوي معكوس', 'Reversed manual journal', 'Écriture manuelle contrepassée'],
+  /* 0.48 filters: trial balance (G-10), sales register (G-06) */
+  tbCodeFrom: ['من حساب', 'From account', 'Du compte'],
+  tbCodeTo: ['إلى حساب', 'To account', 'Au compte'],
+  tbCodeAny: ['الكل', 'All', 'Tous'],
+  tbBalOnly: ['التي لها رصيد فقط', 'Only accounts with a balance', 'Seulement les comptes soldés'],
+  srEnteredBy: ['المُدخل', 'Entered by', 'Saisi par'],
+  srUnitPrice: ['سعر الوحدة', 'Unit price', 'Prix unitaire']
 };
