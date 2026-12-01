@@ -32,7 +32,7 @@
   const partySel = (a, customers, suppliers) => {
     if (!a || (a.sys !== 'ar' && a.sys !== 'ap')) return null;
     const list = a.sys === 'ar' ? customers : suppliers;
-    return h('select', { class: 'pt', 'data-type': a.sys === 'ar' ? 'customer' : 'supplier' }, h('option', { value: '' }, '— ' + T(a.sys === 'ar' ? 'customer' : 'supplierCol') + ' —'), list.map(p => h('option', { value: p.id }, p.name)));
+    return F.partyPick(list, { type: a.sys === 'ar' ? 'customer' : 'supplier', cls: 'pt', placeholder: T(a.sys === 'ar' ? 'customer' : 'supplierCol'), ariaLabel: T(a.sys === 'ar' ? 'customer' : 'supplierCol') });
   };
 
   /* ================================ VOUCHERS ================================ */
@@ -685,7 +685,7 @@
     const fuels = await api('GET', sp('/fuels'));
     const from = dateIn('srFrom', S.srFrom || monthStart()), to = dateIn('srTo', S.srTo || todayIso());
     const fu = sel('srFuel', [['', T('all')], ...fuels.map(f => [f.id, f.name])], S.srFuel || ''), pt = sel('srPay', [['', T('all')], ['cash', T('cash')], ['credit', T('credit')]], S.srPay || '');
-    const cu = sel('srCust', [['', T('all')], ...(S.customers || []).map(c => [c.id, c.name])], S.srCust || ''), q = h('input', { type: 'search', placeholder: T('srSearch'), value: S.srQ || '' });
+    const cu = F.partyPick(S.customers || [], { type: 'customer', id: 'srCust', initial: S.srCust || '', placeholder: T('all') }), q = h('input', { type: 'search', placeholder: T('srSearch'), value: S.srQ || '' });
     const out = h('div', { class: 'stack' }); let r = null;
     /* on screen: the first 300 bills, then «show more / show all»; totals, printing and the PDF always use every bill */
     const STEP = matchMedia('(max-width:600px)').matches ? 60 : matchMedia('(max-width:900px)').matches ? 120 : 200; let showN = STEP;   // fewer rows at a time on the phone

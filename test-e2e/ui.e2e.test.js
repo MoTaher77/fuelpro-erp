@@ -286,11 +286,11 @@ test('meter readings then the daily posting, as in the old system: machine numbe
   await page.locator('main#main form.card button[type=submit]').click();
   await page.waitForSelector('.modal'); await page.evaluate(() => document.querySelectorAll('.modal').forEach((m) => m.remove()));
 
-  await openTab(page, 'mpost'); await page.waitForSelector('main#main input.ac');
+  await openTab(page, 'mpost'); await page.waitForSelector('main#main .ac input');
   await page.waitForFunction(() => document.querySelector('main#main .grid input[readonly]')?.value !== '', null, { timeout: 10000 });
   const cust = await page.evaluate(async (s) => (await (await fetch(`/api/stations/${s}/customers`)).json())[0], sid);
   const line = page.locator('main#main .lines tbody tr').first();
-  await line.locator('input.ac').fill(cust.ref || String(cust.id)); await line.locator('input.ac').press('Enter');
+  await line.locator('.ac input').fill(cust.ref || String(cust.id)); await line.locator('.ac input').press('Enter');
   await line.locator('input.q').fill('40'); await line.locator('input.b').fill('77001');
   await page.locator('main#main form.card button[type=submit]').click();
   await page.waitForSelector('.modal');
@@ -298,6 +298,26 @@ test('meter readings then the daily posting, as in the old system: machine numbe
   assert.equal(posted.rows.length, 1); assert.equal(posted.rows[0].credit_ml, 40000); assert.equal(posted.rows[0].quantity_ml, 300000);
   const integ = await page.evaluate(async () => (await fetch('/api/accounting/integrity')).json());
   assert.ok(integ.ok, JSON.stringify(integ.checks.filter((c) => !c.ok)));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('customer search (G-03): any spelling of hamza / taa marbuta / alef maqsura finds the customer; a credit sale needs one', async () => {
+  const { ctx, page, errors } = await signedIn();
+  await openTab(page, 'sales'); await page.waitForSelector('main#main #sType');
+  await page.selectOption('#sType', 'credit');
+  const box = page.locator('#sCust');
+  await box.fill('xyz-no-such-name'); await page.waitForSelector('main#main .pp-list li[aria-disabled=true]');
+  await box.fill('مستشفي الامل');   // typed without hamza and with yaa: «DEMO مستشفى الأمل»
+  const first = page.locator('main#main .pp-list li[role=option][id]').first();
+  assert.match(await first.textContent(), /مستشفى الأمل/);
+  await box.press('Enter');
+  assert.match(await box.inputValue(), /مستشفى الأمل/, 'Enter picks the highlighted customer');
+  const picked = await page.evaluate(() => document.querySelector('main#main .party-pick').value);
+  const custs = await page.evaluate(async () => { const me = await (await fetch('/api/me')).json(); const s = (me.stations || [])[0]?.id || 1; return (await fetch(`/api/stations/${s}/customers`)).json(); });
+  assert.equal(custs.find((c) => String(c.id) === picked).name, 'DEMO مستشفى الأمل');
+  await box.fill(''); await box.blur();
+  assert.equal(await page.evaluate(() => document.querySelector('main#main .party-pick').value), '', 'clearing the box clears the pick');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

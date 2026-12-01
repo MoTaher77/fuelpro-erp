@@ -173,10 +173,6 @@
     const f = { price: h('input', { readonly: true, tabindex: '-1' }), qty: h('input', { readonly: true, tabindex: '-1' }), amt: h('input', { readonly: true, tabindex: '-1' }), cq: h('input', { readonly: true, tabindex: '-1' }), ca: h('input', { readonly: true, tabindex: '-1' }) };
     const body = h('tbody'), credQ = h('b', null, '0'), credA = h('b', null, money(0)), over = h('div', { class: 'note', role: 'alert', hidden: true }, T('err.CREDIT_EXCEEDS_TOTAL'));
     const readBox = h('div'); let pend = null, group = null, cid = crypto.randomUUID();
-    const dl = 'dlCust' + Math.random().toString(36).slice(2);
-    const label = (c) => `${c.ref || c.id} — ${c.name}`;
-    const byLabel = new Map(custs.map((c) => [label(c), c]));
-    const findCust = (v) => { v = v.trim(); if (!v) return null; return byLabel.get(v) || custs.find((c) => c.ref === v.split(' ')[0] || String(c.id) === v.split(' ')[0]) || null; };
     const recalc = () => {
       let q = 0, a = 0; for (const tr of body.children) if (tr.q > 0) { q += tr.q; a += tr.a; }
       credQ.textContent = lt(q); credA.textContent = money(a);
@@ -185,19 +181,18 @@
       over.hidden = !(group && q > tq);
     };
     const addRow = () => {
-      const acc = h('input', { class: 'ac', list: dl, autocomplete: 'off', placeholder: T('typeToSearch'), 'aria-label': T('dpAccountNo') });
+      const acc = F.partyPick(custs, { type: 'customer', cls: 'ac', ariaLabel: T('dpAccountNo'), onPick: (c) => { tr.cust = c; name.textContent = c ? c.name : ''; } });
       const qty = h('input', { class: 'q', inputmode: 'decimal', autocomplete: 'off', 'aria-label': T('qty') }), bill = h('input', { class: 'b', 'aria-label': T('dpPaperNo') }), nt = h('input', { class: 'n', 'aria-label': T('desc') });
       const name = td(''), amt = td('', 'num'), err = h('div', { class: 'fe', role: 'alert' });
       const tr = h('tr', null, td(acc), name, h('td', null, qty, err), amt, td(bill), td(nt),
-        td(h('button', { class: 'btn danger sm', type: 'button', 'aria-label': T('delete'), onclick: () => { if (body.children.length > 1) tr.remove(); else { acc.value = ''; qty.value = ''; bill.value = ''; nt.value = ''; pick(); calc(); } recalc(); } }, '✕')));
+        td(h('button', { class: 'btn danger sm', type: 'button', 'aria-label': T('delete'), onclick: () => { if (body.children.length > 1) tr.remove(); else { acc.value = ''; qty.value = ''; bill.value = ''; nt.value = ''; calc(); } recalc(); } }, '✕')));
       tr.cust = null; tr.q = 0; tr.a = 0;
-      const pick = () => { tr.cust = findCust(acc.value); if (tr.cust) acc.value = label(tr.cust).split(' — ')[0]; name.textContent = tr.cust ? tr.cust.name : acc.value.trim() ? T('dpNoCustomer') : ''; };
       const calc = () => {
         err.textContent = ''; tr.q = 0; tr.a = 0; amt.textContent = '';
         if (qty.value.trim()) { const v = volMl(qty.value); if (v == null || v <= 0) err.textContent = T('err.BAD_NUMBER'); else { tr.q = v; tr.a = group ? amountOf(v, group.price_e4) : 0; amt.textContent = group ? money(tr.a) : ''; } }
         recalc();
       };
-      acc.addEventListener('change', pick); acc.addEventListener('blur', pick); qty.oninput = calc;
+      qty.oninput = calc;
       body.append(tr); return tr;
     };
     enterMoves(body, addRow);
@@ -226,7 +221,7 @@
     const clear = () => { body.replaceChildren(); addRow(); ref.value = ''; note.value = ''; cid = crypto.randomUUID(); recalc(); };
     const save = guard(async () => {
       if (!group) throw new Error(T('err.NO_PENDING_READINGS'));
-      const rows = [...body.children].filter((tr) => tr.querySelector('.ac').value.trim() || tr.querySelector('.q').value.trim());
+      const rows = [...body.children].filter((tr) => tr.querySelector('.ac input').value.trim() || tr.querySelector('.q').value.trim());
       for (const tr of rows) { if (!tr.cust) throw new Error(T('dpPickCustomer')); if (!(tr.q > 0)) throw new Error(T('dpTypeQty')); }
       const cq = rows.reduce((s, tr) => s + tr.q, 0); if (cq > group.quantity_ml) throw new Error(T('err.CREDIT_EXCEEDS_TOTAL'));
       const paper = rows.map((tr) => tr.querySelector('.b').value.trim()).filter(Boolean), dupPaper = paper.find((x, i) => paper.indexOf(x) !== i);
@@ -243,7 +238,6 @@
       readBox,
       h('h3', null, T('dpCredit')),
       h('div', { class: 'tw lines' }, h('table', null, h('thead', null, h('tr', null, th(T('dpAccountNo')), th(T('dpCustName')), th(T('qty') + ` (${uLbl()})`), th(T('amount'), 1), th(T('dpPaperNo')), th(T('desc')), th(''))), body)),
-      h('datalist', { id: dl }, custs.map((c) => h('option', { value: label(c) }))),
       h('div', { class: 'row between' }, h('div', null, T('dpCreditQty'), ': ', credQ, ' · ', T('dpCreditAmt'), ': ', credA), h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { addRow().querySelector('.ac').focus(); } }, T('addLine'))),
       over,
       h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save')), h('button', { class: 'btn ghost', type: 'button', onclick: clear }, T('rdNewDoc')))));
