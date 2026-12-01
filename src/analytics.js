@@ -47,10 +47,10 @@ function dashboard(db, user, sid, q) {
 
   const sum = (sql, ...a) => db.prepare(sql).all(sid, from, to, ...a);
   const fuels = sum(`SELECT f.id fuel_id, f.name, COALESCE(SUM(s.quantity_ml),0) litres_ml, COALESCE(SUM(s.net),0) revenue, COALESCE(SUM(s.cogs),0) cogs
-    FROM fuels f LEFT JOIN sales s ON s.fuel_id=f.id AND s.voided_at IS NULL AND s.station_id=? AND s.business_date BETWEEN ? AND ? GROUP BY f.id ORDER BY f.id`)
+    FROM fuels f LEFT JOIN sales s ON s.fuel_id=f.id AND s.voided_at IS NULL AND s.station_id=? AND s.business_date BETWEEN ? AND ? WHERE f.station_id=? GROUP BY f.id ORDER BY f.id`, sid)
     .map(f => ({ ...f, margin: f.revenue - f.cogs, margin_per_litre_e4: f.litres_ml ? Math.round((f.revenue - f.cogs) * 1e7 / f.litres_ml) : 0 }));
   const pumps = sum(`SELECT p.id pump_id, p.name, p.fuel_id, COALESCE(SUM(s.quantity_ml),0) litres_ml, COALESCE(SUM(s.net),0) revenue
-    FROM pumps p LEFT JOIN sales s ON s.pump_id=p.id AND s.voided_at IS NULL AND s.station_id=? AND s.business_date BETWEEN ? AND ? GROUP BY p.id ORDER BY litres_ml DESC`);
+    FROM pumps p LEFT JOIN sales s ON s.pump_id=p.id AND s.voided_at IS NULL AND s.station_id=? AND s.business_date BETWEEN ? AND ? WHERE p.station_id=? GROUP BY p.id ORDER BY litres_ml DESC`, sid);   // this station's fuels and pumps only (CLAUDE.md §4.6)
   const wd = new Map(sum(`SELECT CAST(strftime('%w', business_date) AS INTEGER) d, COALESCE(SUM(net),0) revenue, COUNT(DISTINCT business_date) n FROM sales
     WHERE station_id=? AND voided_at IS NULL AND business_date BETWEEN ? AND ? GROUP BY 1`).map(r => [r.d, r]));
   const weekdays = [6, 0, 1, 2, 3, 4, 5].map(d => ({ weekday: d, avg_revenue: wd.get(d) ? Math.round(wd.get(d).revenue / wd.get(d).n) : 0 }));   // Saturday first
