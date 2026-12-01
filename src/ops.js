@@ -581,7 +581,7 @@ function accountLedger(db, user, q) {
   let bal = ob;
   /* one primary-key join per source table instead of five correlated look-ups per line (the same values) */
   const lines = db.prepare(`SELECT l.*, j.business_date, j.source, j.source_id, j.memo jmemo, j.station_id, j.created_at,
-      COALESCE(v.ref_no, s.ref, j.ref) ref, s.note sale_note, j.doc_type, COALESCE(j.doc_ref, s.bill) doc_ref,
+      COALESCE(v.ref_no, s.ref, j.ref) ref, s.note sale_note, j.doc_type, COALESCE(j.doc_ref, s.paper_no, s.bill) doc_ref,
       CASE l.party_type WHEN 'customer' THEN c.name WHEN 'supplier' THEN su.name END party_name
     FROM journal_lines l JOIN journals j ON j.id=l.journal_id
       LEFT JOIN vouchers v ON j.source='voucher' AND v.id=j.source_id LEFT JOIN sales s ON j.source='sale' AND s.id=j.source_id

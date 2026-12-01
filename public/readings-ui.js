@@ -227,8 +227,11 @@
       const paper = rows.map((tr) => tr.querySelector('.b').value.trim()).filter(Boolean), dupPaper = paper.find((x, i) => paper.indexOf(x) !== i);
       if (dupPaper && !window.confirm(T('dpDupPaper', { n: dupPaper }))) return;
       if (!window.confirm(T('dpConfirm', { f: fuels.find((x) => x.id === +fuel.value).name, d: dmy(date.value), t: lt(group.quantity_ml), c: lt(cq), k: lt(group.quantity_ml - cq) }))) return;
-      const r = await withDetail(() => api('POST', sp('/postings'), { client_id: cid, date: date.value, fuel_id: +fuel.value, price_e4: group.price_e4, ref: ref.value || undefined, note: note.value || undefined,
-        lines: rows.map((tr) => ({ customer_id: tr.cust.id, quantity_ml: tr.q, bill: tr.querySelector('.b').value.trim() || undefined, note: tr.querySelector('.n').value.trim() || undefined })) }));
+      const req = { client_id: cid, date: date.value, fuel_id: +fuel.value, price_e4: group.price_e4, ref: ref.value || undefined, note: note.value || undefined,
+        lines: rows.map((tr) => ({ customer_id: tr.cust.id, quantity_ml: tr.q, paper_no: tr.querySelector('.b').value.trim() || undefined, note: tr.querySelector('.n').value.trim() || undefined })),
+        ...(dupPaper ? { allow_duplicate_paper: true } : {}) };   // a repeat inside these lines was already accepted above
+      const r = await withDetail(() => F.paperCheck((anyway) => api('POST', sp('/postings'), anyway ? { ...req, allow_duplicate_paper: true } : req)));
+      if (!r) return;
       toast(T('dpSaved', { n: r.no })); await F.render(); postingModal(r);
     });
     addRow();
@@ -247,10 +250,10 @@
   function creditTable(r, forPrint) {
     const credit = r.sales.filter((s) => s.pay_type === 'credit');
     /* one printed line per credit line typed: a line split over two counters is shown once */
-    const lines = []; for (const s of credit) { const last = lines[lines.length - 1]; if (last && last.customer_id === s.customer_id && last.bill === s.bill && last.note === s.note && last.next === s.id) { last.quantity_ml += s.quantity_ml; last.gross += s.gross; last.next = s.id + 1; } else lines.push({ ...s, next: s.id + 1 }); }
+    const lines = []; for (const s of credit) { const last = lines[lines.length - 1]; if (last && last.customer_id === s.customer_id && last.paper_no === s.paper_no && last.note === s.note && last.next === s.id) { last.quantity_ml += s.quantity_ml; last.gross += s.gross; last.next = s.id + 1; } else lines.push({ ...s, next: s.id + 1 }); }
     return h('div', { class: forPrint ? 'tw-print' : 'tw' }, h('table', { class: 'stmt' },
       h('thead', null, h('tr', null, th('#'), th(T('dpAccountNo')), th(T('dpCustName')), th(T('qty') + ` (${uLbl()})`, 1), th(T('amount'), 1), th(T('dpPaperNo')), th(T('desc')))),
-      h('tbody', null, lines.map((s, i) => h('tr', { class: s.voided_at ? 'voided' : '' }, td(String(i + 1), 'idx'), td(s.customer_ref || String(s.customer_id), 'ref'), td(s.customer_name || ''), td(lt(s.quantity_ml), 'num'), td(money(s.gross), 'num'), td(s.bill || '', 'ref'), td(s.note || '', 'desc')))),
+      h('tbody', null, lines.map((s, i) => h('tr', { class: s.voided_at ? 'voided' : '' }, td(String(i + 1), 'idx'), td(s.customer_ref || String(s.customer_id), 'ref'), td(s.customer_name || ''), td(lt(s.quantity_ml), 'num'), td(money(s.gross), 'num'), td(s.paper_no || '', 'ref'), td(s.note || '', 'desc')))),
       h('tfoot', null, h('tr', null, h('td', { colspan: 3 }, T('total')), td(lt(r.credit_ml), 'num'), td(money(r.credit_amount), 'num'), td(''), td('')))));
   }
   const postingHead = (r) => h('div', { class: 'grid' }, ...[[T('dpNo'), String(r.no)], [T('date'), dmy(r.business_date)], [T('fuel'), r.fuel_name], [T('rdUnitPrice'), priceShow(r.price_e4)],

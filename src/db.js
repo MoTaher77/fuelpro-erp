@@ -486,7 +486,15 @@ CREATE INDEX meter_reading_lines_pump ON meter_reading_lines(pump_id, posting_id
 CREATE INDEX meter_reading_lines_posting ON meter_reading_lines(posting_id);
 ALTER TABLE sales ADD COLUMN posting_id INTEGER REFERENCES daily_postings(id);
 CREATE INDEX sales_posting ON sales(posting_id) WHERE posting_id IS NOT NULL;
-`, after: pumpMachines }
+`, after: pumpMachines },
+/* v21 (0.46.0): the paper invoice / card number of a sale (docs/M7-GAP-ANALYSIS.md G-02) in its own column. sales.bill keeps
+   what the importer put there (the old system's station bill number, MBMID); the daily posting of 0.44 wrote the paper number
+   into bill, so those credit lines move over. A repeated number for the same customer is a warning the user may override. */
+`
+ALTER TABLE sales ADD COLUMN paper_no TEXT;
+UPDATE sales SET paper_no=bill WHERE posting_id IS NOT NULL AND pay_type='credit' AND bill IS NOT NULL AND bill<>'';
+CREATE INDEX sales_paper_no ON sales(station_id, customer_id, paper_no) WHERE paper_no IS NOT NULL;
+`
 ];
 
 /** v20: the machine and counter of each existing pump, from its name («… — عداد N» = counter N of the machine «…»);

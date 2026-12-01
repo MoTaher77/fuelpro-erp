@@ -192,6 +192,16 @@ window.FPFMT = (function () {
      the server), the user gets a clear message instead. */
   const NET_RETRY = [400, 1200, 2500];
   const netError = (save) => { const err = new Error(T(save ? 'err.NETWORK_SAVE' : 'err.NETWORK')); err.code = 'NETWORK'; return err; };
+  /* G-02: a paper invoice number already used for the customer comes back as DUPLICATE_PAPER_NO with the earlier sale's date;
+     the user may save anyway, which sends the same request again with allow_duplicate_paper */
+  async function paperCheck(send) {
+    try { return await send(false); } catch (e) {
+      if (e.code !== 'DUPLICATE_PAPER_NO') throw e;
+      const d = e.details || {};
+      if (!confirm(T('dupPaperQ', { n: d.paper_no || '', d: d.date ? fdate(d.date) : '' }))) return null;   // the user kept the form to correct it
+      return send(true);
+    }
+  }
   async function api(method, path, body) {
     const read = method === 'GET';
     let res;
@@ -542,13 +552,14 @@ window.FPFMT = (function () {
       const pump = h('select', { id: 'sPump' }, S.pumps.map(p => h('option', { value: p.id }, `${p.name} — ${p.fuel_name}`)));
       const open = h('input', { id: 'sOpen', readonly: true }), close = h('input', { id: 'sClose', inputmode: 'decimal' }), qty = h('input', { id: 'sQty', inputmode: 'decimal' }), preview = h('div', { class: 'hint', id: 'sPrev' });
       const type = sel('sType', [['cash', T('cash')], ['credit', T('credit')]], 'cash'), cust = window.FP.partyPick(S.customers, { type: 'customer', id: 'sCust' }); const custW = field(T('customer'), cust); custW.hidden = true;
+      const paper = h('input', { id: 'sPaper', autocomplete: 'off', maxlength: 30 }), paperW = field(T('dpPaperNo'), paper); paperW.hidden = true;
       const disc = h('input', { id: 'sDisc', inputmode: 'decimal', placeholder: T('discHint') }); const discW = cd('sale.discount') ? field(T('discount'), disc) : null;
       const discOf = (amount) => { const v = disc.value.trim(); if (!v || !discW) return {}; if (/%$/.test(v)) { const p = Number(v.slice(0, -1).replace(',', '.')); return p > 0 ? { discount_bp: Math.round(p * 100), off: Math.round(amount * p / 100) } : {}; } const m = parseDec(v, dec()); return m > 0 ? { discount: m, off: m } : {}; };
       const cur = () => S.pumps.find(x => x.id === +pump.value);
       const sync = () => { open.value = priceFree(cur().meter_ml); upd(); };
       const upd = () => { const f = S.fuels.find(x => x.id === cur().fuel_id); let ml = null; if (close.value.trim()) { const c = volMl(close.value); ml = c == null ? null : c - cur().meter_ml; } else if (qty.value.trim()) ml = volMl(qty.value); const amt = ml > 0 && f && f.price_e4 ? Math.round(ml * f.price_e4 / 1e7) : 0, d = amt ? discOf(amt) : {};
         preview.textContent = amt ? `${vol(ml, 3)} × ${priceShow(f.price_e4)} ≈ ${money(amt)}` + (d.off ? ` − ${T('discount')} ${money(d.off)} = ${money(amt - d.off)}` : '') : ''; };
-      pump.onchange = () => { close.value = ''; qty.value = ''; sync(); }; type.onchange = () => (custW.hidden = type.value !== 'credit'); close.oninput = () => { qty.value = ''; upd(); }; qty.oninput = () => { close.value = ''; upd(); }; disc.oninput = () => upd();
+      pump.onchange = () => { close.value = ''; qty.value = ''; sync(); }; type.onchange = () => { custW.hidden = paperW.hidden = type.value !== 'credit'; }; close.oninput = () => { qty.value = ''; upd(); }; qty.oninput = () => { close.value = ''; upd(); }; disc.oninput = () => upd();
       let cid = crypto.randomUUID();
       const form = h('form', { class: 'card', autocomplete: 'off', onsubmit: guard(async (e) => {
         e.preventDefault(); const p = cur();
@@ -557,9 +568,11 @@ window.FPFMT = (function () {
         if (S.salesDate !== todayIso()) body.date = S.salesDate;
         if (close.value.trim()) body.close_ml = num(close.value, volMl); else body.quantity_ml = num(qty.value, volMl);
         { const d = discOf(1); if (d.discount) body.discount = d.discount; if (d.discount_bp) body.discount_bp = d.discount_bp; }
-        try { await api('POST', sp('/sales'), body); } catch (er) { if (er.code === 'METER_MISMATCH') await loadBase(); throw er; }
-        cid = crypto.randomUUID(); disc.value = ''; toast(T('saved')); await refresh();
-      }) }, h('h2', null, T('newSale')), h('div', { class: 'grid' }, field(T('pump'), pump), field(T('prevMeter', { u: uLbl() }), open), field(T('closeMeter', { u: uLbl() }), close), field(T('qtyOr', { u: uLbl() }), qty), field(T('payType'), type), custW, discW), preview, h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save'))));
+        if (type.value === 'credit' && paper.value.trim()) body.paper_no = paper.value.trim();
+        let saved; try { saved = await paperCheck((anyway) => api('POST', sp('/sales'), anyway ? { ...body, allow_duplicate_paper: true } : body)); } catch (er) { if (er.code === 'METER_MISMATCH') await loadBase(); throw er; }
+        if (!saved) { paper.focus(); return; }
+        cid = crypto.randomUUID(); disc.value = ''; paper.value = ''; toast(T('saved')); await refresh();
+      }) }, h('h2', null, T('newSale')), h('div', { class: 'grid' }, field(T('pump'), pump), field(T('prevMeter', { u: uLbl() }), open), field(T('closeMeter', { u: uLbl() }), close), field(T('qtyOr', { u: uLbl() }), qty), field(T('payType'), type), custW, paperW, discW), preview, h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save'))));
       const list = sec(null); main.append(form, list); sync(); await salesList(list);
     },
     async stock(main) {
@@ -879,6 +892,6 @@ window.FPFMT = (function () {
   const memoText = (m) => { const t = String(m ?? '').trim(), k = 'cat.' + t; if (D[k]) return T(k);
     return t.replace(/^Void:\s*/, () => (window.FP_I18N && window.FP_I18N['p2.void'] ? T('p2.void') : 'VOID') + ': ');   // «Void: reason» written by the server when a document is voided
   };
-  window.FP = { h, T, D, P, S, api, sp, guard, toast, field, sel, table, stat, sec, modal, askReason, voidBtn, refresh, render, loadBase, cd, money, vol, volNum, volMl, parseDec, dec, memoText,
+  window.FP = { h, T, D, P, S, api, paperCheck, sp, guard, toast, field, sel, table, stat, sec, modal, askReason, voidBtn, refresh, render, loadBase, cd, money, vol, volNum, volMl, parseDec, dec, memoText,
     fdate, fdt, ftime, todayIso, num, volFree: (ml) => priceFree(ml), priceShow, priceE4, uLbl, nfmt, dtf, csv, printNode, fitTables, icon, VIEWS, boot, countUp, statN, tankViz, animateIn };
 })();

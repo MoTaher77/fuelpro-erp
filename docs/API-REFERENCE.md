@@ -83,7 +83,7 @@ Generated from `src/server.js` on 2026-11-23 (124 routes). VERIFIED route list; 
 | POST | `/api/stations/:sid/readings/:rid/cancel` | readings.js cancelReadings | reason |
 | GET | `/api/stations/:sid/postings/pending` | readings.js pendingPosting | ?date → groups by fuel and price |
 | GET | `/api/stations/:sid/postings` | readings.js listPostings | station archive ?from&to&fuel_id&status |
-| POST | `/api/stations/:sid/postings` | readings.js createPosting | client_id, date, fuel_id, price_e4, ref, note, lines[{customer_id, quantity_ml, bill, note}] |
+| POST | `/api/stations/:sid/postings` | readings.js createPosting | client_id, date, fuel_id, price_e4, ref, note, lines[{customer_id, quantity_ml, paper_no, note}], allow_duplicate_paper (0.46) |
 | GET | `/api/stations/:sid/postings/:did` | readings.js getPosting | sales + readings |
 | POST | `/api/stations/:sid/postings/:did/void` | readings.js voidPosting | reason |
 
@@ -100,7 +100,7 @@ Generated from `src/server.js` on 2026-11-23 (124 routes). VERIFIED route list; 
 |---|---|---|---|
 | GET | `/api/stations/:sid/sales` | services.js listSales |  |
 | GET | `/api/stations/:sid/sales/export` | services.js exportSales |  |
-| POST | `/api/stations/:sid/sales` | services.js createSale |  |
+| POST | `/api/stations/:sid/sales` | services.js createSale | client_id, pump_id, close_ml \| quantity_ml, pay_type, customer_id, paper_no, allow_duplicate_paper (0.46: 409 `DUPLICATE_PAPER_NO` with the earlier sale's id and date) |
 | POST | `/api/stations/:sid/sales/:id/void` | services.js voidSale |  |
 
 ### station: deliveries

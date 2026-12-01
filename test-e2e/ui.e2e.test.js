@@ -321,3 +321,29 @@ test('customer search (G-03): any spelling of hamza / taa marbuta / alef maqsura
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('paper invoice number (G-02): a repeat for the same customer asks «save anyway»; cancel keeps the form, OK saves', async () => {
+  const { ctx, page, errors } = await signedIn();
+  const sid = await page.evaluate(async () => { const me = await (await fetch('/api/me')).json(); return (me.stations || [])[0]?.id || 1; });
+  const count = () => page.evaluate(async (s) => (await (await fetch(`/api/stations/${s}/sales?limit=500`)).json()).filter?.((x) => x.paper_no === 'E2E-77').length ?? -1, sid);
+  await openTab(page, 'sales'); await page.waitForSelector('main#main #sType');
+  const sell = async () => {
+    await page.selectOption('#sType', 'credit');
+    await page.fill('#sCust', 'مزرعه الوادي'); await page.press('#sCust', 'Enter');
+    await page.fill('#sPaper', 'E2E-77'); await page.fill('#sQty', '2');
+    await page.locator('main#main form.card button[type=submit]').first().click();
+  };
+  const saved = async () => { await page.evaluate(() => { document.querySelector('#sType').dataset.old = '1'; }); };   // the form is drawn again after a save
+  await saved(); await sell(); await page.waitForSelector('main#main #sType:not([data-old])', { timeout: 10000 });
+  let asked = '';
+  page.once('dialog', (d) => { asked = d.message(); d.dismiss(); });
+  await sell(); await page.waitForTimeout(800);
+  assert.match(asked, /E2E-77/, 'the warning names the number');
+  assert.equal(await page.inputValue('#sPaper'), 'E2E-77', 'cancel keeps the form as it was');
+  page.once('dialog', (d) => d.accept());
+  await saved(); await page.locator('main#main form.card button[type=submit]').first().click();
+  await page.waitForSelector('main#main #sType:not([data-old])', { timeout: 10000 });
+  assert.equal(await count(), 2, 'saved twice in all: the first and the «save anyway» one');
+  assert.deepEqual(errors.filter((e) => !/status of 409/.test(e)), [], 'only the expected 409 (the warning) is logged');
+  await ctx.close();
+});
