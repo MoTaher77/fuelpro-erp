@@ -9,6 +9,7 @@ const O = require('./ops');
 const B = require('./books');
 const R = require('./reports');
 const C = require('./close');
+const RR = require('./review-reports');
 const M7 = require('./m7archive');
 const AN = require('./analytics');
 const AL = require('./alerts');
@@ -223,6 +224,10 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('GET', '/api/accounting/ledger', (c) => ({ body: O.accountLedger(db, c.user, c.q) }));
   route('GET', '/api/accounting/lock', (c) => ({ body: { locked_through: require('./ledger').lockedThrough(db, c.user.org_id) } }));
   route('POST', '/api/accounting/lock', (c) => ({ body: O.lockPeriod(db, c.user, c.body) }));
+  /* review reports (src/review-reports.js: G-11, G-12, G-17) */
+  route('GET', '/api/stations/:sid/reports/voided', (c) => ({ body: RR.voidedDocuments(db, c.user, st(c), c.q) }));
+  route('GET', '/api/stations/:sid/reports/customer-fuel', (c) => ({ body: RR.customerFuel(db, c.user, st(c), c.q) }));
+  route('GET', '/api/accounting/dormant', (c) => ({ body: RR.dormantAccounts(db, c.user, c.q) }));
   /* month-end close cycle (src/close.js) */
   route('GET', '/api/accounting/close', (c) => ({ body: C.state(db, c.user, c.q) }));
   route('POST', '/api/accounting/close', (c) => ({ status: 201, body: C.closeMonth(db, c.user, c.body) }));

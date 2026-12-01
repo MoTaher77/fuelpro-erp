@@ -377,3 +377,16 @@ test('month-end close (0.47): start the cycle, read the checks and the month rep
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('review reports (0.48): voided documents, customer × fuel and dormant accounts open, run and keep their totals', async () => {
+  const { ctx, page, errors } = await signedIn();
+  await openTab(page, 'revrep'); await page.waitForSelector('main#main .tabs button');
+  for (let i = 0; i < 3; i++) {
+    await page.locator('main#main .tabs button').nth(i).click();
+    await page.waitForFunction(() => document.querySelector('main#main table.stmt, main#main p.muted'), null, { timeout: 15000 });
+  }
+  await page.locator('main#main .tabs button').nth(1).click();
+  await page.waitForSelector('main#main table.stmt tfoot', { timeout: 15000 });   // the demo has credit sales this month
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
