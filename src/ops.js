@@ -1,9 +1,8 @@
 'use strict';
 /* Shifts & cash drawer, suppliers, transfers, stock reports, ageing, and the accounting module. */
 const { tx } = require('./db');
-const { bad, conflict, notFound, forbidden } = require('./errors');
+const { bad, conflict, notFound } = require('./errors');
 const V = require('./validate');
-const auth = require('./auth');
 const L = require('./ledger');
 const S = require('./services');
 const { need, audit, scoped, tzToday, addDays, pageArgs, voidRow, openShift, partyBalances } = S;
@@ -590,19 +589,9 @@ function accountLedger(db, user, q) {
   for (const l of lines) { bal += (l.debit - l.credit) * sign; l.balance = bal; }
   return { account: a, from, to, currency: sc.currency, cur_dec: sc.cur_dec, opening: ob, closing: bal, lines };
 }
-function lockPeriod(db, user, b) {
-  need(user, 'period.lock'); V.obj(b, 'body');
-  const through = b.through === null ? null : V.date(b.through, 'through');
-  const cur = L.lockedThrough(db, user.org_id);
-  if ((through === null || (cur && through < cur)) && !auth.ORG_WIDE.has(user.role)) throw forbidden('Only the owner or an administrator can reopen a closed period');
-  if (through && through > new Date().toISOString().slice(0, 10)) throw bad('FUTURE_DATE', 'A period in the future cannot be closed');
-  return tx(db, () => {
-    if (through) { const d = db.prepare("SELECT COUNT(*) n FROM journals WHERE org_id=? AND status='draft' AND business_date<=?").get(user.org_id, through).n; if (d) throw conflict('DRAFTS_PENDING', 'Post or delete draft journals in this period first', { drafts: d }); }
-    db.prepare('UPDATE orgs SET locked_through=? WHERE id=?').run(through, user.org_id);
-    audit(db, user, null, 'period.lock', 'org', user.org_id, { from: cur, to: through }); return { locked_through: through };
-  });
-}
-/** Self-check used by tests, the demo seeder and the UI: the books must agree with the operational data. */
+/** The old «locked through» date (POST /api/accounting/lock) now goes through the month-end cycle (src/close.js): whole months only,
+    forward = each month closed with its checks, back = a reopen with a reason; the station's own date decides (KI-26). */
+function lockPeriod(db, user, b) { return require('./close').moveLock(db, user, b); }
 function integrity(db, user) {
   need(user, 'report.read'); const checks = [];
   const add = (name, ok, detail, name_ar) => checks.push({ name, name_ar: name_ar || name, ok, detail });

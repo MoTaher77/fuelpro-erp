@@ -8,6 +8,7 @@ const S = require('./services');
 const O = require('./ops');
 const B = require('./books');
 const R = require('./reports');
+const C = require('./close');
 const M7 = require('./m7archive');
 const AN = require('./analytics');
 const AL = require('./alerts');
@@ -222,6 +223,13 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('GET', '/api/accounting/ledger', (c) => ({ body: O.accountLedger(db, c.user, c.q) }));
   route('GET', '/api/accounting/lock', (c) => ({ body: { locked_through: require('./ledger').lockedThrough(db, c.user.org_id) } }));
   route('POST', '/api/accounting/lock', (c) => ({ body: O.lockPeriod(db, c.user, c.body) }));
+  /* month-end close cycle (src/close.js) */
+  route('GET', '/api/accounting/close', (c) => ({ body: C.state(db, c.user, c.q) }));
+  route('POST', '/api/accounting/close', (c) => ({ status: 201, body: C.closeMonth(db, c.user, c.body) }));
+  route('POST', '/api/accounting/close/start', (c) => ({ status: 201, body: C.startCycle(db, c.user, c.body) }));
+  route('POST', '/api/accounting/reopen', (c) => ({ body: C.reopenMonth(db, c.user, c.body) }));
+  route('GET', '/api/accounting/closes', (c) => ({ body: C.history(db, c.user) }));
+  route('GET', '/api/accounting/close/report', (c) => ({ body: C.closedReport(db, c.user, c.q) }));
   route('GET', '/api/accounting/integrity', (c) => ({ body: O.integrity(db, c.user) }));
 
   /* ----- reports ----- */

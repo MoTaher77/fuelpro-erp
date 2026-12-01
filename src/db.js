@@ -494,8 +494,39 @@ CREATE INDEX sales_posting ON sales(posting_id) WHERE posting_id IS NOT NULL;
 ALTER TABLE sales ADD COLUMN paper_no TEXT;
 UPDATE sales SET paper_no=bill WHERE posting_id IS NOT NULL AND pay_type='credit' AND bill IS NOT NULL AND bill<>'';
 CREATE INDEX sales_paper_no ON sales(station_id, customer_id, paper_no) WHERE paper_no IS NOT NULL;
-`
+`,
+/* v22 (0.47.0): the month-end close cycle (src/close.js). orgs.locked_through stays the lock L.assertOpen reads; period_closes
+   records each month's close (who, when, the warnings accepted, the month report as it stood) and its reopening (who, why).
+   orgs.close_start = the first month closed with the checks. An organisation already locked gets its months up to the lock
+   marked «before the cycle», so the record and the lock agree from the start. */
+{ sql: `
+ALTER TABLE orgs ADD COLUMN close_start TEXT;
+CREATE TABLE period_closes(
+  id INTEGER PRIMARY KEY, org_id INTEGER NOT NULL REFERENCES orgs(id), month TEXT NOT NULL CHECK(length(month)=7),
+  kind TEXT NOT NULL DEFAULT 'cycle' CHECK(kind IN('cycle','before_cycle')), status TEXT NOT NULL DEFAULT 'closed' CHECK(status IN('closed','reopened')),
+  closed_by INTEGER REFERENCES users(id), closed_at TEXT NOT NULL DEFAULT (datetime('now')),
+  checks_json TEXT, warnings_json TEXT, report_json TEXT,
+  reopened_by INTEGER REFERENCES users(id), reopened_at TEXT, reopen_reason TEXT,
+  CHECK(status='closed' OR reopen_reason IS NOT NULL)
+);
+CREATE UNIQUE INDEX period_closes_one ON period_closes(org_id, month) WHERE status='closed';
+CREATE INDEX period_closes_org ON period_closes(org_id, month);
+`, after: closesFromLock }
 ];
+
+/** v22: an organisation that already has a lock gets one «before the cycle» row per whole month up to it (from its first journal);
+    the cycle then starts at the month after the last whole month. A lock in the middle of a month stays as it is. */
+function closesFromLock(db) {
+  for (const o of db.prepare('SELECT id, locked_through FROM orgs WHERE locked_through IS NOT NULL').all()) {
+    const first = db.prepare('SELECT MIN(business_date) d FROM journals WHERE org_id=?').get(o.id).d;
+    const lockMonth = o.locked_through.slice(0, 7), end = new Date(Date.UTC(+lockMonth.slice(0, 4), +lockMonth.slice(5), 0)).toISOString().slice(0, 10);
+    const lastWhole = end === o.locked_through ? lockMonth : new Date(Date.UTC(+lockMonth.slice(0, 4), +lockMonth.slice(5) - 2, 1)).toISOString().slice(0, 7);
+    const next = new Date(Date.UTC(+lastWhole.slice(0, 4), +lastWhole.slice(5), 1)).toISOString().slice(0, 7);
+    if (first) for (let m = first.slice(0, 7); m <= lastWhole; m = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 1)).toISOString().slice(0, 7))
+      db.prepare("INSERT INTO period_closes(org_id,month,kind,status,checks_json) VALUES(?,?,'before_cycle','closed',?)").run(o.id, m, JSON.stringify({ before_cycle: true, from_lock: o.locked_through }));
+    db.prepare('UPDATE orgs SET close_start=? WHERE id=?').run(next, o.id);
+  }
+}
 
 /** v20: the machine and counter of each existing pump, from its name («… — عداد N» = counter N of the machine «…»);
     machines are numbered in the order they were first added. Also used by test/readings.test.js. */
