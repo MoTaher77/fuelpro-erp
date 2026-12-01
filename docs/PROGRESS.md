@@ -1,9 +1,10 @@
 # PROGRESS — FuelPro
-Updated 2026-11-29. No percentages: each line is VERIFIED (code + test), REPORTED, or PLANNED.
+Updated 2026-12-01. No percentages: each line is VERIFIED (code + test), REPORTED, or PLANNED.
 
 ## Done
 | Area | Status | Evidence |
 |---|---|---|
+| **0.44.1** duplicate dictionary keys fixed (shift cash moves, vouchers' box column showed the wrong words; KI-12 closed, `no-dupe-keys` is an error), unused code removed (eslint 29 warnings → 0) | VERIFIED (unit 107 + 1 skipped, e2e 11, artifact 102, typecheck, ui-lint 0) | `public/i18n-erp.js`, `public/bank-ui.js`, `public/books-ui.js`, `eslint.config.js` |
 | **0.44.0** meter readings (machine no. + counter, as MACHIN_MOV) and the daily posting per fuel (credit lines + cash rest, as MACHIN_BIL) with the station archive, undo and prints; schema v20 | VERIFIED (readings.test 9 + 107 unit total, ledger-guard findings fixed, e2e 11 incl. the full cycle, ui-shots 24 screens 0 errors / CLS 0 / no sideways, print-check `mread` + `mpost` overflow 0 / split 0, migration on a snapshot copy) | `src/readings.js`, `public/readings-ui.js`, ACCOUNTING-RULES §16, ADR-44 |
 | **0.43.2** old-system analysis in the repo (sanitized) + gap list G-01..G-21 vs FuelPro | VERIFIED (docs only; private-name check against the snapshot's parties: 0 real names; no credentials; amounts masked in 3 screenshots) — **nothing implemented, waits for the owner's choice** | `docs/m7-analysis/README.md`, `docs/M7-GAP-ANALYSIS.md` |
 | **0.43.1** print without all-empty columns; journal book opens before its data (50–96 ms) | VERIFIED (print-check 15 docs, ui-shots 186 screens p95 145 ms, e2e 10) | `public/print-kit.js` `dropEmptyColumns`, `public/more-ui.js` jbook |

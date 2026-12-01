@@ -245,3 +245,4 @@ public/stmt-pdf.js: optional party/summary/total, extra titled `sections`. books
 
 ## 2026-12-01 — v2 editions paused (cloud, branch `claude/wonderful-pascal-jfuqxu`)
 - After PRs #40–#42 (phone start fixes) the owner decided to stop the desktop and Android editions and develop the main system (v1). Recorded as ADR-45; CLAUDE.md §7a, KI-23/27/34 and NEXT-TASK updated. No code changed. Resume: the owner's choice of the next v1 gap.
+- Same day, 0.44.1: code-quality review of v1 (big files: app.js/books-ui.js ~120 KB, services.js 62 KB with several responsibilities; routes consistent). Fixed KI-12 (duplicate i18n keys showed wrong words in shift cash moves and the vouchers' box column), removed unused code (eslint 29 → 0 warnings), `no-dupe-keys` back to error. Tests: unit 107 + 1 skipped, e2e 11, artifact 102. Resume: owner's OK to split the big files.
