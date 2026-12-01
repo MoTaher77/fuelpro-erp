@@ -21,7 +21,6 @@ const { openDb, tx } = require('../src/db');
 const S = require('../src/services');
 const L = require('../src/ledger');
 const B = require('../src/books');
-const auth = require('../src/auth');
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const SRC = arg('src'), OUT = arg('db'), EMAIL = arg('email'), NAME = arg('name', 'المدير');
@@ -183,7 +182,7 @@ const keyOf = (t) => `${t.a}|${t.party_type || ''}|${t.party_id || ''}`;
 /** round each line to whole rials and push the residue onto the largest line so the entry still balances */
 /* Carry rounding per account / party: each posting rounds the running exact total, so a customer's balance after
    a year of half-rial amounts still matches the old books to the rial instead of drifting. */
-const exactSum = new Map(), postedSum = new Map();
+const postedSum = new Map();
 /* every amount is rounded to the fils exactly as the old system prints it (half away from zero),
    so each statement row reads the same; the residue of a whole entry, if any, goes to a non-party line */
 function carry(key, v) {

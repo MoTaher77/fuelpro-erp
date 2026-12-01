@@ -49,7 +49,7 @@
     const isOn = (l) => pending.has(l.id) ? pending.get(l.id) : l.cleared;
     const draw = () => { const t = q.value.trim();
       const rows = r.lines.filter(l => !t || (l.memo || '').includes(t) || String(l.ref || '').includes(t) || fmt(Math.abs(l.amount), d).includes(t));
-      out.replaceChildren(F.table(['', T('date'), T('docNo'), T('source'), T('memo'), T('deposit'), T('withdrawal')], rows.map(l => {
+      out.replaceChildren(F.table(['', T('date'), T('docNo'), T('source'), T('memo'), T('bankDeposit'), T('bankWithdrawal')], rows.map(l => {
         const cb = h('input', { type: 'checkbox', checked: isOn(l), disabled: !can, 'aria-label': T('cleared'), onchange: (e) => { if (e.target.checked === l.cleared) pending.delete(l.id); else pending.set(l.id, e.target.checked); local(); } });
         return [cb, fdate(l.date), l.ref || '#' + l.journal_id, l.doc_type || T('src.' + l.source), (l.memo || '').slice(0, 70), l.amount > 0 ? fmt(l.amount, d, sd) : '', l.amount < 0 ? fmt(-l.amount, d, sd) : '']; }))); };
     /* recompute the summary locally while ticking, so the difference moves as you go */

@@ -109,14 +109,14 @@
       const r = await api('GET', sp(`/vouchers?from=${from.value}&to=${to.value}&limit=200${kind.value ? '&kind=' + kind.value : ''}${bx.value ? '&box_account_id=' + bx.value : ''}${q.value.trim() ? '&q=' + encodeURIComponent(q.value.trim()) : ''}`));
       last = r.rows; const tr = r.totals.receipt || { count: 0, amount: 0 }, tp = r.totals.payment || { count: 0, amount: 0 };
       out.replaceChildren(h('div', { class: 'grid' }, F.statN(T('receiptsTotal') + ` (${tr.count})`, tr.amount, money), F.statN(T('paymentsTotal') + ` (${tp.count})`, tp.amount, money), F.statN(T('netFlow'), tr.amount - tp.amount, money)),
-        r.rows.length ? table([T('date'), T('refNo'), T('kind'), T('box'), T('memo'), T('amount'), ''], r.rows.map(v => [fdate(v.business_date), v.ref_no || '#' + v.id,
+        r.rows.length ? table([T('date'), T('refNo'), T('kind'), T('boxBank'), T('memo'), T('amount'), ''], r.rows.map(v => [fdate(v.business_date), v.ref_no || '#' + v.id,
           pill(v.kind === 'receipt' ? 'cash' : 'credit', T(v.kind === 'receipt' ? 'receiptV' : 'paymentV')), `${v.box_code} · ${P.lang === 'ar' ? v.box_name_ar : v.box_name_en}`,
           h('span', { class: 'small' }, v.memo || v.lines.map(l => l.party_name || (P.lang === 'ar' ? l.name_ar : l.name_en)).slice(0, 3).join('، ')),
           [v.voided_at ? h('span', { class: 'struck' }, money(v.amount)) : h('b', null, money(v.amount)), v.fc_code ? h('div', { class: 'muted small' }, nf(v.fc_amount), ' ', v.fc_code, ' @ ', v.fc_rate_e6 / 1e6) : null], h('button', { class: 'btn ghost sm', onclick: () => voucherModal(v) }, T('open'))])) : h('p', { class: 'muted' }, T('noData')),
         r.rows.length >= 200 ? h('p', { class: 'hint' }, T('first200')) : '');
     });
     const exp = h('button', { class: 'btn ghost sm', onclick: () => csv(`vouchers-${from.value}_${to.value}.csv`, ['date', 'ref', 'kind', 'box', 'memo', 'amount', 'voided'], last.map(v => [v.business_date, v.ref_no || v.id, v.kind, v.box_code, v.memo || '', (v.amount / 10 ** dec()).toFixed(dec()), v.voided_at ? 'yes' : ''])) }, 'CSV');
-    box.append(sec(null, h('div', { class: 'row' }, field(T('kind'), kind), field(T('box'), bx), field(T('from'), from), field(T('to'), to), field(T('search'), q), h('button', { class: 'btn', onclick: run }, T('run')), exp)), out);
+    box.append(sec(null, h('div', { class: 'row' }, field(T('kind'), kind), field(T('boxBank'), bx), field(T('from'), from), field(T('to'), to), field(T('search'), q), h('button', { class: 'btn', onclick: run }, T('run')), exp)), out);
     q.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
     await run();
   };
@@ -319,18 +319,6 @@
       h('div', null, h('span', null, T('period')), h('b', null, dt(r.from), ' — ', dt(r.to))),
       h('div', null, h('span', null, T('rowsN')), h('b', null, String(shown.length))),
       h('div', { class: 'curnote' }, T('amountsIn'), ' ', S.st ? S.st.currency : ''));
-    /* the WhatsApp text: who, period, totals, the balance in words, the last movements, and how to reach the station */
-    const waStatement = () => {
-      const b = S.brand || {}, d = (x) => String(x || '').slice(0, 10).split('-').reverse().join('/'), cur = curWord();
-      const live = r.rows.filter(e => !e.voided), last = live.slice(-8);
-      const lines = [`*${b.name || (S.st && S.st.name) || 'FuelPro'}*`, `${cfg.title}: *${r.name}*${r.ref ? ' (' + r.ref + ')' : ''}`, `${T('period')}: ${d(r.from)} — ${d(r.to)}`, '',
-        `${T('openingCol')}: ${amt(r.opening)} ${natS(r.opening)}`, `${T('debit')}: ${nf(r.total_debit)}`, `${T('creditCol')}: ${nf(r.total_credit)}`,
-        `*${T('closingBal')}: ${amt(r.balance)} ${cur} ${nature(r.balance)}*`];
-      if (last.length) { lines.push('', `${T('waLast')} (${last.length}${live.length > last.length ? ' / ' + live.length : ''}):`);
-        for (const e of last) lines.push(`• ${d(e.date)} ${String(e.desc || e.kind || '').slice(0, 60)} — ${e.debit ? nf(e.debit) : '(' + nf(e.credit) + ')'}`); }
-      lines.push('', T('stmtObjection')); if (b.phones) lines.push('☎ ' + b.phones);
-      return lines.join('\n');
-    };
     /* the statement as a PDF file for WhatsApp: share sheet (phone / Windows) straight to WhatsApp,
        otherwise the file is saved and WhatsApp opens on the customer's chat to attach it */
     const sendPdf = guard(async () => {
@@ -427,7 +415,7 @@
         h('div', { class: 'p-box' }, cell(T('fromDate'), h('span', { class: 'ltr-num' }, dmy(r.from))), cell(T('toDate'), h('span', { class: 'ltr-num' }, dmy(r.to))), cell(T('employee'), S.user ? S.user.name : ''), cell(T('printedOn'), h('span', { class: 'ltr-num' }, stamp)))),
       h('div', { class: 'p-sum' }, tile(T('prevBalance'), r.opening, 'gold', true), tile(T('debit'), r.total_debit, ''), tile(T('creditCol'), r.total_credit, 'cr'), tile(T('closingBal'), r.balance, 'main', true)));
     const td = (v, cls) => h('td', { class: cls || '' }, v);
-    let qr = null; try { qr = window.QR && window.QR.svg(`FuelPro|${r.ref || ''}|${r.from}..${r.to}|BAL ${(r.balance / 10 ** dec()).toFixed(2)}|${todayIso()}`, 92); } catch { qr = null; }
+    let qr; try { qr = window.QR && window.QR.svg(`FuelPro|${r.ref || ''}|${r.from}..${r.to}|BAL ${(r.balance / 10 ** dec()).toFixed(2)}|${todayIso()}`, 92); } catch { qr = null; }
     const end = h('div', { class: 'p-end' },
       h('div', { class: 'p-words' }, h('span', null, T('closingBal'), ' (', natS(r.balance) === T('natDrS') ? T('natDr') : natS(r.balance) ? T('natCr') : '—', ')'), h('b', null, F.tafqeet(Math.abs(r.balance)))),
       h('div', { class: 'p-note' }, (S.brand && S.brand.footer) || T('stmtObjection')),

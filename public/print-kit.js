@@ -58,7 +58,7 @@
     try { await Promise.all(FACES.map(f => document.fonts.load(f, sample || 'صفحة 0123456789 Page'))); await document.fonts.ready; } catch { /* print with what is there */ }
   }
 
-  async function print(fileTitle, node, { paper = 'a4', footer } = {}) {   // eslint-disable-line complexity
+  async function print(fileTitle, node, { paper = 'a4', footer } = {}) {
     let box = document.getElementById('print'); if (!box) { box = h('div', { id: 'print' }); document.body.append(box); }
     box.className = 'p2 p2-' + paper; box.dir = rtl() ? 'rtl' : 'ltr'; box.lang = lang(); box.replaceChildren(node);
     if (paper === 'auto') {   // the older document builders: fit the columns first, then pick portrait or landscape from what they hold

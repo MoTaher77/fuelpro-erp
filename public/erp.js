@@ -3,7 +3,7 @@
    Uses the toolkit app.js exposes as window.FP; every action is checked again by the server. */
 (function () {
   const F = window.FP; if (!F) return;
-  const { h, T, D, S, P, api, sp, guard, toast, field, sel, table, stat, sec, modal, voidBtn, refresh, render, cd, money, vol, volNum, volMl, parseDec, dec, fdate, fdt, todayIso, num, priceShow, priceE4, uLbl, csv, printNode } = F;
+  const { h, T, D, S, P, api, sp, guard, toast, field, sel, table, stat, sec, modal, voidBtn, refresh, render, cd, money, vol, volNum, volMl, parseDec, dec, fdate, fdt, todayIso, num, priceShow, uLbl, csv, printNode } = F;
   const amt = (v) => num(v, (x) => parseDec(x, dec()));
   const mf = (cur, d) => (v) => { const dd = Math.min(d, S.st && S.st.disp_dec != null ? S.st.disp_dec : d); try { return FPFMT.nf((P.lang === 'ar' ? 'ar' : P.lang) + '-u-nu-' + P.nums, { minimumFractionDigits: dd, maximumFractionDigits: dd }).format(v / 10 ** d); } catch { return String(v / 10 ** d); } };
   const pill = (cls, text) => h('span', { class: 'pill ' + cls }, text);
