@@ -1,5 +1,10 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-01 — 0.47.0 month-end close cycle (ADR-46)
+- Done: see CHANGELOG 0.47.0, ACCOUNTING-RULES §17. **Owner after merge:** `sudo fuelpro-update` (migration v22: one table + one column), then «الإقفال الشهري» → «بدء دورة الإقفال» → August 2026. On a snapshot copy August shows only the warning «صندوق سالب» ×2 (KI-06).
+- Note: the lock can no longer be set to a day inside a month (whole months only, owner's design).
+- Next by the agreed order: permissions per user (G-18/G-19), then the small reports; the Flutter API design still waits.
+
 ## 2026-12-01 — 0.46.0 paper invoice number done (G-02)
 - Done: see CHANGELOG 0.46.0 and ACCOUNTING-RULES §16 «Paper invoice». **Owner after merge:** `sudo fuelpro-update` (migration v21 adds a column + index; copies the paper numbers typed in daily postings since 0.44).
 - Not covered on purpose: paper numbers of the imported year are inside the memo text («كرت96551…»), so the duplicate check starts with new entries (the register search still finds them in the memo).

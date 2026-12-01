@@ -347,3 +347,33 @@ test('paper invoice number (G-02): a repeat for the same customer asks «save an
   assert.deepEqual(errors.filter((e) => !/status of 409/.test(e)), [], 'only the expected 409 (the warning) is logged');
   await ctx.close();
 });
+
+test('month-end close (0.47): start the cycle, read the checks and the month report, close a month, reopen it with a reason', async () => {
+  const { ctx, page, errors } = await signedIn();
+  page.on('dialog', (d) => d.accept());
+  const t = await page.evaluate(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Aden' }).format(new Date()));
+  const prev = new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 2, 1)).toISOString().slice(0, 7);   // last month
+  await openTab(page, 'close'); await page.waitForSelector('main#main #clStart');
+  await page.fill('#clStart', prev); await page.locator('main#main form.card button[type=submit]').click();
+  await page.waitForSelector('main#main #clMonth', { timeout: 15000 });
+  const st = await page.evaluate(async () => (await fetch('/api/accounting/close')).json());
+  assert.equal(st.month, prev);
+  /* the checks list names each blocker / warning with a mark; the report shows the trading account */
+  assert.ok(await page.locator('main#main .cl-checks li').count() >= 1);
+  await page.locator('main#main .tabs button').nth(1).click();
+  await page.waitForSelector('main#main table.stmt');
+  if (st.can_close) {
+    await page.locator('main#main button', { hasText: /إقفال الشهر|Close the month/ }).click();
+    await page.waitForFunction((m) => fetch('/api/accounting/closes').then((r) => r.json()).then((h) => h.some((x) => x.month === m && x.status === 'closed')), prev, { timeout: 15000 });
+    await page.waitForSelector('main#main #clMonth');
+    await page.selectOption('#clMonth', prev); await page.waitForSelector('main#main button.danger');
+    await page.locator('main#main button.danger').click();
+    await page.fill('#reasonIn', 'e2e reopen'); await page.locator('.modal form button[type=submit]').click();
+    await page.waitForFunction((m) => fetch('/api/accounting/closes').then((r) => r.json()).then((h) => h.some((x) => x.month === m && x.status === 'reopened' && x.reopen_reason === 'e2e reopen')), prev, { timeout: 15000 });
+  } else {
+    assert.ok(st.checks.blockers.length, 'a month that cannot close names its blockers');
+    assert.ok(await page.locator('main#main button[disabled]').count() >= 1, 'the close button stays disabled');
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

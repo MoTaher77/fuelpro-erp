@@ -219,7 +219,13 @@ Generated from `src/server.js` on 2026-11-23 (124 routes). VERIFIED route list; 
 | GET | `/api/accounting/cash-flow` | ops.js cashFlow | `from`, `to`, `station_id` or `currency`; returns opening/closing cash, `operating`/`investing`/`financing`/`opening`/`fx` sections (rows, inflow, outflow, total), `boxes`, `reconciled` |
 | GET | `/api/accounting/ledger` | ops.js accountLedger |  |
 | GET | `/api/accounting/lock` | inline |  |
-| POST | `/api/accounting/lock` | ops.js lockPeriod |  |
+| POST | `/api/accounting/lock` | ops.js lockPeriod → close.js moveLock | through (a month end) \| null, reason (back), accept_warnings (0.47) |
+| GET | `/api/accounting/close` | close.js state | month? → checks, report, can_close, year_end (0.47) |
+| POST | `/api/accounting/close` | close.js closeMonth | month, accept_warnings |
+| POST | `/api/accounting/close/start` | close.js startCycle | month, reason? (owner/admin, once) |
+| POST | `/api/accounting/reopen` | close.js reopenMonth | month, reason (owner/admin) |
+| GET | `/api/accounting/closes` | close.js history |  |
+| GET | `/api/accounting/close/report` | close.js closedReport | month (the report stored at close) |
 | GET | `/api/accounting/integrity` | ops.js integrity |  |
 
 ### station: assets

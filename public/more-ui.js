@@ -252,7 +252,6 @@
     const yr = h('input', { type: 'number', class: 'yr', min: 2000, max: 2100, value: S.ycYear || todayIso().slice(0, 4) }); const out = h('div', { class: 'stack' });
     const ended = (y) => todayIso() >= `${y}-12-31`;
     const run = guard(async () => { S.ycYear = yr.value; const r = await api('GET', '/api/accounting/year-close?year=' + yr.value);
-      const lock = h('input', { type: 'checkbox', checked: true });
       out.replaceChildren(...r.stations.map(s => {
         const inc = s.rows.filter(x => x.type === 'income'), exp = s.rows.filter(x => x.type === 'expense');
         const lines = [...inc, ...exp].map(x => [h('span', { class: 'ltr-num' }, x.code), x.name_ar, x.balance < 0 ? nf(-x.balance) : '', x.balance > 0 ? nf(x.balance) : '']); lines.push(
@@ -262,8 +261,8 @@
           h('h3', { class: 'xh' }, T('ycPreview'), ' — 31/12/', r.year), grid([[T('code')], [T('account')], [T('debit'), 1], [T('creditCol'), 1]], lines, null, false));
       }), r.stations.some(s => s.closed)
         ? h('div', { class: 'card' }, h('div', { class: 'row' }, h('button', { class: 'btn danger', onclick: () => F.askReason(guard(async (reason) => { await api('POST', '/api/accounting/year-reopen', { year: +yr.value, reason }); toast(T('saved')); run(); })) }, T('ycReopen'))))
-        : h('div', { class: 'card' }, ended(r.year) ? [h('label', { class: 'chk' }, lock, ' ', T('ycLock')), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => confirmBox(T('ycConfirm'), guard(async () => {
-            const x = await api('POST', '/api/accounting/year-close', { year: +yr.value, lock: lock.checked }); toast(T('saved') + ' · ' + x.posted); run(); })) }, T('ycDo')))] : h('p', { class: 'note' }, T('ycNotEnded'))));
+        : h('div', { class: 'card' }, ended(r.year) ? [h('p', { class: 'hint' }, T('ycViaClose')), h('div', { class: 'row' }, h('a', { class: 'btn', href: '#close' }, T('close')), h('button', { class: 'btn ghost', onclick: () => confirmBox(T('ycConfirm'), guard(async () => {
+            const x = await api('POST', '/api/accounting/year-close', { year: +yr.value, lock: false }); toast(T('saved') + ' · ' + x.posted); run(); })) }, T('ycDo')))] : h('p', { class: 'note' }, T('ycNotEnded'))));
     });
     main.append(sec(T('yc'), h('p', { class: 'hint' }, T('ycHelp')), h('div', { class: 'row' }, field(T('year'), yr), h('button', { class: 'btn', onclick: run }, T('run')))), out);
     await run();
