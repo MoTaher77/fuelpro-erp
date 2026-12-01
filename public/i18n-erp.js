@@ -723,5 +723,15 @@ window.FP_I18N = {
   'auk.tax_no': ['الرقم الضريبي', 'tax no.', 'n° fiscal'],
   'auk.note': ['ملاحظات', 'notes', 'notes'],
   'auk.min_rate_e6': ['أدنى سعر', 'lowest rate', 'taux minimum'],
-  'auk.max_rate_e6': ['أعلى سعر', 'highest rate', 'taux maximum']
+  'auk.max_rate_e6': ['أعلى سعر', 'highest rate', 'taux maximum'],
+  /* 0.50 month-end valuation (G-13) */
+  valTitle: ['تقييم المخزون آخر كل شهر (للمقارنة)', 'Month-end stock valuation (comparison)', 'Valorisation du stock en fin de mois (comparaison)'],
+  valHelp: ['قيمة الدفاتر بمتوسط التكلفة، وبجانبها الكمية × آخر سعر شراء كما كان النظام القديم يقيّم. للمقارنة فقط، ولا يغيّر أي قيد.', 'The books value at average cost, beside quantity × last purchase price as the old system valued it. For comparison only; no entry changes.', 'Valeur comptable au coût moyen, à côté de quantité × dernier prix d’achat comme l’ancien système. Comparaison seulement.'],
+  valAvg: ['القيمة بمتوسط التكلفة', 'Value at average cost', 'Valeur au coût moyen'],
+  valLastPrice: ['آخر سعر شراء / {u}', 'Last purchase price / {u}', 'Dernier prix d’achat / {u}'],
+  valAtLast: ['القيمة بآخر سعر', 'Value at last price', 'Valeur au dernier prix'],
+  /* 0.50 batch statements (G-08) */
+  batchStmt: ['طباعة كشوف المعروضين', 'Print the statements shown', 'Imprimer les relevés affichés'],
+  batchStmtHelp: ['يُطبع كشف لكل واحد من المعروضين في القائمة ({n})، كل كشف في صفحة. البحث والنوع و«التي لها رصيد» تُطبَّق.', 'One statement per party shown in the list ({n}), each on its own page. Search, kind and «only non-zero» apply.', 'Un relevé par tiers affiché ({n}), chacun sur sa page. Recherche, type et « non nuls » s’appliquent.'],
+  batchProgress: ['جارٍ تجهيز الكشوف {i} / {n}…', 'Preparing statements {i} / {n}…', 'Préparation des relevés {i} / {n}…']
 };

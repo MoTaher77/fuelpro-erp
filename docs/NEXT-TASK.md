@@ -1,5 +1,9 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-01 — 0.50.0 gap batch 2 done (no owner decision needed)
+- Done: G-20, G-15, G-16, G-09, G-13, G-08 (CHANGELOG 0.50.0). **Owner after merge:** `sudo fuelpro-update` (migration v23 adds columns only).
+- Left from the M7 gap list, all needing the owner: **G-18/G-19** per-user permissions (security model), **G-04** drafts for the daily posting, **G-07** journal templates / recurring vouchers, **G-21** attachments (storage, backups). Plus the Flutter API design (waiting for approval).
+
 ## 2026-12-01 — 0.49.0 UI defects and colours (owner: «keep the font, fix the screens' errors and colours»)
 - Done from the ui-critic list: items 1–15 and 17 (see CHANGELOG 0.49.0). Left on purpose: blank vs «0» cells inside some tables (style, low); the dashboard and analytics use different windows for «days of stock» (two definitions; both now whole days); acct/vch «no data» outside a card.
 - Next: batch 2 of the gap list (G-08, G-13, G-15, G-16, G-09, G-20); batch 3 waits for the owner (G-18/G-19, G-04, G-07, G-21).

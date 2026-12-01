@@ -72,3 +72,33 @@ test('G-20 customer card: kind, region, tax number and notes are saved, listed, 
   const o = await org();
   assert.equal((await o.c.patch(`${s.p}/customers/${id}`, { kind: 'x' })).status, 404);
 });
+
+test('G-09 a group account statement adds up every account under it, each line naming its account; a detail account is as before', async () => {
+  const s = await org();
+  const g = ok(await s.c.post('/api/accounts', { code: '66', type: 'expense', name_ar: 'مصاريف مجموعة', is_group: true }), 201).id;
+  const sub = ok(await s.c.post('/api/accounts', { code: '660', type: 'expense', name_ar: 'مجموعة فرعية', is_group: true, parent_id: g }), 201).id;
+  const a1 = ok(await s.c.post('/api/accounts', { code: '6601', type: 'expense', name_ar: 'كهرباء', parent_id: g }), 201).id;
+  const a2 = ok(await s.c.post('/api/accounts', { code: '66001', type: 'expense', name_ar: 'ماء', parent_id: sub }), 201).id;
+  const accts = ok(await s.c.get('/api/accounts')); const cash = accts.find((a) => a.code === '1020').id;
+  for (const [acc, amt] of [[a1, 700], [a2, 300]]) { const j = ok(await s.c.post(`${s.p}/journals`, { memo: 'monthly bill', lines: [{ account_id: acc, debit: amt }, { account_id: cash, credit: amt }] }), 201); ok(await s.c.post(`/api/journals/${j.id}/post`)); }
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Aden' }).format(new Date());
+  const L = ok(await s.c.get(`/api/accounting/ledger?station_id=${s.sid}&account_id=${g}&from=${today}&to=${today}`));
+  assert.equal(L.closing, 1000); assert.equal(L.lines.length, 2);
+  assert.deepEqual(L.lines.map((l) => l.account_code).sort(), ['66001', '6601']);
+  const one = ok(await s.c.get(`/api/accounting/ledger?station_id=${s.sid}&account_id=${a1}&from=${today}&to=${today}`));
+  assert.equal(one.closing, 700); assert.equal(one.lines[0].account_code, undefined, 'a detail account statement keeps its shape');
+  const empty = ok(await s.c.post('/api/accounts', { code: '67', type: 'expense', name_ar: 'فارغة', is_group: true }), 201).id;
+  assert.equal(ok(await s.c.get(`/api/accounting/ledger?station_id=${s.sid}&account_id=${empty}&from=${today}&to=${today}`)).lines.length, 0);
+});
+
+test('G-13 month-end stock at the average cost and at the last purchase price (comparison only)', async () => {
+  const s = await org();
+  const fuel = ok(await s.c.post(`${s.p}/fuels`, { name: 'Gasoline', price_e4: 12_000_000, cost_e4: 10_000_000 }), 201).id;
+  const tank = ok(await s.c.post(`${s.p}/tanks`, { name: 'T1', fuel_id: fuel, capacity_ml: 20_000_000, level_ml: 1_000_000 }), 201).id;   // 1,000 L at 1,000
+  ok(await s.c.post(`${s.p}/deliveries`, { tank_id: tank, quantity_ml: 1_000_000, cost_e4: 12_000_000 }), 201);   // 1,000 L at 1,200: average 1,100
+  const year = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Aden' }).format(new Date()).slice(0, 4);
+  const m = ok(await s.c.get(`${s.p}/stock/monthly?year=${year}`)).tanks.find((t) => t.tank_id === tank).months.at(-1);
+  assert.equal(m.closing_ml, 2_000_000);
+  assert.equal(m.closing_value, 2_200_000, 'average cost: what the books hold');
+  assert.equal(m.last_cost_e4, 12_000_000); assert.equal(m.last_cost_value, 2_400_000, '2,000 L × last price 1,200');
+});

@@ -436,29 +436,33 @@
   }
 
   /* customers & suppliers */
-  async function partyStatement(main, type) {
-    const key = type === 'customer' ? 'stmt' : 'suppStmt'; const id = S[key]; if (!id) return false;
+  /** One customer's or supplier's statement, shaped for the statement screen and its printing (one place for the screen and G-08). */
+  async function partyStmtData(type, id, from, to, withActions) {
     const cust = type === 'customer';
     const desc = (e) => e.note && (e.kind === 'sale' || e.kind === 'journal' || e.kind === 'purchase') ? F.memoText(e.note)   // the document's own wording, as written in the source
       : e.kind === 'opening' ? T('openingBal') : e.kind === 'sale' ? T('saleRow', { f: e.fuel_name, q: vol(e.quantity_ml) }) : e.kind === 'purchase' ? T('purchaseRow', { q: vol(e.quantity_ml, 0) })
       : e.kind === 'journal' ? T('src.' + e.source) + (e.ref_no ? ' ' + e.ref_no : '') + (e.note ? ' — ' + F.memoText(e.note) : '')
       : (cust ? T('payRow') : T('payOut') + ' · ' + T(e.method === 'bank' ? 'mBank' : 'mCash')) + (e.note ? ' — ' + e.note : '');
+    const r = await api('GET', sp(`/${cust ? 'customers' : 'suppliers'}/${id}/statement?from=${from}&to=${to}`)); const p = r.customer || r.supplier;
+    return { name: p.name, ref: p.ref || '#' + p.id, phone: p.phone || '', opening: r.opening, total_debit: r.total_debit, total_credit: r.total_credit, balance: r.balance, from: r.from, to: r.to,
+      rows: r.entries.map(e => ({ date: e.date, ref: e.ref_no || '', docRef: e.doc_ref || '', kind: e.doc_type || T('mt.' + (e.kind === 'journal' ? e.source : e.kind)), desc: desc(e), debit: e.debit, credit: e.credit, balance: e.balance, voided: e.voided,
+        action: withActions && e.kind === 'payment' && !e.voided && cd(cust ? 'payment.void' : 'supplier.pay') ? F.voidBtn(() => `/${cust ? 'payments' : 'supplier-payments'}/${e.id}/void`) : null })) };
+  }
+  const partyStmtCfg = (cust) => ({ title: T(cust ? 'stmtCust' : 'stmtSupp'), who: T(cust ? 'customer' : 'supplierCol'), debitNormal: cust,
+    sigs: [T('accountantSig'), T('managerSig'), T(cust ? 'customerSig' : 'supplierSig')] });
+  async function partyStatement(main, type) {
+    const key = type === 'customer' ? 'stmt' : 'suppStmt'; const id = S[key]; if (!id) return false;
+    const cust = type === 'customer';
     return statementScreen(main, {
-      title: T(cust ? 'stmtCust' : 'stmtSupp'), who: T(cust ? 'customer' : 'supplierCol'), debitNormal: cust, whatsapp: true,
+      ...partyStmtCfg(cust), whatsapp: true,
       back: () => { S[key] = null; render(); }, backLabel: T(cust ? 'cust' : 'supp'),
-      sigs: [T('accountantSig'), T('managerSig'), T(cust ? 'customerSig' : 'supplierSig')],
-      load: async (from, to) => {
-        const r = await api('GET', sp(`/${cust ? 'customers' : 'suppliers'}/${id}/statement?from=${from}&to=${to}`)); const p = r.customer || r.supplier;
-        return { name: p.name, ref: p.ref || '#' + p.id, phone: p.phone || '', opening: r.opening, total_debit: r.total_debit, total_credit: r.total_credit, balance: r.balance, from: r.from, to: r.to,
-          rows: r.entries.map(e => ({ date: e.date, ref: e.ref_no || '', docRef: e.doc_ref || '', kind: e.doc_type || T('mt.' + (e.kind === 'journal' ? e.source : e.kind)), desc: desc(e), debit: e.debit, credit: e.credit, balance: e.balance, voided: e.voided,
-            action: e.kind === 'payment' && !e.voided && cd(cust ? 'payment.void' : 'supplier.pay') ? F.voidBtn(() => `/${cust ? 'payments' : 'supplier-payments'}/${e.id}/void`) : null })) };
-      }
+      load: (from, to) => partyStmtData(type, id, from, to, true)
     });
   }
 
   /* any ledger account: boxes, banks, employees, expenses, revenue… (كشف حساب عام) */
   F.VIEWS.stm = async (main) => {
-    const accts = (await refData()).accts.filter(a => !a.is_group);
+    const accts = (await refData()).accts;   // G-09: a group account gives the statement of everything under it
     const cur = accts.find(a => a.id === S.acctStmt) || null;
     const pick = acctPicker(accts, 'stmAcct', (a) => { if (a && a.id !== S.acctStmt) { S.acctStmt = a.id; render(); } }, cur);
     const pickRow = h('div', { class: 'row' }, field(T('account'), pick));
@@ -475,7 +479,7 @@
         const rows = r.lines.map(l => { td += l.debit; tc += l.credit;
           const f = fcC && l.fc_code === fcC ? l.fc_amount : 0, fDr = l.debit ? f : 0, fCr = l.credit ? f : 0; fb += fDr - fCr; fd += fDr; fcr += fCr;
           return { date: l.business_date, ref: l.ref || String(l.journal_id), docRef: l.doc_ref || '', kind: l.doc_type || T('mt.' + l.source), debit: l.debit, credit: l.credit, balance: l.balance * sign, fcDr: fDr, fcCr: fCr, fcBal: fcC ? fb : null,
-            desc: [F.memoText(l.sale_note || l.memo || l.jmemo) || T('src.' + l.source), l.party_name && !(l.sale_note || l.memo || '').includes(l.party_name) ? ' — ' + l.party_name : ''].join('') }; });
+            desc: [l.account_code ? `${l.account_code} ${P.lang === 'en' ? l.account_name_en : l.account_name_ar} — ` : '', F.memoText(l.sale_note || l.memo || l.jmemo) || T('src.' + l.source), l.party_name && !(l.sale_note || l.memo || '').includes(l.party_name) ? ' — ' + l.party_name : ''].join('') }; });
         return { name: nm(r.account), ref: r.account.code, opening: r.opening * sign, balance: r.closing * sign, total_debit: td, total_credit: tc, from: r.from, to: r.to, rows, truncated: r.lines.length >= 30000,
           fcOpening, fcDr: fd, fcCr: fcr, fcBal: fb };
       }
@@ -607,8 +611,19 @@
     const doPrint = async () => { if (!S.brand) await loadBrand(); const title = T(cust ? 'custBalances' : 'suppBalances');
       printDoc(`${title} ${todayIso()}`, h('div', { class: 'a4' }, letterhead(title, T('asOf') + ' ' + todayIso().replace(/-/g, '/')), byKind(filtered()) || '', tbl(filtered(), true), h('div', { class: 'signs' }, h('div', null, T('accountantSig')), h('div', null, T('managerSig')), h('div')), printFooter())); };
     draw();
+    /* G-08 «طباعة أكثر من حساب»: the statements of every party shown (search, kind and «only with a balance» apply), one per page */
+    const batchPrint = () => {
+      const rows = filtered(); if (!rows.length) return toast(T('noData'));
+      const f = dateIn('bsFrom', S.psFrom || todayIso().slice(0, 5) + '01-01'), t = dateIn('bsTo', S.psTo || todayIso());
+      const m = modal(T('batchStmt'), h('form', { onsubmit: guard(async (e) => { e.preventDefault(); if (!F.P2) return;
+        const max = 300, pick = rows.slice(0, max), list = [], nature = (v) => !v ? '' : (cust ? v > 0 : v < 0) ? T('natDr') : T('natCr');
+        for (const [i, p] of pick.entries()) { if (i % 10 === 0) toast(T('batchProgress', { i: i + 1, n: pick.length })); const r = await partyStmtData(type, p.id, f.value, t.value, false); list.push({ r, rows: r.rows, nature }); }
+        m.remove(); await F.P2.statements(partyStmtCfg(cust), list, `${T(cust ? 'stmtCust' : 'stmtSupp')} (${list.length}) ${f.value} - ${t.value}`); }) },
+        h('p', { class: 'hint' }, T('batchStmtHelp', { n: Math.min(rows.length, 300) })), h('div', { class: 'grid' }, field(T('from'), f), field(T('to'), t)),
+        h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, '⎙ ', T('printPdf')))));
+    };
     return sec(T(cust ? 'cust' : 'supp'), h('div', { class: 'row' }, field(T('search'), q), field(T('sortBy'), sortSel), kindSel ? field(T('custKind'), kindSel) : null, h('label', { class: 'chk' }, nz, ' ', T('onlyNonZero')),
-      h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T(cust ? 'custBalances' : 'suppBalances'))), box);
+      h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T(cust ? 'custBalances' : 'suppBalances')), h('button', { class: 'btn ghost', type: 'button', onclick: batchPrint }, '⎙ ', T('batchStmt'))), box);
   };
   function editParty(type, p) {
     const cust = type === 'customer';
@@ -939,6 +954,13 @@
       h('tfoot', null, h('tr', null, h('td', { colspan: 2 }, T('total')), h('td', { class: 'num' }, L(t.totals.received_ml)), h('td', { class: 'num' }, L(t.totals.sold_ml)), (() => { const sh = t.months.reduce((s, m) => s + (m.shortage_ml || 0), 0), su = t.months.reduce((s, m) => s + (m.surplus_ml || 0), 0);   // each total under its own column
           return [h('td', { class: 'num' + (sh ? ' neg' : '') }, sh ? L(sh) : ''), h('td', { class: 'num pos' }, su ? L(su) : '')]; })(),
         h('td', { class: 'num' }, pctBp(t.totals.loss_bp)), h('td', { class: 'num' }, nf(t.totals.loss_value)), h('td', { class: 'num' }, L(t.level_ml))))));
+    /* G-13 (comparison only): month-end stock at the books' average cost and at the last purchase price, as the old system valued it */
+    const valTbl = (t, forPrint) => { const ms = t.months.filter((m) => m.closing_ml || m.closing_value);
+      return ms.length ? h('div', { class: forPrint ? 'tw-print' : 'tw' }, h('table', { class: 'stmt' },
+        h('thead', null, h('tr', null, [T('month'), T('closingQty'), T('valAvg'), T('valLastPrice', { u: F.uLbl() }), T('valAtLast'), T('diffCol')].map((x, i) => h('th', { class: i ? 'num' : '' }, x)))),
+        h('tbody', null, ms.map((m) => h('tr', null, h('td', null, forPrint ? m.month : F.dtf({ month: 'long', year: 'numeric' }).format(new Date(m.month + '-15T12:00:00Z'))),
+          h('td', { class: 'num' }, L(m.closing_ml)), h('td', { class: 'num' }, nf(m.closing_value)), h('td', { class: 'num' }, m.last_cost_e4 == null ? '—' : priceShow(m.last_cost_e4)),
+          h('td', { class: 'num' }, m.last_cost_value == null ? '—' : nf(m.last_cost_value)), h('td', { class: 'num' }, m.last_cost_value == null ? '' : nf(m.last_cost_value - m.closing_value))))))) : null; };
     const oldTbl = (rows) => rows.length ? h('div', { class: 'tw' }, h('table', { class: 'stmt' },
       h('thead', null, h('tr', null, [T('month'), T('oldValue'), T('fpValue'), T('diffCol')].map((x, i) => h('th', { class: i ? 'num' : '' }, x)))),
       h('tbody', null, rows.map(x => h('tr', null, h('td', null, fdate(x.month_end)), h('td', { class: 'num' }, nf(x.value)), h('td', { class: 'num' }, x.fuelpro_value == null ? '—' : nf(x.fuelpro_value)),
@@ -946,7 +968,8 @@
     const run = guard(async () => { S.cntYear = yr.value; const [rr, old] = await Promise.all([api('GET', sp(`/stock/monthly?year=${yr.value}`)), api('GET', sp(`/stock/old-values?year=${yr.value}`)).catch(() => ({ rows: [] }))]); r = rr;
       out.replaceChildren(h('p', { class: 'hint' }, T('cntHelp', { t: pctBp(r.tolerance_bp) })),
         ...r.tanks.map(t => { const o = old.rows.filter(x => x.tank_id === t.tank_id);
-          return sec(h('span', null, t.tank_name, ' · ', t.fuel_name, ' — ', T('bookNow'), ': ', h('b', null, vol(t.level_ml, 0))), tankTbl(t, false), o.length ? h('h3', null, T('oldStock')) : '', oldTbl(o) || ''); }),
+          const vt = valTbl(t, false);
+          return sec(h('span', null, t.tank_name, ' · ', t.fuel_name, ' — ', T('bookNow'), ': ', h('b', null, vol(t.level_ml, 0))), tankTbl(t, false), vt ? [h('h3', null, T('valTitle')), h('p', { class: 'hint' }, T('valHelp')), vt] : '', o.length ? h('h3', null, T('oldStock')) : '', oldTbl(o) || ''); }),
         old.rows.length ? h('p', { class: 'hint' }, T('oldStockHelp')) : ''); });
     const doPrint = async () => { if (!r) return; if (!S.brand) await loadBrand(); printDoc(`${T('cnt')} ${r.year}`, h('div', { class: 'a4 wide-doc' }, letterhead(T('cntReport'), String(r.year)),
       ...r.tanks.map(t => h('div', { class: 'stack' }, h('h3', null, t.tank_name, ' · ', t.fuel_name), tankTbl(t, true))), h('div', { class: 'signs' }, h('div', null, T('storekeeperSig')), h('div', null, T('accountantSig')), h('div', null, T('managerSig'))), printFooter())); };

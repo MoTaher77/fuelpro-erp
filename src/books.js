@@ -5,6 +5,7 @@ const L = require('./ledger');
 const V = require('./validate');
 const { tx } = require('./db');
 const { bad, conflict, notFound } = require('./errors');
+const { divRound } = require('./money');
 const S = require('./services');
 const { need, audit, scoped, tzToday, resolveDate, pageArgs, openShift, station } = S;
 
@@ -297,6 +298,13 @@ function stockMonthly(db, user, sid, q) {
       months.push({ month: from.slice(0, 7), opening_ml: open.q, received_ml: received, sold_ml: sold, transfer_out_ml: out_, counted_ml: g('count'), shortage_ml: shortage, surplus_ml: surplus, closing_ml: closing,
         loss_value: -g('count', 'v'), loss_bp: sold ? Math.round(-g('count') * 10000 / sold) : 0, over_tolerance: sold > 0 && -g('count') * 10000 / sold > st.loss_tolerance_bp, counts: adjs });
       open = { q: open.q, v: open.v }; for (const x in k) { open.q += k[x].q; open.v += k[x].v; }
+      /* G-13, for comparison only (no entry depends on it): the month-end stock at the average cost (the books) and at the last purchase
+         price (how the old system valued it, STO_AMN); the difference shows how far the two methods drift apart */
+      const lastBuy = db.prepare("SELECT qty_ml q, value v FROM stock_moves WHERE tank_id=? AND kind='delivery' AND qty_ml>0 AND business_date<=? ORDER BY business_date DESC, id DESC LIMIT 1").get(t.id, to);
+      const mo = months[months.length - 1];
+      mo.closing_value = open.v;
+      mo.last_cost_e4 = lastBuy ? Number(divRound(BigInt(lastBuy.v) * 10_000_000n, BigInt(lastBuy.q))) : null;   // per litre, x1e4 (as price_e4)
+      mo.last_cost_value = lastBuy ? Number(divRound(BigInt(closing) * BigInt(lastBuy.v), BigInt(lastBuy.q))) : null;
     }
     const tot = months.reduce((a, x) => ({ sold_ml: a.sold_ml + x.sold_ml, received_ml: a.received_ml + x.received_ml, counted_ml: a.counted_ml + x.counted_ml, loss_value: a.loss_value + x.loss_value }), { sold_ml: 0, received_ml: 0, counted_ml: 0, loss_value: 0 });
     out.push({ tank_id: t.id, tank_name: t.name, fuel_name: t.fuel_name, level_ml: t.level_ml, capacity_ml: t.capacity_ml, avg_cost_e4: t.avg_cost_e4, months, totals: { ...tot, loss_bp: tot.sold_ml ? Math.round(-tot.counted_ml * 10000 / tot.sold_ml) : 0 } });

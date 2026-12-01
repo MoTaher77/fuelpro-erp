@@ -405,3 +405,19 @@ test('trial balance filters (G-10): an account range and «only with a balance»
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('batch statements (G-08): the customers shown print as one document, one statement per page', async () => {
+  const { ctx, page, errors } = await signedIn();
+  await page.addInitScript(() => { window.print = () => {}; });
+  await page.evaluate(() => { window.print = () => {}; });
+  await openTab(page, 'cust'); await page.waitForSelector('main#main table.stmt');
+  await page.locator('main#main button', { hasText: /طباعة كشوف المعروضين|Print the statements shown/ }).click();
+  await page.waitForSelector('.modal #bsFrom');
+  await page.locator('.modal form button[type=submit]').click();
+  await page.waitForFunction(() => document.querySelectorAll('#print .docs2 > .doc2').length >= 2, null, { timeout: 30000 });
+  const n = await page.$$eval('#print .docs2 > .doc2', (d) => d.length);
+  const shown = await page.$$eval('main#main table.stmt tbody tr', (r) => r.length);
+  assert.equal(n, shown, 'one statement per customer in the list');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
