@@ -140,7 +140,7 @@
     const m = modal(`${T('rdTitle')} ${r.no} — ${fdate(r.business_date)}`, h('div', null,
       h('p', null, rdStatus(r.status), ' ', r.ref ? T('refNo') + ': ' + r.ref + ' · ' : '', r.note || '', r.cancel_reason ? ' · ' + T('reason') + ': ' + r.cancel_reason : ''),
       readingsTable(r, false),
-      h('div', { class: 'row' }, h('button', { class: 'btn gold-btn', type: 'button', onclick: print }, T('print')),
+      h('div', { class: 'row' }, h('button', { class: 'btn gold-btn', type: 'button', onclick: print }, '⎙ ', T('printPdf')),
         r.status === 'pending' && cd('sale.void') ? h('button', { class: 'btn danger', type: 'button', onclick: cancel }, T('rdCancel')) : null)));
     m.classList.add('wide'); F.fitTables(m);
   }
@@ -276,7 +276,7 @@
       r.readings && r.readings.length ? h('details', null, h('summary', null, T('dpReadings')), h('div', { class: 'tw' }, h('table', { class: 'stmt' },
         h('thead', null, h('tr', null, th(T('rdAutoNo')), th(T('rdMachineNo')), th(T('rdCounter')), th(T('rdPrev'), 1), th(T('rdCurrent'), 1), th(T('rdDiff'), 1))),
         h('tbody', null, r.readings.map((l) => h('tr', null, td(String(l.reading_no), 'ref'), td(String(l.machine_no), 'ref'), td(String(l.counter_no), 'ref'), td(volNum(l.prev_ml, 3), 'num'), td(volNum(l.curr_ml, 3), 'num'), td(lt(l.quantity_ml), 'num'))))))) : null,
-      h('div', { class: 'row' }, h('button', { class: 'btn gold-btn', type: 'button', onclick: () => print(false) }, T('print')), h('button', { class: 'btn ghost', type: 'button', onclick: () => print(true) }, T('dpPrintCredit')),
+      h('div', { class: 'row' }, h('button', { class: 'btn gold-btn', type: 'button', onclick: () => print(false) }, '⎙ ', T('printPdf')), h('button', { class: 'btn ghost', type: 'button', onclick: () => print(true) }, T('dpPrintCredit')),
         !r.voided_at && cd('sale.void') ? h('button', { class: 'btn danger', type: 'button', onclick: undo }, T('dpVoid')) : null)));
     m.classList.add('wide'); F.fitTables(m);
   }
@@ -298,9 +298,9 @@
       last = await api('GET', sp(`/postings?from=${from.value}&to=${to.value}${fu.value ? '&fuel_id=' + fu.value : ''}${st.value ? '&status=' + st.value : ''}`));
       out.replaceChildren(last.rows.length ? tbl(false) : h('p', { class: 'muted' }, T('noData'))); F.fitTables(out);
     });
-    const print = async () => { if (!last || !last.rows.length) return; await brand(); printA4(`${T('dpArchive')} ${from.value}_${to.value}`, T('dpArchive'), `${dmy(from.value)} → ${dmy(to.value)}`, tbl(true)); };
+    const print = async () => { if (!last || !last.rows.length) return; await brand(); printA4(`${T('dpArchive')} ${from.value}_${to.value}`, T('dpArchive'), F.period(from.value, to.value, dmy), tbl(true)); };
     box.append(sec(T('dpArchive'), h('div', { class: 'row' }, field(T('from'), from), field(T('toDate'), to), field(T('fuel'), fu), field(T('status'), st),
-      h('button', { class: 'btn', type: 'button', onclick: run }, T('rdShow')), h('button', { class: 'btn ghost', type: 'button', onclick: print }, T('print'))), out));
+      h('button', { class: 'btn', type: 'button', onclick: run }, T('rdShow')), h('button', { class: 'btn gold-btn', type: 'button', onclick: print }, '⎙ ', T('printPdf'))), out));
     await run();
   }
 })();

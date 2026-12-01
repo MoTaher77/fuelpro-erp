@@ -151,7 +151,7 @@
     q.addEventListener('input', () => { S.atQ = q.value; draw(); });
     box.append(sec(T('chart'), h('div', { class: 'row' }, field(T('asOf'), to), field(T('search'), q), h('label', { class: 'chk' }, zero, ' ', T('hideZero')),
       h('button', { class: 'btn', onclick: run }, T('run')), h('button', { class: 'btn ghost sm', onclick: () => { for (const a of rows) if (a.is_group) open.add(a.id); draw(); } }, T('expandAll')),
-      h('button', { class: 'btn ghost sm', onclick: () => { open.clear(); for (const a of rows) if (!a.parent_id) open.add(a.id); draw(); } }, T('collapseAll')), h('button', { class: 'btn ghost sm', onclick: () => printNode(T('chart'), out) }, T('print'))), out));
+      h('button', { class: 'btn ghost sm', onclick: () => { open.clear(); for (const a of rows) if (!a.parent_id) open.add(a.id); draw(); } }, T('collapseAll')), h('button', { class: 'btn gold-btn', onclick: () => printNode(T('chart'), out) }, '⎙ ', T('printPdf'))), out));
     await run();
     if (cd('account.edit')) {
       const groups = rows.filter(a => a.is_group);
@@ -913,10 +913,11 @@
     const L = (ml) => volNum(ml, 0), pctBp = (bp) => (bp / 100).toFixed(2) + '%';
     const tankTbl = (t, forPrint) => h('div', { class: forPrint ? 'tw-print' : 'tw' }, h('table', { class: 'stmt' },
       h('thead', null, h('tr', null, [T('month'), T('openingQty'), T('received'), T('soldQty'), T('shortage'), T('surplus'), T('lossPct'), T('lossValue'), T('closingQty')].map((x, i) => h('th', { class: i ? 'num' : '' }, x)))),
-      h('tbody', null, t.months.map(m => h('tr', { class: m.over_tolerance ? 'over' : '' }, h('td', null, h('b', null, m.month)), h('td', { class: 'num' }, L(m.opening_ml)), h('td', { class: 'num' }, L(m.received_ml)), h('td', { class: 'num' }, L(m.sold_ml)),
+      h('tbody', null, t.months.map(m => h('tr', { class: m.over_tolerance ? 'over' : '' }, h('td', null, h('b', null, forPrint ? m.month : F.dtf({ month: 'long', year: 'numeric' }).format(new Date(m.month + '-15T12:00:00Z')))), h('td', { class: 'num' }, L(m.opening_ml)), h('td', { class: 'num' }, L(m.received_ml)), h('td', { class: 'num' }, L(m.sold_ml)),
         h('td', { class: 'num' + (m.shortage_ml ? ' neg' : '') }, m.shortage_ml ? L(m.shortage_ml) : ''), h('td', { class: 'num pos' }, m.surplus_ml ? L(m.surplus_ml) : ''),
         h('td', { class: 'num' + (m.over_tolerance ? ' neg' : '') }, m.sold_ml ? pctBp(m.loss_bp) : ''), h('td', { class: 'num' }, m.loss_value ? nf(m.loss_value) : ''), h('td', { class: 'num bal' }, L(m.closing_ml))))),
-      h('tfoot', null, h('tr', null, h('td', { colspan: 2 }, T('total')), h('td', { class: 'num' }, L(t.totals.received_ml)), h('td', { class: 'num' }, L(t.totals.sold_ml)), h('td', { class: 'num', colspan: 2 }, L(-t.totals.counted_ml)),
+      h('tfoot', null, h('tr', null, h('td', { colspan: 2 }, T('total')), h('td', { class: 'num' }, L(t.totals.received_ml)), h('td', { class: 'num' }, L(t.totals.sold_ml)), (() => { const sh = t.months.reduce((s, m) => s + (m.shortage_ml || 0), 0), su = t.months.reduce((s, m) => s + (m.surplus_ml || 0), 0);   // each total under its own column
+          return [h('td', { class: 'num' + (sh ? ' neg' : '') }, sh ? L(sh) : ''), h('td', { class: 'num pos' }, su ? L(su) : '')]; })(),
         h('td', { class: 'num' }, pctBp(t.totals.loss_bp)), h('td', { class: 'num' }, nf(t.totals.loss_value)), h('td', { class: 'num' }, L(t.level_ml))))));
     const oldTbl = (rows) => rows.length ? h('div', { class: 'tw' }, h('table', { class: 'stmt' },
       h('thead', null, h('tr', null, [T('month'), T('oldValue'), T('fpValue'), T('diffCol')].map((x, i) => h('th', { class: i ? 'num' : '' }, x)))),
@@ -995,7 +996,7 @@
     });
     const exp = h('button', { class: 'btn ghost sm', onclick: () => last && csv(`meters-${last.from}_${last.to}.csv`, ['date', 'pump', 'fuel', 'open_l', 'close_l', 'qty_l', 'cash', 'credit', 'total'],
       last.days.flatMap(d => d.pumps.map(p => [d.date, p.pump_name, p.fuel_name, p.open_ml / 1000, p.close_ml / 1000, p.qty_ml / 1000, (p.cash / 10 ** dec()).toFixed(dec()), (p.credit / 10 ** dec()).toFixed(dec()), (p.amount / 10 ** dec()).toFixed(dec())]))) }, 'CSV');
-    main.append(sec(T('mtr'), h('p', { class: 'hint' }, T('mtrHelp')), h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), h('button', { class: 'btn', onclick: run }, T('run')), exp, h('button', { class: 'btn ghost sm', onclick: () => printNode(T('mtr'), out) }, T('print')))), out);
+    main.append(sec(T('mtr'), h('p', { class: 'hint' }, T('mtrHelp')), h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), h('button', { class: 'btn', onclick: run }, T('run')), exp, h('button', { class: 'btn gold-btn', onclick: () => printNode(T('mtr'), out) }, '⎙ ', T('printPdf')))), out);
     await run();
   };
 })();

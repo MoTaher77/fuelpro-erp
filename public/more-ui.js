@@ -113,7 +113,7 @@
     const run = guard(async () => { S.bxFrom = from.value; S.bxTo = to.value; r = await api('GET', sp(`/reports/boxes?from=${from.value}&to=${to.value}`));
       const cashT = r.boxes.filter(b => b.kind !== 'bank' && !b.currency).reduce((s, b) => s + b.closing, 0), bankT = r.boxes.filter(b => b.kind === 'bank' && !b.currency).reduce((s, b) => s + b.closing, 0);
       out.replaceChildren(h('div', { class: 'xtiles' }, tile(T('openingBal'), nf(r.totals.opening)), tile(T('moneyIn'), nf(r.totals.debit)), tile(T('moneyOut'), nf(r.totals.credit)), tile(T('closingBal'), nf(r.totals.closing), 'gold')),
-        h('p', { class: 'hint' }, T('boxKindCash'), ': ', h('b', null, nf(cashT)), ' · ', T('boxKindBank'), ': ', h('b', null, nf(bankT)), ' · ', r.boxes.filter(b => b.fc).map(b => `${b.name_ar}: ${nf0(b.fc.closing)} ${b.currency}`).join(' · ')), tbl(false)); });
+        h('p', { class: 'hint' }, T('boxKindCash'), ': ', h('b', null, nf(cashT)), ' · ', T('boxKindBank'), ': ', h('b', null, nf(bankT)), ...r.boxes.filter(b => b.fc).map(b => ` · ${b.name_ar}: ${nf0(b.fc.closing)} ${b.currency}`)), tbl(false)); });   // no trailing «·» when there is no foreign-currency box
     const doPrint = async () => { if (!r) return; await brand(); F.printDoc(`${T('boxesReport')} ${r.from}_${r.to}`, h('div', { class: 'a4 xdoc' }, F.letterhead(T('boxesReport'), slash(r.from) + ' — ' + slash(r.to)), tbl(true), signs('cashierSig', 'accountantSig', 'managerSig'), foot())); };
     /* the boxes report as an A4 PDF for WhatsApp (0.25): cash and bank boxes, negative closing balances in red */
     const boxPdf = () => {
@@ -149,13 +149,13 @@
       const pick = (arr) => arr.filter((_, i) => keep[i]);
       return grid(cols.filter(Boolean),
         list.map((c, i) => pick([String(i + 1), h('span', { class: 'ltr-num' }, c.ref || ''), h('b', null, c.name), h('span', { class: 'ltr-num' }, c.phone || ''), h('b', null, nf(c.balance)), c.credit_limit ? nf(c.credit_limit) : '—',
-          c.last_debit ? slash(c.last_debit) : '', c.last_credit ? slash(c.last_credit) : h('span', { class: 'bad' }, T('neverPaid')), c.last_credit_amount ? nf(c.last_credit_amount) : '',
+          c.last_debit ? (forPrint ? slash(c.last_debit) : F.fdate(c.last_debit)) : '', c.last_credit ? (forPrint ? slash(c.last_credit) : F.fdate(c.last_credit)) : h('span', { class: 'bad' }, T('neverPaid')),   /* paper: DD/MM, screen: the reader's date format */ c.last_credit_amount ? nf(c.last_credit_amount) : '',
           h('span', { class: 'nb ' + c.band }, c.days_since_payment ?? '—'), h('div', { class: 'nowrap' }, h('button', { class: 'btn ghost sm nowrap', onclick: () => goCust(c.id) }, T('stmtShort')),
             c.balance > 0 && F.waDialog ? h('button', { class: 'btn ghost sm wa-mini', title: T('waRemind'), 'aria-label': T('waRemind'), onclick: () => F.waDialog(c.phone, waReminder(c)) }, F.waIcon()) : null)])),
         [span(3 + (ph ? 1 : 0), T('total') + ' (' + list.length + ')'), nf(list.reduce((s, c) => s + c.balance, 0)), ...Array(4 + (lim ? 1 : 0) + (forPrint ? 0 : 1)).fill('')], forPrint, (i) => list[i].over_limit ? 'over' : '');
     };
     const draw = () => { S.colQ = q.value; S.colOver = ov.checked; out.replaceChildren(
-      h('div', { class: 'xtiles' }, tile(T('totalOwed'), nf(r.total), 'gold'), tile(T('band1'), nf(r.bands.b1)), tile(T('band2'), nf(r.bands.b2)), tile(T('band3'), nf(r.bands.b3)), tile(T('band4'), nf(r.bands.b4), 'red'), tile(T('overLimit'), String(r.over_limit))), tbl(false)); };
+      h('div', { class: 'xtiles' }, tile(T('totalOwed'), nf(r.total), 'gold'), tile(T('band1'), nf(r.bands.b1)), tile(T('band2'), nf(r.bands.b2)), tile(T('band3'), nf(r.bands.b3)), tile(T('band4'), nf(r.bands.b4), r.bands.b4 ? 'red' : ''), tile(T('overLimit'), String(r.over_limit))), tbl(false)); };
     const run = guard(async () => { S.colDays = +dd.value || 0; r = await api('GET', sp('/reports/collections?days=' + (+dd.value || 0))); draw(); });
     q.addEventListener('input', () => r && draw()); ov.onchange = () => r && draw();
     /* reminders queue: every customer of the current list who owes money, one tap each, ticked once opened today */

@@ -171,7 +171,9 @@ window.FPFMT = (function () {
   const field = (label, input) => { if (input && input.tagName && !input.id) input.id = 'fld-' + (++fieldSeq); return h('div', null, h('label', { for: input.id }, label), input); };
   const sel = (id, opts, cur) => h('select', { id }, opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(cur) }, l)));
   const toast = (m, kind) => { const t = document.getElementById('toast'); t.replaceChildren(h('span', { class: kind || '' }, m)); t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 4500); };
-  const table = (heads, rows) => h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, heads.map(x => h('th', null, x)))), h('tbody', null, rows.map(r => h('tr', null, r.map(c => h('td', null, c)))))));
+  /* an empty table says so inside its frame, instead of a lone header row */
+  const table = (heads, rows) => h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, heads.map(x => h('th', null, x)))),
+    h('tbody', null, rows.length ? rows.map(r => h('tr', null, r.map(c => h('td', null, c)))) : h('tr', { class: 'empty-row' }, h('td', { colspan: heads.length, class: 'muted' }, T('noData'))))));
   const stat = (k, v) => h('div', { class: 'stat' }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v));
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* numbers roll up to their value (integers in minor units / ml, so no float drift in what is finally shown) */
@@ -515,7 +517,7 @@ window.FPFMT = (function () {
     return h('div', { class: 'tankbox' },
       h('div', { class: 'tankviz' + (dsl ? ' dsl' : '') + (low ? ' low' : ''), role: 'img', 'aria-label': `${t.name} ${pct}%` }, h('div', { class: 'liquid', 'data-h': Math.min(100, pct) }), h('div', { class: 'shine' }), h('div', { class: 'pct' }, h('b', null, nfmt(0).format(pct) + '%'))),
       h('b', null, t.name), h('div', { class: 'muted' }, t.fuel_name, ' · ', vol(t.level_ml, 0)), h('div', { class: 'muted' }, T('of'), ' ', vol(t.capacity_ml, 0)),
-      t.days_left != null ? h('div', { class: 'muted' }, T('daysLeft', { n: nfmt(1).format(t.days_left) })) : null, low ? h('span', { class: 'low-pill' }, T('low')) : null);
+      t.days_left != null ? h('div', { class: 'muted' }, T('daysLeft', { n: nfmt(0).format(Math.floor(t.days_left)) })) : null, low ? h('span', { class: 'low-pill' }, T('low')) : null);
   };
   const refresh = async () => { await loadBase(); render(); };
 
@@ -581,7 +583,7 @@ window.FPFMT = (function () {
       const sups = cd('supplier.manage', 'supplier.pay', 'report.read') ? await api('GET', sp('/suppliers')) : []; const dSup = sel('dSupId', [['', '—'], ...sups.map(x => [x.id, x.name])]);
       const gT = tankSel('gTank'), gL = h('input', { id: 'gLevel', inputmode: 'decimal' }), gN = h('input', { id: 'gNote' });
       const dels = await api('GET', sp('/deliveries?limit=15'));
-      main.append(sec(T('tanks'), table([T('tank'), T('fuel'), T('level', { u: uLbl() }), T('capacity', { u: uLbl() })], S.tanks.map(t => [t.name, t.fuel_name, volNum(t.level_ml, 1), volNum(t.capacity_ml, 0)]))),
+      main.append(sec(T('tanks'), table([T('tank'), T('fuel'), T('level', { u: uLbl() }), T('capacity', { u: uLbl() })], S.tanks.map(t => [t.name, t.fuel_name, volNum(t.level_ml, 2), volNum(t.capacity_ml, 0)]))),
         S.tanks.length && cd('delivery.create', 'adjust.create') ? h('div', { class: 'grid2' },
           h('form', { class: 'card', autocomplete: 'off', onsubmit: guard(async (e) => { e.preventDefault(); const b = { tank_id: +dT.value, quantity_ml: num(dQ.value, volMl), cost_e4: num(dC.value, priceE4), pay_type: dP.value, ...(dSup.value ? { supplier_id: +dSup.value } : { supplier: dS.value || undefined }) }; if (dV.value.trim()) b.vat = num(dV.value, (v) => parseDec(v, dec())); await api('POST', sp('/deliveries'), b); toast(T('saved')); await refresh(); }) },
             h('h2', null, T('delivery')), h('div', { class: 'grid' }, field(T('tank'), dT), field(T('qty') + ` (${uLbl()})`, dQ), field(T('costU', { u: uLbl() }), dC), S.st.vat_bp > 0 && field(T('vatPart'), dV), field(T('payType'), dP), sups.length ? field(T('supp'), dSup) : field(T('supplier'), dS)), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save')))),
@@ -607,7 +609,7 @@ window.FPFMT = (function () {
       const stm = '';   // the old inline statement is shown by F_STMT now ('' appends nothing; null used to print «null»)
       main.append(S.customers.length && window.FP.partyList ? window.FP.partyList('customer', S.customers, (id) => { S.stmt = id; render(); }) : sec(T('cust'), h('p', { class: 'muted' }, T('noData'))),
         stm && sec(T('stmt') + ': ' + stm.customer.name, table([T('date'), T('desc'), T('debit'), T('creditCol'), T('balance'), ''], stm.entries.map(e => [fdate(e.date), e.kind === 'opening' ? T('openingBal') : e.kind === 'sale' ? T('saleRow', { f: e.fuel_name, q: vol(e.quantity_ml) }) : e.kind === 'journal' ? T('src.' + e.source) + (e.ref_no ? ' ' + e.ref_no : '') + (e.note ? ' — ' + e.note : '') : T('payRow') + (e.note ? ' — ' + e.note : ''), e.debit ? money(e.debit) : '', e.credit ? money(e.credit) : '',
-          e.voided ? h('span', { class: 'muted' }, T('voided')) : h('b', null, money(e.balance)), e.kind === 'payment' && !e.voided && cd('payment.void') ? voidBtn(() => `/payments/${e.id}/void`) : ''])), h('div', { class: 'row' }, h('b', null, T('totalDue'), ': ', money(stm.balance)), h('button', { class: 'btn ghost sm', onclick: (ev) => printNode(T('stmt') + ': ' + stm.customer.name, ev.target.closest('section')) }, T('print')), h('button', { class: 'btn ghost sm', onclick: () => { S.stmt = null; render(); } }, T('close')))),
+          e.voided ? h('span', { class: 'muted' }, T('voided')) : h('b', null, money(e.balance)), e.kind === 'payment' && !e.voided && cd('payment.void') ? voidBtn(() => `/payments/${e.id}/void`) : ''])), h('div', { class: 'row' }, h('b', null, T('totalDue'), ': ', money(stm.balance)), h('button', { class: 'btn gold-btn', onclick: (ev) => printNode(T('stmt') + ': ' + stm.customer.name, ev.target.closest('section')) }, '⎙ ', T('printPdf')), h('button', { class: 'btn ghost sm', onclick: () => { S.stmt = null; render(); } }, T('close')))),
         h('div', { class: 'grid2' }, h('form', { class: 'card', autocomplete: 'off', onsubmit: guard(async (e) => { e.preventDefault(); await api('POST', sp('/customers'), { name: nm.value, phone: ph.value || undefined, ...(cl.value.trim() ? { credit_limit: num(cl.value, (v) => parseDec(v, dec())) } : {}), terms_days: +ct.value || 0, ...(co.value.trim() ? { opening_balance: num(co.value, (v) => parseDec(v, dec())) } : {}) }); await refresh(); }) }, h('h2', null, T('addCust')), h('div', { class: 'grid' }, field(T('name'), nm), field(T('phone'), ph), cd('customer.edit') && field(T('creditLimit'), cl), field(T('termsDays'), ct), cd('customer.edit') && field(T('openingBal'), co)), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('add')))),
           S.customers.length ? h('form', { class: 'card', autocomplete: 'off', onsubmit: guard(async (e) => { e.preventDefault(); if (!pc.value) throw new Error(T('pickCustomer')); await api('POST', sp('/payments'), { customer_id: +pc.value, amount: num(pa.value, (v) => parseDec(v, dec())), method: pm.value }); toast(T('saved')); await refresh(); }) }, h('h2', null, T('pay')), h('div', { class: 'grid' }, field(T('customer'), pc), field(T('amount'), pa), field(T('method'), pm)), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save')))) : null));
     },
@@ -624,7 +626,7 @@ window.FPFMT = (function () {
       const fixed = (v) => (v / Math.pow(10, dec())).toFixed(dec());
       const expSales = guard(async () => { const r = await api('GET', sp(`/sales/export?from=${from.value}&to=${to.value}`)); csv(`sales-${from.value}_${to.value}.csv`, ['id', 'date', 'pump', 'fuel', 'quantity_ml', 'price_e4_per_litre', 'net', 'vat', 'gross', 'type', 'customer'], r.map(x => [x.id, x.business_date, x.pump_name, x.fuel_name, x.quantity_ml, x.price_e4, fixed(x.net), fixed(x.vat), fixed(x.gross), x.pay_type, x.customer_name || ''])); });
       const expExp = guard(async () => { const r = (await api('GET', sp(`/expenses?from=${from.value}&to=${to.value}&limit=200`))).filter(x => !x.voided_at); csv(`expenses-${from.value}_${to.value}.csv`, ['id', 'date', 'category', 'note', 'gross', 'vat'], r.map(x => [x.id, x.business_date, x.category, x.note || '', fixed(x.gross), fixed(x.vat)])); });
-      main.append(sec(null, h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), h('button', { class: 'btn', type: 'button', onclick: run }, T('run')), h('span', { class: 'muted small' }, T('exportH')), h('button', { class: 'btn ghost sm', type: 'button', onclick: expSales }, T('csvSales')), h('button', { class: 'btn ghost sm', type: 'button', onclick: expExp }, T('csvExp')), h('button', { class: 'btn ghost sm', type: 'button', onclick: () => printNode(T('rep') + ' ' + from.value + ' → ' + to.value, out) }, T('print')))), out); await run();
+      main.append(sec(null, h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), h('button', { class: 'btn', type: 'button', onclick: run }, T('run')), h('span', { class: 'muted small' }, T('exportH')), h('button', { class: 'btn ghost sm', type: 'button', onclick: expSales }, T('csvSales')), h('button', { class: 'btn ghost sm', type: 'button', onclick: expExp }, T('csvExp')), h('button', { class: 'btn gold-btn', type: 'button', onclick: () => printNode(T('rep') + ' ' + period(from.value, to.value), out) }, '⎙ ', T('printPdf')))), out); await run();
     },
     async setup(main) {
       const canCfg = cd('config.edit'), owner = cd('users.manage'), u = uLbl();
@@ -655,7 +657,7 @@ window.FPFMT = (function () {
       const describe = (x) => { let d = {}; try { d = JSON.parse(x.detail || '{}'); } catch {} const parts = [];
         if (x.action.startsWith('m7.')) {
           if (d.book || d.ref) parts.push([d.book, d.ref].filter(Boolean).join(' ')); if (d.doc_date) parts.push(fdate(d.doc_date)); if (d.amount != null) parts.push(money(d.amount));
-          if (d.title) parts.push(d.title); if (d.from || d.to) parts.push((d.from ? fdate(d.from) : '') + ' → ' + (d.to ? fdate(d.to) : '')); if (d.text) parts.push(d.text); if (d.memo) parts.push(d.memo);
+          if (d.title) parts.push(d.title); if (d.from || d.to) parts.push(d.from && d.to ? period(d.from, d.to) : (d.from ? fdate(d.from) : '') + (d.to ? fdate(d.to) : '')); if (d.text) parts.push(d.text); if (d.memo) parts.push(d.memo);
           if (d.lines && d.lines.length) parts.push(d.lines.length + ' ' + T('auLines'));
           if (parts.length) return parts.join(' · '); delete d.k; }
         for (const [k, v] of Object.entries(d)) parts.push(`${auKey(k)}: ${auVal(k, v)}`);
@@ -699,7 +701,7 @@ window.FPFMT = (function () {
       for (let dr = 0; dr < (c.rowSpan || 1); dr++) for (let dc = 0; dc < (c.colSpan || 1); dc++) { (taken[ri + dr] ||= [])[ci + dc] = true; } ci += c.colSpan || 1; } }); }
     const cellsAt = (r) => [...r.cells].map(c => [pos.get(c), c]);
     const ncol = Math.max(...[...pos.entries()].map(([c, i]) => i + (c.colSpan || 1))); if (ncol < 2) return;
-    const stats = Array.from({ length: ncol }, () => ({ n: 0, num: 0, tight: 0, act: 0, len: 0, max: 0 }));
+    const stats = Array.from({ length: ncol }, () => ({ n: 0, num: 0, tight: 0, act: 0, len: 0, max: 0, date: 0 }));
     for (const r of rows) {
       if (r.parentElement && r.parentElement.tagName === 'THEAD') continue;
       for (const [i, c] of cellsAt(r)) {
@@ -708,7 +710,7 @@ window.FPFMT = (function () {
         if (c.querySelector('button,a.btn,select,input')) { if (!txt || c.querySelectorAll('button,a.btn').length) { st.act++; st.n++; } continue; }
         if (!txt || txt === '—' || txt === '-') continue;
         st.n++; st.len += txt.length; st.max = Math.max(st.max, txt.length);
-        if (RE_NUM.test(txt)) st.num++; else if (RE_DATE.test(txt) || (!/\s/.test(txt) && txt.length <= 14)) st.tight++;
+        if (RE_NUM.test(txt)) st.num++; else if (RE_DATE.test(txt) || (!/\s/.test(txt) && txt.length <= 14)) { st.tight++; if (RE_DATE.test(txt)) st.date++; }
       }
     }
     const kind = stats.map(st => !st.n ? 'tight' : st.act / st.n >= .6 ? 'act' : st.num / st.n >= .8 ? 'num' : (st.num + st.tight) / st.n >= .8 && st.max <= 24 ? 'tight' : (st.len / st.n > 28 || st.max > 60) ? 'wide' : 'text');
@@ -718,7 +720,8 @@ window.FPFMT = (function () {
     if ((nnum >= 6 && ncol >= 8) || ncol >= 11) t.dataset.wide = '1'; else delete t.dataset.wide;
     for (const r of rows) for (const [i, c] of cellsAt(r)) {
       if ((c.colSpan || 1) > 1) continue;
-      c.classList.remove('f-num', 'f-tight', 'f-act', 'f-wide', 'f-text'); c.classList.add('f-' + kind[i]);
+      c.classList.remove('f-num', 'f-tight', 'f-act', 'f-wide', 'f-text', 'f-date'); c.classList.add('f-' + kind[i]);
+      if (kind[i] === 'tight' && stats[i].date / (stats[i].n || 1) >= .8) c.classList.add('f-date');   // a date never breaks over two lines
       if (kind[i] === 'num' && c.tagName === 'TD') c.classList.add('num');
       if (kind[i] === 'num' && c.tagName === 'TH') c.classList.add('num');
     }
@@ -908,6 +911,8 @@ window.FPFMT = (function () {
   const memoText = (m) => { const t = String(m ?? '').trim(), k = 'cat.' + t; if (D[k]) return T(k);
     return t.replace(/^Void:\s*/, () => (window.FP_I18N && window.FP_I18N['p2.void'] ? T('p2.void') : 'VOID') + ': ');   // «Void: reason» written by the server when a document is voided
   };
-  window.FP = { h, T, D, P, S, api, paperCheck, sp, guard, toast, field, sel, table, stat, sec, modal, askReason, voidBtn, refresh, render, loadBase, cd, money, vol, volNum, volMl, parseDec, dec, memoText,
+  /** A date range as words: «من … إلى …» (an arrow would point backwards in Arabic); `f` formats each date (default: the screen's date format). */
+  const period = (from, to, f = fdate) => `${T('from')} ${f(from)} ${T('to')} ${f(to)}`;
+  window.FP = { h, T, D, P, S, api, paperCheck, period, sp, guard, toast, field, sel, table, stat, sec, modal, askReason, voidBtn, refresh, render, loadBase, cd, money, vol, volNum, volMl, parseDec, dec, memoText,
     fdate, fdt, ftime, todayIso, num, volFree: (ml) => priceFree(ml), priceShow, priceE4, uLbl, nfmt, dtf, csv, printNode, fitTables, icon, VIEWS, boot, countUp, statN, tankViz, animateIn };
 })();

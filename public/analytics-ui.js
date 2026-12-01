@@ -33,10 +33,17 @@
     return up ? `M${x},${bot}V${top + r}Q${x},${top} ${x + r},${top}H${x + w - r}Q${x + w},${top} ${x + w},${top + r}V${bot}Z`
       : `M${x},${top}V${bot - r}Q${x},${bot} ${x + r},${bot}H${x + w - r}Q${x + w},${bot} ${x + w},${bot - r}V${top}Z`; };
 
+  /* the charts are drawn on a 640-wide canvas that shrinks with the card: the text is scaled back up so it stays readable
+     (capped, so labels do not run into each other on a phone) */
+  const keepText = (svg, W) => { if (typeof ResizeObserver !== 'function') return svg;
+    new ResizeObserver(() => { if (svg.clientWidth) svg.style.setProperty('--k', String(Math.min(W / svg.clientWidth, 1.8))); }).observe(svg); return svg; };
+  const noData = () => h('p', { class: 'muted an-empty' }, T('noData'));
+
   /* vertical columns, one axis; optional comparison line (same measure, e.g. last year) */
   function columns(items, { value, label, tip, color, line, lineTip, labelEvery = 1, signed }) {
     const W = 640, H = 230, L = 46, R = 8, Tp = 12, B = 26, iw = W - L - R, ih = H - Tp - B;
     const vals = items.map(value), lv = line ? items.map(line) : [];
+    if (!vals.some(Boolean) && !lv.some(Boolean)) return noData();   // an axis of 0, 0, 1, 1 says nothing
     const max = niceMax(Math.max(0, ...vals, ...lv)), min = signed && vals.some(v => v < 0) ? -niceMax(Math.max(...vals.map(v => -v))) : 0;
     const y = (v) => Tp + ih * (max - v) / ((max - min) || 1), y0 = y(0);
     const step = iw / Math.max(items.length, 1), bw = Math.max(Math.min(step - 2, 28), 1.5);
@@ -49,7 +56,7 @@
       svg.append(g);
       if (i % labelEvery === 0) svg.append(s('text', { class: 'axis', x: L + i * step + step / 2, y: H - 8, 'text-anchor': 'middle' }, label(it))); });
     if (line && lv.some(Boolean)) svg.append(s('polyline', { points: items.map((it, i) => `${L + i * step + step / 2},${y(lv[i])}`).join(' '), fill: 'none', stroke: 'var(--viz-ly)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'pointer-events': 'none' }));
-    return svg;
+    return keepText(svg, W);
   }
   /* horizontal bars with direct labels */
   function hbars(items, { value, label, color, tip, text }) {
@@ -60,7 +67,7 @@
       g.append(s('rect', { class: 'hit', x: 0, y, width: W, height: rowH }), s('text', { class: 'lbl', x: L - 8, y: y + 18, 'text-anchor': 'end' }, (l => l.length > 28 ? l.slice(0, 27) + '…' : l)(String(label(it)))));
       if (w) g.append(s('path', { class: 'bar', d: `M${L},${y + 5}H${L + w - 4}Q${L + w},${y + 5} ${L + w},${y + 9}V${y + 21}Q${L + w},${y + 25} ${L + w - 4},${y + 25}H${L}Z`, fill: typeof color === 'function' ? color(it, i) : color }));
       g.append(s('text', { class: 'lbl m', x: L + w + 6, y: y + 18 }, text(it))); svg.append(g); });
-    return svg;
+    return keepText(svg, W);
   }
   /* one stacked bar (parts of a whole), 2px surface gaps, legend below */
   function stack(parts) {
@@ -69,7 +76,7 @@
     parts.filter(p => p.value > 0).forEach((p, i, arr) => { const w = W * p.value / tot; const last = i === arr.length - 1;
       svg.append(s('g', { class: 'col', tabindex: 0, 'data-tip': p.tip }, s('rect', { class: 'bar', x: x + (i ? 1 : 0), y: 4, width: Math.max(w - (i ? 1 : 0) - (last ? 0 : 1), 1), height: H - 8, rx: (i === 0 || last) ? 4 : 0, fill: p.color })));
       x += w; });
-    return svg;
+    return keepText(svg, W);
   }
   const delta = (cur, base, label) => { if (!base) return h('small', null, label + ': —'); const d = (cur - base) * 100 / Math.abs(base);
     return h('small', { class: d >= 0 ? 'up' : 'down' }, (d >= 0 ? '▲ ' : '▼ ') + Math.abs(d).toFixed(1) + '% ' + label); };
@@ -118,7 +125,7 @@
 
       const PC = { cash: 'var(--viz-1)', credit: 'var(--viz-2)' }, payTot = r.pay_mix.reduce((t, p) => t + p.amount, 0);
       const payName = (k) => T(k);
-      const payCard = card(T('anPayMix'), null, stack(r.pay_mix.map(p => ({ value: p.amount, color: PC[p.pay_type] || 'var(--viz-3)', tip: `${payName(p.pay_type)}\n${nf0(p.amount)} · ${pct(p.amount, payTot)}\n${num(p.n)} ${T('anSales')}` }))),
+      const payCard = !r.pay_mix.length ? card(T('anPayMix'), null, noData()) : card(T('anPayMix'), null, stack(r.pay_mix.map(p => ({ value: p.amount, color: PC[p.pay_type] || 'var(--viz-3)', tip: `${payName(p.pay_type)}\n${nf0(p.amount)} · ${pct(p.amount, payTot)}\n${num(p.n)} ${T('anSales')}` }))),
         legend(r.pay_mix.map(p => [`${payName(p.pay_type)} ${pct(p.amount, payTot)}`, PC[p.pay_type] || 'var(--viz-3)'])));
 
       const A = [['current', T('anNotDue')], ['d30', '1–30'], ['d60', '31–60'], ['d90', '61–90'], ['over90', '90+']];
@@ -136,12 +143,12 @@
       const pumpCard = card(T('anPumps'), null, hbars(r.pumps.slice(0, 12), { value: p => p.litres_ml, label: p => p.name, color: p => FC[Math.max(r.fuels.findIndex(f => f.fuel_id === p.fuel_id), 0) % 3], text: p => lit(p.litres_ml),
         tip: p => `${p.name}\n${T('anLitres')}: ${lit(p.litres_ml)}\n${T('anRevenue')}: ${nf0(p.revenue)}` }), legend(r.fuels.map((f, i) => [f.name, FC[i % 3]])));
 
-      out.replaceChildren(h('p', { class: 'hint' }, `${r.station.name} · ${r.from} → ${r.to} (${r.days} ${T('anDays')}) · ${T('anVsPrev')}: ${r.previous.from} → ${r.previous.to}`),
+      out.replaceChildren(h('p', { class: 'hint' }, `${r.station.name} · ${F.period(r.from, r.to)} (${r.days} ${T('anDays')}) · ${T('anVsPrev')}: ${F.period(r.previous.from, r.previous.to)}`),
         kpis, trendCard, h('div', { class: 'an-grid' }, fuelCard, coverCard), yearsCard || '', h('div', { class: 'an-grid' }, wdCard, payCard), h('div', { class: 'an-grid' }, ageCard, pumpCard), custCard);
     };
     const num = (v) => FPFMT.nf('en-US').format(v || 0);
     main.append(sec(T('ana'), h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), h('button', { class: 'btn', onclick: run }, T('run')),
-      h('button', { class: 'btn gold-btn', onclick: () => r && printNode(T('ana') + ' ' + r.from + '_' + r.to, out) }, '⎙ ', T('print'))),
+      h('button', { class: 'btn gold-btn', onclick: () => r && printNode(T('ana') + ' ' + r.from + '_' + r.to, out) }, '⎙ ', T('printPdf'))),
       h('div', { class: 'presets' }, preset(T('anThisMonth'), today.slice(0, 8) + '01', today), preset(T('anPrevMonth'), pm + '-01', pmEnd),
         preset(T('anThisYear'), y + '-01-01', today), preset(T('an12m'), shiftDays(today, -364), today))), out);
     await run();

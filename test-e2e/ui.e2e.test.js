@@ -182,7 +182,7 @@ test('staff & payroll screen: add an employee, give an advance, post the month, 
   await page.waitForSelector('main#main #mvAmt');
   await page.fill('#mvAmt', '50000'); await page.selectOption('#mvMethod', 'bank');
   await page.evaluate(() => document.getElementById('mvAmt').closest('form').requestSubmit());
-  await page.waitForFunction(() => document.querySelectorAll('main table tbody tr').length > 0, null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelectorAll('main table tbody tr:not(.empty-row)').length > 0, null, { timeout: 15000 });   // a real row, not «no data»
   /* the month: only the new employee is changed by this test; post the draft as proposed */
   await page.evaluate(() => { const m = document.getElementById('main'); if (m) m.id = 'old-main'; window.FP.S.empTab = 'run'; window.FP.render(); });
   await page.waitForSelector('main#main form button[type=submit]', { timeout: 15000 }).catch(() => {});

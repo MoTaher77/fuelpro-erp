@@ -72,7 +72,7 @@
           h('button', { class: 'btn gold-btn sm', onclick: finalize }, T('finalizeRec')),
           h('button', { class: 'btn danger sm', onclick: guard(async () => { if (!confirm(T('deleteRecQ'))) return; await api('DELETE', sp('/bank-recs/' + id)); S.bankRec = null; render(); }) }, T('delete'))] : null,
         !draft && cd('bank.reconcile') ? h('button', { class: 'btn ghost sm', onclick: guard(async () => { await api('POST', sp(`/bank-recs/${id}/reopen`)); render(); }) }, T('reopenRec')) : null,
-        h('button', { class: 'btn ghost sm', onclick: () => printNode(`${T('bank')} ${ac.code} ${r.statement_date}`, h('div', null, sumBox.cloneNode(true), out.cloneNode(true))) }, '⎙ ', T('print'))),
+        h('button', { class: 'btn gold-btn', onclick: () => printNode(`${T('bank')} ${ac.code} ${r.statement_date}`, h('div', null, sumBox.cloneNode(true), out.cloneNode(true))) }, '⎙ ', T('printPdf'))),
       sumBox, field(T('search'), q), out));
   }
 })();
