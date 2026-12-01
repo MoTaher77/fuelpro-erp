@@ -1,6 +1,6 @@
 # Design — Month-end and year-end close as one organised cycle (FuelPro v1)
 
-Status: **DRAFT for the owner's approval** (2026-12-01). Labels: **[OWNER]** decided by the owner · **[REC]** Claude's call · **[VERIFIED]** read in the code.
+Status: **for the owner's approval** (2026-12-01; builder check done, starting month answered). Labels: **[OWNER]** decided by the owner · **[REC]** Claude's call · **[VERIFIED]** read in the code.
 
 ## 1. Intent
 The owner wants monthly and yearly closing «to work professionally»: an organised close cycle with a report of the month [OWNER], the way modern ERPs do it, instead of today's single «locked through» date. The accountant must see what stops a month from closing, fix it from the same screen, close it with a record of who and when, keep the month's report, and reopen only with a written reason.
@@ -24,7 +24,7 @@ The owner wants monthly and yearly closing «to work professionally»: an organi
 
 ## 5. Design
 ### 5.1 Data (migration v22, additive) [REC]
-`period_closes(id, org_id, month TEXT 'YYYY-MM', status 'closed'|'reopened', closed_by, closed_at, checks_json, warnings_json, report_json, reopened_by, reopened_at, reopen_reason)`, index `(org_id, month)`; at most one row with `status='closed'` per (org, month) (partial UNIQUE index).
+`period_closes(id, org_id, month TEXT 'YYYY-MM', status 'closed'|'reopened', kind 'cycle'|'before_cycle', closed_by, closed_at, checks_json, warnings_json, report_json, reopened_by, reopened_at, reopen_reason)`, index `(org_id, month)`; at most one row with `status='closed'` per (org, month) (partial UNIQUE index).
 - `orgs.locked_through` stays the single source of truth for `assertOpen`. Closing month M sets it to M's last day; reopening M sets it to the last day of M−1 (or NULL) and marks every later closed row `reopened` with the same reason.
 - `report_json` = the month report as it stood at close (a frozen copy for the record, never used as a source of balances: ADR-23 forbids caching balances, and every screen keeps computing live). Printing the closed month shows the live report and, if it differs from the frozen one, a line «changed since close» (it can only change after a reopen).
 - Existing data: on migration, if `locked_through` is set, one `closed` row per month from the first month with a journal up to `locked_through`'s month, with `closed_by` NULL and a note «before 0.47» (no checks, no report). If `locked_through` is not a month end, those rows stop at the previous month and the lock date is kept as it is.
@@ -73,8 +73,12 @@ Proof: each section's totals equal the same report called directly for the same 
 ### 5.7 Screen
 New view «الإقفال الشهري» (`F.VIEWS.close`, NAV under accounting, i18n ar/en/fr, icon): month picker (defaults to the next month to close), checks list with fix links, report tabs with print/PDF, close button enabled when no ✖, history table with reopen. Layout as agreed in conversation (sketch in the 2026-12-01 session).
 
-### 5.8 Starting point (owner to answer)
-The real books have no lock yet, journals start in 2026-01 (imported), and 13 fixed assets have no depreciation journal. Strict order would mean closing January…November one by one first. **Open question for the owner**: start the cycle at a chosen month, marking the earlier months «closed before the cycle» in one step (no checks, recorded with the owner's name and date), or close every month from January with the checks.
+### 5.8 Starting point [OWNER: August 2026]
+The real books have no lock yet, journals start in 2026-01 (imported), and 13 fixed assets have no depreciation journal. **The owner chose to start the cycle at August 2026.**
+- One-time action «بدء دورة الإقفال» (owner/admin, reason optional, only while no `closed` row exists): pick the first month of the cycle (August 2026 for the real station). Every month before it with a journal gets a row `status='closed'`, `kind='before_cycle'`, `closed_by` = the person who started the cycle, no checks and no report; `locked_through` becomes the last day of the month before (2026-07-31). Audit `period.cycle_start`.
+- It is done by the owner in the app on the live data; the code ships the action, never the data change (CLAUDE.md §5). The migration only adds the table (plus the rows described in 5.1 when a lock already exists, which is not the case on the real books).
+- From August on, every month closes with the full checks; the depreciation warning will show until depreciation is run for those months (it is a warning, not a blocker).
+- Reopening a `before_cycle` month is allowed like any other (owner/admin + reason) and cascades the same way.
 
 ## 6. Tests
 Unit: order, not-ended, each blocker, warnings stored, close sets `locked_through`, reopen with reason clears later months and restores the date, December + year entry in one tx and its reopen, migration rows for an existing lock, KI-26 near midnight in Aden, report totals = existing reports. e2e: close a month on demo data, print the report, reopen.
