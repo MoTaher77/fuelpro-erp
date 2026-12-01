@@ -82,7 +82,7 @@ Build: `DEMO_PASSWORD=<pw> node web/build.js` → `web/dist/` (git-ignored), the
 ## 8. Documentation map → `docs/00-MASTER-INDEX.md`
 Stable: ARCHITECTURE, PROJECT-STRUCTURE, DATABASE-SCHEMA, MODULES, API-REFERENCE, ACCOUNTING-RULES, SECURITY,
 TESTING, DEPLOYMENT, DECISIONS. Moving: PROJECT-MEMORY, PROGRESS, NEXT-TASK, KNOWN-ISSUES, SESSION-HISTORY.
-On-demand skills: `.claude/skills/fuelpro-*` (incl. `fuelpro-performance`). Review agents: `.claude/agents/fuelpro-ledger-guard`, `fuelpro-perf-profiler`.
+On-demand skills: `.claude/skills/fuelpro-*` (incl. `fuelpro-performance`). Third-party design skills installed by the owner (2026-12-01, `npx ui-ux-pro-max-cli@2.15.0 init --ai claude`): `ui-ux-pro-max`, `design`, `design-system`, `brand`, `ui-styling`, `slides`, `banner-design` — **advice only: ADR-43 (Arial face, emerald & gold) and ADR-24 (vanilla JS, no Tailwind/shadcn/build) always win**; their scripts are not product code (eslint ignores them). Review agents: `.claude/agents/fuelpro-ledger-guard`, `fuelpro-perf-profiler`.
 Old-system (M7) history is carried into the normal tables by `scripts/import-m7-history.js` → `src/m7archive.js` (ADR-14). Hash routes are letters only (`#[a-z]+`).
 Root files `ARCHITECTURE.md DATABASE_SCHEMA.md PROJECT_PROGRESS.md RESUME.md QA_REPORT.md` are **legacy (v0.4.0)**; `docs/` wins.
 
