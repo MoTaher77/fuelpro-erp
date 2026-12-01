@@ -1,5 +1,10 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-01 — owner: stop desktop & Android, develop the main system (ADR-45)
+- v2 (desktop, phone, server edition) paused; KI-23, KI-27, KI-34 wait. All new work in v1.
+- Next in v1, by the owner's choice: gaps of `docs/M7-GAP-ANALYSIS.md` — proposed G-02 + G-03 (paper invoice number, customer search everywhere), then small reports (G-11, G-12, G-08, G-10, G-13, G-14), then per-user permissions (G-18/G-19). Open question for G-02: a duplicate paper number = warning or refusal.
+- Still with the owner: `sudo fuelpro-update` for 0.44.0 and typing the old machine numbers; PRINT-CHECKLIST «0.43»/«0.44».
+
 ## 2026-11-29 — 0.44.0 meter readings + daily posting (branch `claude/wonderful-pascal-jfuqxu`, PR #39; built on 0.43.1 → merge #38 first)
 - Done: the owner chose «اول قراءة العدادات نفس النظام القديم» and answered 4 questions (no book effect until posting; readings + posting together; machine no. + counter like the old screen; saved final at once). Built `src/readings.js`, `public/readings-ui.js` (screens `mread`, `mpost`), migration v20, ADR-44, ACCOUNTING-RULES §16.
 - **Owner after merge:** `sudo fuelpro-update` (migration v20 adds tables and two pump columns; existing pumps get machine numbers 1–6 from their names). Then «قراءات المكائن» → «إعداد المكائن»: type the old machine numbers (2, 4, 5, 9, 14, 15) and counters. Try one day: readings → «ترحيل مبيعات المحطة» → compare with the old system's posting of the same day (PRINT-CHECKLIST «0.44»).

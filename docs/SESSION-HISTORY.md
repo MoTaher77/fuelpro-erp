@@ -242,3 +242,6 @@ public/stmt-pdf.js: optional party/summary/total, extra titled `sections`. books
 - Owner: «اول قراءة العدادات نفس النظام القديم»; answered: readings have no book effect until posting, both screens in one PR, entry by machine no. + counter exactly like the old screen, saved final at once.
 - Built: migration v20 (readings, postings, pump machine/counter), `src/readings.js` (readings, cancel, posting through `S.bookSale` extracted from createSale, undo by voiding the sales), screens `mread`/`mpost` with archive and prints, import keeps the old machine numbers.
 - Checks: 105 unit + 1 skipped (9 new), e2e 11, ui-shots 24 screens clean, print-check `mread`/`mpost` clean, migration on a snapshot copy; ledger-guard review: no journal fault; 1 important + 5 smaller findings fixed with tests. Resume: owner types the old machine numbers and compares one day with the old system.
+
+## 2026-12-01 — v2 editions paused (cloud, branch `claude/wonderful-pascal-jfuqxu`)
+- After PRs #40–#42 (phone start fixes) the owner decided to stop the desktop and Android editions and develop the main system (v1). Recorded as ADR-45; CLAUDE.md §7a, KI-23/27/34 and NEXT-TASK updated. No code changed. Resume: the owner's choice of the next v1 gap.
