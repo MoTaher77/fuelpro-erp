@@ -377,3 +377,31 @@ test('month-end close (0.47): start the cycle, read the checks and the month rep
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('review reports (0.48): voided documents, customer × fuel and dormant accounts open, run and keep their totals', async () => {
+  const { ctx, page, errors } = await signedIn();
+  await openTab(page, 'revrep'); await page.waitForSelector('main#main .tabs button');
+  for (let i = 0; i < 3; i++) {
+    await page.locator('main#main .tabs button').nth(i).click();
+    await page.waitForFunction(() => document.querySelector('main#main table.stmt, main#main p.muted'), null, { timeout: 15000 });
+  }
+  await page.locator('main#main .tabs button').nth(1).click();
+  await page.waitForSelector('main#main table.stmt tfoot', { timeout: 15000 });   // the demo has credit sales this month
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('trial balance filters (G-10): an account range and «only with a balance» narrow the rows; the balanced note speaks for the whole', async () => {
+  const { ctx, page, errors } = await signedIn();
+  await openTab(page, 'fin'); await page.waitForSelector('main#main .tabs button');
+  await page.locator('main#main .tabs button', { hasText: /ميزان المراجعة|Trial balance/ }).click();
+  await page.waitForSelector('main#main #tbCodeFrom');
+  await page.fill('#tbCodeFrom', '1'); await page.fill('#tbCodeTo', '1');
+  await page.check('#tbBalOnly'); await page.locator('main#main button', { hasText: /تشغيل|Run/ }).first().click();
+  await page.waitForTimeout(800);
+  const codes = await page.$$eval('main#main table.tb tbody td.ref', (tds) => tds.map((t) => t.textContent.trim()));
+  assert.ok(codes.length > 0 && codes.every((c) => c.startsWith('1')), codes.join(','));
+  assert.equal(await page.locator('main#main p.note.good').count(), 1, 'still balanced as a whole');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

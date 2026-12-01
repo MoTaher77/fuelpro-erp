@@ -411,9 +411,11 @@ function salesRegister(db, user, sid, q) {
   const to = V.date(q.to, 'to', { optional: true }) || tzToday(st.timezone), from = V.date(q.from, 'from', { optional: true }) || to.slice(0, 8) + '01';
   const fuel = q.fuel_id ? V.int(Number(q.fuel_id), 'fuel_id', { min: 1 }) : null, cust = q.customer_id ? V.int(Number(q.customer_id), 'customer_id', { min: 1 }) : null;
   const pay = q.pay_type ? V.oneOf(q.pay_type, 'pay_type', ['cash', 'credit']) : null, term = q.q ? '%' + V.str(q.q, 'q', { max: 60 }) + '%' : null;
+  /* G-06: who entered the sale and the unit price, as the old station archive filtered */
+  const by = q.user_id ? V.int(Number(q.user_id), 'user_id', { min: 1 }) : null, price = q.price_e4 ? V.int(Number(q.price_e4), 'price_e4', { min: 1 }) : null;
   const where = `s.station_id=? AND s.business_date BETWEEN ? AND ? AND s.voided_at IS NULL AND (? IS NULL OR s.fuel_id=?) AND (? IS NULL OR s.customer_id=?) AND (? IS NULL OR s.pay_type=?)
-    AND (? IS NULL OR s.note LIKE ? OR c.name LIKE ? OR s.ref = ? OR s.paper_no = ?)`;
-  const args = [sid, from, to, fuel, fuel, cust, cust, pay, pay, term, term, term, q.q || null, q.q || null];
+    AND (? IS NULL OR s.note LIKE ? OR c.name LIKE ? OR s.ref = ? OR s.paper_no = ?) AND (? IS NULL OR s.user_id=?) AND (? IS NULL OR s.price_e4=?)`;
+  const args = [sid, from, to, fuel, fuel, cust, cust, pay, pay, term, term, term, q.q || null, q.q || null, by, by, price, price];
   /* one row per bill: imported bills keep their number (ref); sales made here are one bill each */
   const bills = db.prepare(`SELECT COALESCE(s.ref, 'S' || s.id) bill, MIN(s.business_date) date, f.name fuel_name, GROUP_CONCAT(DISTINCT p.name) pumps,
       SUM(s.quantity_ml) qty_ml, SUM(s.gross) amount, SUM(CASE s.pay_type WHEN 'cash' THEN s.gross ELSE 0 END) cash, SUM(CASE s.pay_type WHEN 'credit' THEN s.gross ELSE 0 END) credit,
@@ -424,7 +426,10 @@ function salesRegister(db, user, sid, q) {
       COALESCE(SUM(CASE s.pay_type WHEN 'credit' THEN s.gross END),0) credit, COALESCE(SUM(s.cogs),0) cogs FROM sales s LEFT JOIN customers c ON c.id=s.customer_id WHERE ${where}`).get(...args);
   const byFuel = db.prepare(`SELECT f.name fuel_name, SUM(s.quantity_ml) qty_ml, SUM(s.gross) amount, SUM(s.cogs) cogs FROM sales s JOIN fuels f ON f.id=s.fuel_id LEFT JOIN customers c ON c.id=s.customer_id
     WHERE ${where} GROUP BY s.fuel_id ORDER BY amount DESC`).all(...args);
-  return { from, to, currency: st.currency, cur_dec: st.cur_dec, bills, totals: t, by_fuel: byFuel };
+  /* the choices for the two filters: who entered sales and which prices were used in the period */
+  const users = db.prepare(`SELECT DISTINCT u.id, u.name FROM sales s JOIN users u ON u.id=s.user_id WHERE s.station_id=? AND s.business_date BETWEEN ? AND ? AND s.voided_at IS NULL ORDER BY u.name`).all(sid, from, to);
+  const prices = db.prepare(`SELECT s.price_e4, GROUP_CONCAT(DISTINCT f.name) fuel_name FROM sales s JOIN fuels f ON f.id=s.fuel_id WHERE s.station_id=? AND s.business_date BETWEEN ? AND ? AND s.voided_at IS NULL GROUP BY s.price_e4 ORDER BY s.price_e4`).all(sid, from, to);
+  return { from, to, currency: st.currency, cur_dec: st.cur_dec, bills, totals: t, by_fuel: byFuel, users, prices };
 }
 function salesBill(db, user, sid, bill) {
   need(user, 'report.read'); station(db, user, sid);
