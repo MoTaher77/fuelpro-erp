@@ -658,9 +658,25 @@ window.FPFMT = (function () {
           if (d.title) parts.push(d.title); if (d.from || d.to) parts.push((d.from ? fdate(d.from) : '') + ' → ' + (d.to ? fdate(d.to) : '')); if (d.text) parts.push(d.text); if (d.memo) parts.push(d.memo);
           if (d.lines && d.lines.length) parts.push(d.lines.length + ' ' + T('auLines'));
           if (parts.length) return parts.join(' · '); delete d.k; }
-        for (const [k, v] of Object.entries(d)) { if (v && typeof v === 'object') { if (Array.isArray(v)) parts.push(`${k}: ${v.join(' → ')}`); else parts.push(`${k}: ${Object.entries(v).map(([a2, b2]) => a2 + '=' + b2).join(', ')}`); } else if (/_ml$/.test(k)) parts.push(`${k.replace('_ml', '')}: ${vol(v)}`); else parts.push(`${k}: ${v}`); }
+        for (const [k, v] of Object.entries(d)) parts.push(`${auKey(k)}: ${auVal(k, v)}`);
         return parts.join(' · '); };
       const label = (x) => D['au.' + x.action] ? T('au.' + x.action) : x.action;
+      /* a detail as words: the key's label, money in the currency's format (never the raw minor units), litres, prices and dates as on every screen */
+      const MONEY = /^(amount|gross|net|vat|discount|balance|credit_limit|opening_balance|float_amount|expected_cash|counted_cash|variance|value|credit_amount|salary|cogs|total.*|.*_amount)$/;
+      const auKey = (k) => (D['auk.' + k] ? T('auk.' + k) : k.replace(/_/g, ' '));
+      const auVal = (k, v) => {
+        if (v == null) return '—';
+        if (Array.isArray(v)) return v.map((x) => (x && typeof x === 'object' ? Object.values(x).join(' ') : auVal(k, x))).join(' → ');
+        if (typeof v === 'object') return Object.entries(v).map(([a, b]) => `${auKey(a)} ${auVal(a, b)}`).join('\u060C ');   // Arabic comma
+        if (typeof v === 'number' && /_ml$/.test(k)) return vol(v);
+        if (typeof v === 'number' && /_e4$/.test(k)) return priceShow(v);
+        if (typeof v === 'number' && /_e6$/.test(k)) return String(v / 1e6);
+        if (typeof v === 'number' && MONEY.test(k)) return money(v);
+        if (typeof v === 'boolean') return T(v ? 'auYes' : 'auNo');
+        if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return fdate(v);
+        if (typeof v === 'string' && D[v]) return T(v);   // pay_type «cash», role «accountant» …
+        return String(v);
+      };
       const draw = () => out.replaceChildren(table(['#', T('time'), T('name'), '', ''], rows.map(x => [x.id, fdt(x.created_at), x.user_name || '', x.action.startsWith('m7.') ? h('span', null, h('span', { class: 'chip' }, T('auM7Short')), ' ', label(x)) : label(x), h('span', { class: 'muted small' }, describe(x))])),
         rows.length && rows.length % 100 === 0 ? h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: more }, T('loadMore'))) : null);
       const q = () => `/audit?limit=100&offset=${offset}${from.value ? '&from=' + from.value : ''}${to.value ? '&to=' + to.value : ''}${origin.value ? '&origin=' + origin.value : ''}`;

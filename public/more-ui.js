@@ -53,7 +53,7 @@
       if (r.boxes.length) parts.push(h('h3', { class: 'xh' }, T('box')), grid([[T('code')], [T('boxCol')], [T('openingBal'), 1], [T('moneyIn'), 1], [T('moneyOut'), 1], [T('closingBal'), 1]],
         r.boxes.map(b => [h('span', { class: 'ltr-num' }, b.code), h('span', null, b.name_ar, b.fc ? h('small', { class: 'muted' }, ` · ${nf0(b.fc.closing)} ${b.currency}`) : null), nf(b.opening), b.debit ? nf(b.debit) : '', b.credit ? nf(b.credit) : '', h('b', null, nf(b.closing))]), null, forPrint));
       if (r.tanks.length) parts.push(h('h3', { class: 'xh' }, T('tankLevels')), grid([[T('tank')], [T('fuel')], [T('openingQty'), 1], [T('received'), 1], [T('soldQty'), 1], [T('closingQty'), 1]],
-        r.tanks.map(k => [k.tank_name, k.fuel_name, volNum(k.opening_ml, 0), k.in_ml ? volNum(k.in_ml, 0) : '', k.out_ml ? volNum(k.out_ml, 0) : '', h('b', null, volNum(k.closing_ml, 0))]), null, forPrint));
+        r.tanks.map(k => [k.tank_name, k.fuel_name, volNum(k.opening_ml, 2), k.in_ml ? volNum(k.in_ml, 2) : '', k.out_ml ? volNum(k.out_ml, 2) : '', h('b', null, volNum(k.closing_ml, 2))]), null, forPrint));
       return parts;
     };
     const run = guard(async () => { S.dyDate = d.value; r = await api('GET', sp('/reports/daily?date=' + d.value)); out.replaceChildren(sec(h('span', null, T('dayReport'), ' — ', fdate(r.date)), ...body(false))); });
@@ -67,7 +67,7 @@
       if (t.receipts || t.payments) L.push(`${T('moneyIn')}: ${nf(t.receipts || 0)} · ${T('moneyOut')}: ${nf(t.payments || 0)}`);
       if (t.deliveries) L.push(`${T('pur')}: ${nf(t.deliveries)}`);
       const boxes = r.boxes.filter(x => x.closing); if (boxes.length) { L.push('', `${T('box')} (${T('closingBal')}):`); for (const x of boxes.slice(0, 8)) L.push(`• ${x.name_ar}: ${nf(x.closing)}`); }
-      if (r.tanks.length) { L.push('', `${T('tankLevels')}:`); for (const k of r.tanks) L.push(`• ${k.tank_name}: ${volNum(k.closing_ml, 0)}`); }
+      if (r.tanks.length) { L.push('', `${T('tankLevels')}:`); for (const k of r.tanks) L.push(`• ${k.tank_name}: ${volNum(k.closing_ml, 2)}`); }
       F.waDialog('', L.join('\n'), T('waDayHint'), 'fp.waOwner');
     };
     const dayPdf = () => {
@@ -79,7 +79,7 @@
       if (bx.length) sections.push({ title: T('box'), cols: [{ k: T('boxCol'), w: 34 }, { k: T('openingBal'), w: 17, num: true }, { k: T('moneyIn'), w: 16, num: true }, { k: T('moneyOut'), w: 16, num: true }, { k: T('closingBal'), w: 17, num: true, bold: true }],
         rows: bx.map(x => ({ cells: [x.name_ar, nf(x.opening), x.debit ? nf(x.debit) : '', x.credit ? nf(x.credit) : '', nf(x.closing)], color: [null, null, null, null, x.closing < 0 ? '#b4372c' : null] })) });
       if (r.tanks.length) sections.push({ title: T('tankLevels'), cols: [{ k: T('tank'), w: 30 }, { k: T('fuel'), w: 16 }, { k: T('openingQty'), w: 14, num: true }, { k: T('received'), w: 13, num: true }, { k: T('soldQty'), w: 13, num: true }, { k: T('closingQty'), w: 14, num: true, bold: true }],
-        rows: r.tanks.map(k => [k.tank_name, k.fuel_name, volNum(k.opening_ml, 0), k.in_ml ? volNum(k.in_ml, 0) : '', k.out_ml ? volNum(k.out_ml, 0) : '', volNum(k.closing_ml, 0)]) });
+        rows: r.tanks.map(k => [k.tank_name, k.fuel_name, volNum(k.opening_ml, 2), k.in_ml ? volNum(k.in_ml, 2) : '', k.out_ml ? volNum(k.out_ml, 2) : '', volNum(k.closing_ml, 2)]) });
       return F.reportPdf({ title: T('dayReport'), periodText: dd, key: 'day',
         summary: [{ k: T('volSold'), v: vol(t.qty_ml, 2) }, { k: T('cashSales'), v: nf(t.cash) }, { k: T('creditSales'), v: nf(t.credit) }, { k: T('sales'), v: nf(t.amount), main: true }],
         tableTitle: T('salesByFuel'), sections,
