@@ -84,7 +84,12 @@
         const c = fcOf(); return { account_id: a.id, ...(c ? { fc_amount: num(v, (x) => parseDec(x, 2)) } : { amount: amt(v) }), memo: tr.querySelector('.lm').value || undefined, ...(ps ? { party_type: ps.dataset.type, party_id: +ps.value || undefined } : {}) };
       }).filter(Boolean);
       S.vBox = +bx.value;
-      const r = await api('POST', sp('/vouchers'), { kind, box_account_id: +bx.value, date: date.value, ref_no: ref.value || undefined, memo: memo.value || undefined, lines, ...(fcOf() ? { fc_rate_e6: Math.round(Number(rate.value) * 1e6) } : {}) });
+      const body = { kind, box_account_id: +bx.value, date: date.value, ref_no: ref.value || undefined, memo: memo.value || undefined, lines, ...(fcOf() ? { fc_rate_e6: Math.round(Number(rate.value) * 1e6) } : {}) };
+      let r; try { r = await api('POST', sp('/vouchers'), body); } catch (er) {   // G-15: a typed rate outside the currency's range asks first
+        if (er.code !== 'RATE_OUT_OF_RANGE') throw er; const d = er.details || {}, show = (v) => (v ? String(v / 1e6) : '—');
+        if (!confirm(T('rateOutQ', { r: show(d.rate_e6), lo: show(d.min_rate_e6), hi: show(d.max_rate_e6) }))) return;
+        r = await api('POST', sp('/vouchers'), { ...body, allow_out_of_range: true });
+      }
       toast(T('saved') + ' #' + r.id); bust(); S.vTab = 'list'; render();
       voucherModal(await api('GET', sp(`/vouchers/${r.id}`)));
     });
@@ -480,7 +485,7 @@
           const f = fcC && l.fc_code === fcC ? l.fc_amount : 0, fDr = l.debit ? f : 0, fCr = l.credit ? f : 0; fb += fDr - fCr; fd += fDr; fcr += fCr;
           return { date: l.business_date, ref: l.ref || String(l.journal_id), docRef: l.doc_ref || '', kind: l.doc_type || T('mt.' + l.source), debit: l.debit, credit: l.credit, balance: l.balance * sign, fcDr: fDr, fcCr: fCr, fcBal: fcC ? fb : null,
             desc: [l.account_code ? `${l.account_code} ${P.lang === 'en' ? l.account_name_en : l.account_name_ar} — ` : '', F.memoText(l.sale_note || l.memo || l.jmemo) || T('src.' + l.source), l.party_name && !(l.sale_note || l.memo || '').includes(l.party_name) ? ' — ' + l.party_name : ''].join('') }; });
-        return { name: nm(r.account), ref: r.account.code, opening: r.opening * sign, balance: r.closing * sign, total_debit: td, total_credit: tc, from: r.from, to: r.to, rows, truncated: r.lines.length >= 30000,
+        return { name: nm(r.account), ref: r.account.code, opening: r.opening * sign, balance: r.closing * sign, total_debit: r.truncated ? r.total_debit : td, total_credit: r.truncated ? r.total_credit : tc, from: r.from, to: r.to, rows, truncated: !!r.truncated,   // cut lists: the period's totals come from the server
           fcOpening, fcDr: fd, fcCr: fcr, fcBal: fb };
       }
     });

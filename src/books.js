@@ -176,13 +176,17 @@ function createVoucher(db, user, sid, b, opts = {}) {
     if (!box || !box.active || box.is_group || !(box.box || box.sys === 'cash' || box.sys === 'bank')) throw bad('NOT_A_BOX', 'Choose a cash box or bank account');
     /* a box kept in a foreign currency takes its amounts in that currency at the rate given (or the latest rate on file) */
     const fcCode = box.currency && box.currency !== st.currency ? box.currency : null;
-    let rate = null, fcDec = 2;
+    let rate = null, fcDec = 2, outside = false;
     if (fcCode) {
       const cur = db.prepare('SELECT * FROM currencies WHERE org_id=? AND code=?').get(user.org_id, fcCode); fcDec = cur ? cur.decimals : 2;
       rate = b.fc_rate_e6 ? V.int(b.fc_rate_e6, 'fc_rate_e6', { min: 1, max: 10 ** 13 }) : (rateOn(db, user.org_id, fcCode, date) || 0);
       if (!rate) throw bad('NO_RATE', 'Enter the exchange rate for ' + fcCode);
+      /* G-15: a rate typed on the voucher meets the currency's accepted range, as a rate typed in the currency screen does */
+      outside = !!(cur && ((cur.min_rate_e6 && rate < cur.min_rate_e6) || (cur.max_rate_e6 && rate > cur.max_rate_e6)));
+      if (outside && b.allow_out_of_range !== true) throw conflict('RATE_OUT_OF_RANGE', 'This rate is outside the accepted range of the currency', { code: fcCode, rate_e6: rate, min_rate_e6: cur.min_rate_e6, max_rate_e6: cur.max_rate_e6 });
     }
-    const toBase = (fc) => Math.round(fc * rate * 10 ** st.cur_dec / (1e6 * 10 ** fcDec));
+    /* foreign amount → base minor units in whole numbers (CLAUDE.md §4.1): fc × rate / 1e6, scaled between the two currencies' decimals */
+    const toBase = (fc) => Number(divRound(BigInt(fc) * BigInt(rate) * 10n ** BigInt(st.cur_dec), 1_000_000n * 10n ** BigInt(fcDec)));
     const lines = b.lines.map((l, i) => {
       V.obj(l, `lines[${i}]`);
       const r = checkLine(db, user.org_id, sid, l.account_id, l.party_type, l.party_id, `lines[${i}]`);
@@ -203,7 +207,7 @@ function createVoucher(db, user, sid, b, opts = {}) {
     L.post(db, { org_id: user.org_id, station_id: sid, date, source: 'voucher', source_id: id, user_id: opts.user_id || user.id, memo: memo || (rec ? 'سند قبض' : 'سند صرف') + (refNo ? ' ' + refNo : ''),
       lines: [{ a: box.id, dr: rec ? amount : 0, cr: rec ? 0 : amount, ...fcOf(fcTotal) }, ...lines.map(l => ({ a: l.a.id, dr: rec ? 0 : l.amount, cr: rec ? l.amount : 0, party_type: l.party_type, party_id: l.party_id, memo: l.memo, ...fcOf(l.fc) }))] });
     db.prepare("UPDATE journals SET doc_type=?, ref=COALESCE(ref, ?) WHERE source='voucher' AND source_id=?").run(rec ? 'سند قبض' : 'سند صرف', refNo, id);
-    audit(db, user, sid, 'voucher.' + kind, 'voucher', id, { amount, lines: lines.length });
+    audit(db, user, sid, 'voucher.' + kind, 'voucher', id, { amount, lines: lines.length, ...(outside ? { out_of_range: true, rate_e6: rate } : {}) });
     return { id, amount };
   });
 }
@@ -300,7 +304,8 @@ function stockMonthly(db, user, sid, q) {
       open = { q: open.q, v: open.v }; for (const x in k) { open.q += k[x].q; open.v += k[x].v; }
       /* G-13, for comparison only (no entry depends on it): the month-end stock at the average cost (the books) and at the last purchase
          price (how the old system valued it, STO_AMN); the difference shows how far the two methods drift apart */
-      const lastBuy = db.prepare("SELECT qty_ml q, value v FROM stock_moves WHERE tank_id=? AND kind='delivery' AND qty_ml>0 AND business_date<=? ORDER BY business_date DESC, id DESC LIMIT 1").get(t.id, to);
+      const lastBuy = db.prepare(`SELECT m.qty_ml q, m.value v FROM stock_moves m WHERE m.tank_id=? AND m.kind='delivery' AND m.qty_ml>0 AND m.business_date<=?
+        AND NOT EXISTS(SELECT 1 FROM deliveries d WHERE m.ref_type='delivery' AND d.id=m.ref_id AND d.voided_at IS NOT NULL) ORDER BY m.business_date DESC, m.id DESC LIMIT 1`).get(t.id, to);   // a voided delivery is not a price
       const mo = months[months.length - 1];
       mo.closing_value = open.v;
       mo.last_cost_e4 = lastBuy ? Number(divRound(BigInt(lastBuy.v) * 10_000_000n, BigInt(lastBuy.q))) : null;   // per litre, x1e4 (as price_e4)
@@ -338,6 +343,7 @@ function saveCurrency(db, user, b) {
       const min = b.min_rate_e6 === undefined ? cur.min_rate_e6 : lim('min_rate_e6'), max = b.max_rate_e6 === undefined ? cur.max_rate_e6 : lim('max_rate_e6');
       if (min && max && min > max) throw bad('VALIDATION', 'The lowest rate must not be above the highest');
       db.prepare('UPDATE currencies SET min_rate_e6=?, max_rate_e6=? WHERE org_id=? AND code=?').run(min, max, user.org_id, code);
+      if (min !== cur.min_rate_e6 || max !== cur.max_rate_e6) audit(db, user, null, 'currency.range', 'currency', null, { code, from: [cur.min_rate_e6, cur.max_rate_e6], to: [min, max] });
     }
     if (b.rate_e6) setRate(db, user, { code, rate_e6: b.rate_e6, date: b.date, allow_out_of_range: b.allow_out_of_range });
     audit(db, user, null, 'currency.save', 'currency', null, { code }); return { ok: true };

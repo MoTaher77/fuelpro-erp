@@ -306,7 +306,7 @@
             [['', h('b', null, T('openingCol')), '', '', '', h('b', null, m(r.opening))], ...r.lines.slice(0, showN).map(l => [fdate(l.business_date), T('src.' + l.source) + (l.source_id ? ' #' + l.source_id : ''), l.jmemo || '', l.debit ? m(l.debit) : '', l.credit ? m(l.credit) : '', m(l.balance)]),
               ['', h('b', null, T('closingCol')), '', '', '', h('b', null, m(r.closing))]]),
             rest > 0 ? h('div', { class: 'row noprint' }, h('span', { class: 'muted small' }, T('shownOf', { n: showN, m: r.lines.length })), h('button', { class: 'btn ghost sm', onclick: () => { showN += 500; drawGl(); } }, T('loadMore'), ` (+${Math.min(500, rest)})`),
-              h('button', { class: 'btn ghost sm', 'data-expand': '1', onclick: () => { showN = Infinity; drawGl(); } }, T('showAllN', { n: r.lines.length }))) : null), r.lines.length >= 5000 ? h('p', { class: 'hint' }, '5000+') : ''); };
+              h('button', { class: 'btn ghost sm', 'data-expand': '1', onclick: () => { showN = Infinity; drawGl(); } }, T('showAllN', { n: r.lines.length }))) : null), r.truncated ? h('p', { class: 'note' }, T('stmtTruncated')) : r.lines.length >= 5000 ? h('p', { class: 'hint' }, '5000+') : ''); };   // the closing balance counts every line even when the list is cut
         drawGl();
       }
     });

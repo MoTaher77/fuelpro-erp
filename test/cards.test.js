@@ -102,3 +102,34 @@ test('G-13 month-end stock at the average cost and at the last purchase price (c
   assert.equal(m.closing_value, 2_200_000, 'average cost: what the books hold');
   assert.equal(m.last_cost_e4, 12_000_000); assert.equal(m.last_cost_value, 2_400_000, '2,000 L × last price 1,200');
 });
+
+test('review fixes: a voucher rate outside the range asks first and is marked in the audit; the base amount is whole-number exact; a range change is audited', async () => {
+  const s = await org();
+  ok(await s.c.post('/api/currencies', { code: 'USD', name_ar: 'دولار', rate_e6: 530_000_000, min_rate_e6: 500_000_000, max_rate_e6: 600_000_000 }));
+  const box = ok(await s.c.post('/api/accounts', { code: '1031', type: 'asset', name_ar: 'صندوق دولار', box: 'cash', currency: 'USD' }), 201).id;
+  const accts = ok(await s.c.get('/api/accounts')); const income = accts.find((a) => a.code === '4950' || a.type === 'income').id;
+  const v = (rate, extra = {}) => s.c.post(`${s.p}/vouchers`, { kind: 'receipt', box_account_id: box, fc_rate_e6: rate, lines: [{ account_id: income, fc_amount: 1_005 }], ...extra });   // 10.05 USD
+  const e = fail(await v(5_300_000_000), 409, 'RATE_OUT_OF_RANGE'); assert.equal(e.details.max_rate_e6, 600_000_000);
+  const okv = ok(await v(5_300_000_000, { allow_out_of_range: true }), 201);
+  const log = ok(await s.c.get(`${s.p}/audit`)); const row = (log.rows || log).find((a) => a.entity === 'voucher' && a.entity_id === okv.id);
+  assert.match(JSON.stringify(row), /out_of_range/);
+  /* 10.05 USD × 533.335 = 5,360.01675 → this station keeps whole riyals: 5,360 (whole-number conversion, half away from zero) */
+  const exact = ok(await v(533_335_000), 201);
+  assert.equal(ok(await s.c.get(`${s.p}/vouchers/${exact.id}`)).amount, 5_360);
+  const half = ok(await s.c.post(`${s.p}/vouchers`, { kind: 'receipt', box_account_id: box, fc_rate_e6: 550_000_000, lines: [{ account_id: income, fc_amount: 1 }] }), 201);   // 0.01 × 550 = 5.5 → 6
+  assert.equal(ok(await s.c.get(`${s.p}/vouchers/${half.id}`)).amount, 6);
+  ok(await s.c.post('/api/currencies', { code: 'USD', name_ar: 'دولار', max_rate_e6: 700_000_000 }));
+  assert.ok((ok(await s.c.get(`${s.p}/audit`)).rows || []).some((a) => a.action === 'currency.range') || JSON.stringify(ok(await s.c.get(`${s.p}/audit`))).includes('currency.range'));
+});
+
+test('review fixes: the last purchase price ignores a voided delivery', async () => {
+  const s = await org();
+  const fuel = ok(await s.c.post(`${s.p}/fuels`, { name: 'Gasoline', price_e4: 12_000_000, cost_e4: 10_000_000 }), 201).id;
+  const tank = ok(await s.c.post(`${s.p}/tanks`, { name: 'T1', fuel_id: fuel, capacity_ml: 90_000_000, level_ml: 1_000_000 }), 201).id;
+  ok(await s.c.post(`${s.p}/deliveries`, { tank_id: tank, quantity_ml: 1_000_000, cost_e4: 12_000_000 }), 201);
+  const typo = ok(await s.c.post(`${s.p}/deliveries`, { tank_id: tank, quantity_ml: 1_000_000, cost_e4: 120_000_000 }), 201);
+  ok(await s.c.post(`${s.p}/deliveries/${typo.id}/void`, { reason: 'price typed wrong' }));
+  const year = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Aden' }).format(new Date()).slice(0, 4);
+  const m = ok(await s.c.get(`${s.p}/stock/monthly?year=${year}`)).tanks.find((t) => t.tank_id === tank).months.at(-1);
+  assert.equal(m.last_cost_e4, 12_000_000);
+});

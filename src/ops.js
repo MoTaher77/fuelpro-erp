@@ -591,11 +591,17 @@ function accountLedger(db, user, q) {
       LEFT JOIN customers c ON l.party_type='customer' AND c.id=l.party_id LEFT JOIN suppliers su ON l.party_type='supplier' AND su.id=l.party_id
     WHERE l.account_id IN (${acc}) AND j.status='posted' AND j.station_id IN (${inList(sc.ids)}) AND j.business_date BETWEEN ? AND ? ORDER BY j.business_date, j.created_at, j.id, l.id LIMIT 30000`).all(...accIds, ...sc.ids, from, to);
   for (const l of lines) { bal += (l.debit - l.credit) * sign; l.balance = bal; }
+  /* over 30000 lines only the first ones are listed, but the closing balance always counts every line of the period (§4.3) */
+  const truncated = lines.length >= 30000; let totals = null;
+  if (truncated) {
+    const t = db.prepare(`SELECT COALESCE(SUM(l.debit),0) d, COALESCE(SUM(l.credit),0) c FROM journal_lines l JOIN journals j ON j.id=l.journal_id WHERE l.account_id IN (${acc}) AND j.status='posted' AND j.station_id IN (${inList(sc.ids)}) AND j.business_date BETWEEN ? AND ?`).get(...accIds, ...sc.ids, from, to);
+    bal = ob + (t.d - t.c) * sign; totals = { total_debit: t.d, total_credit: t.c };
+  }
   if (a.is_group) {
     const names = new Map(db.prepare(`SELECT id, code, name_ar, name_en FROM accounts WHERE id IN (${acc})`).all(...accIds).map((x) => [x.id, x]));
     for (const l of lines) { const x = names.get(l.account_id); l.account_code = x.code; l.account_name_ar = x.name_ar; l.account_name_en = x.name_en; }
   }
-  return { account: a, from, to, currency: sc.currency, cur_dec: sc.cur_dec, opening: ob, closing: bal, lines };
+  return { account: a, from, to, currency: sc.currency, cur_dec: sc.cur_dec, opening: ob, closing: bal, lines, ...(truncated ? { truncated: true, ...totals } : {}) };
 }
 /** The postable accounts under a group, at any depth (a group never carries lines itself). */
 function descendants(db, orgId, id) {
