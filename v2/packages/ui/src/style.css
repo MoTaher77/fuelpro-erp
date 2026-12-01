@@ -47,6 +47,16 @@
   --viz-1:#13775d;--viz-2:#b08d3c;--viz-3:#3d5f8c;--viz-ly:#a7a091;--viz-grid:#ece6d8;
   --age-0:#efe2c2;--age-1:#d8bd7c;--age-2:#b08d3c;--age-3:#866a2a;--age-4:#5a4516;
   --glow1:rgba(212,180,106,.22);--glow2:rgba(63,184,150,.20);--hero-ink2:#cfe3dc;--hero-ink3:#b9d3ca;--live:#5fe0bd;--scrim:rgba(4,12,10,.55);
+  /* 0.51 signature layer (ADR-47): light that falls on the surfaces, a fine paper grain, brushed gold for details; var-based, so every palette and night mode follows */
+  --hi:rgba(255,255,255,.78);--card-bg:linear-gradient(180deg,var(--surface) 0%,color-mix(in srgb,var(--surface2) 38%,var(--surface)) 100%);
+  --edge:linear-gradient(90deg,transparent,color-mix(in srgb,var(--gold) 62%,transparent),transparent);
+  --metal:linear-gradient(135deg,#8a6a24 0%,#c9a65a 28%,#f1dea6 50%,#c9a65a 72%,#8a6a24 100%);
+  --gold-text:linear-gradient(180deg,#fcf0cc 0%,#e9cc85 52%,#c9a65a 100%);
+  --mesh:radial-gradient(1100px 560px at 100% -12%,color-mix(in srgb,var(--gold2) 20%,transparent),transparent 62%),radial-gradient(980px 540px at -6% -8%,color-mix(in srgb,var(--accent) 11%,transparent),transparent 60%);
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");--grain-o:.05;
+  --grain-lit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  --spot:color-mix(in srgb,var(--gold2) 26%,transparent);--lift:0 1px 2px rgba(20,32,28,.06),0 18px 36px -18px rgba(20,32,28,.28);
+  --glow-accent:0 10px 24px -12px color-mix(in srgb,var(--accent) 75%,transparent);
   /* primitives: fixed colours the screens already used, named (theme-independent) */
   --black:#000;--blue-600:#3b6fb6;--emerald-100:#cfe3dc;--emerald-150:#c6ddd5;--emerald-200:#b9d3ca;--emerald-25:#f6fbf8;--emerald-25b:#f3f7f5;--emerald-300:#5fe0bd;--emerald-400:#2fc29d;--emerald-50:#dfeee7;--emerald-500:#14a07f;--emerald-700:#0c6b55;--emerald-800:#0b5a44;--emerald-950:#0d2a24;--gold-200:#f3d797;--gold-200b:#f3d98b;--gold-300:#e2bd6c;--gold-300b:#e0bf73;--gold-300c:#e3c07a;--gold-300d:#dcb766;--gold-50:#fbf3dc;--gold-500:#d4a73c;--gold-550:#c8962e;--gold-600:#b0832f;--gold-700:#8a611a;--gold-950:#2a1d04;--gold-ink:#1d1606;--gold-ink-2:#1e1606;--gray-500:#7f7f7f;--gray-600:#555;--gray-800:#333;--gray-950:#111;--night:#040c0a;--onyx-900:#1c1c20;--red-300:#f08a7b;--red-400:#e0786c;--red-650:#c2412d;--red-700:#b4372c;--rose-950:#3a1020;--sapphire-900:#13224a;--whatsapp:#25d366;--whatsapp-dark:#128c4a;--white:#ffffff}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){
@@ -59,7 +69,9 @@
   --side1:#051510;--side2:#020b08;--side-active:rgba(227,201,138,.10);
   --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 30px -14px rgba(0,0,0,.65);--shadow-lg:0 30px 60px -22px rgba(0,0,0,.8);
   --grad:linear-gradient(180deg,#46c09e 0%,#3fb896 100%);--hero:radial-gradient(120% 140% at 100% 0%,#0d4a3b 0%,#062e25 50%,#020c09 100%);--viz-1:#3fb896;--viz-2:#c9a65a;--viz-3:#6f93c9;--viz-ly:#5b6c66;--viz-grid:#182924;
-  --age-0:#3d3118;--age-1:#6b5424;--age-2:#a3843f;--age-3:#c9a65a;--age-4:#e3c98a;color-scheme:dark}}
+  --age-0:#3d3118;--age-1:#6b5424;--age-2:#a3843f;--age-3:#c9a65a;--age-4:#e3c98a;
+  --hi:rgba(255,255,255,.05);--grain-o:.07;--spot:color-mix(in srgb,var(--gold2) 20%,transparent);--lift:0 1px 0 rgba(255,255,255,.04) inset,0 22px 44px -18px rgba(0,0,0,.85);
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");color-scheme:dark}}
 :root[data-theme=dark]{
   --bg:#07120f;--bg2:#0a1814;--surface:#0c1a16;--surface2:#10221d;--glass:rgba(10,22,18,.8);
   --ink:#ecf3ef;--muted:#9db0a8;--line:#1a2e28;--line2:#264038;
@@ -70,7 +82,9 @@
   --side1:#051510;--side2:#020b08;--side-active:rgba(227,201,138,.10);
   --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 30px -14px rgba(0,0,0,.65);--shadow-lg:0 30px 60px -22px rgba(0,0,0,.8);
   --grad:linear-gradient(180deg,#46c09e 0%,#3fb896 100%);--hero:radial-gradient(120% 140% at 100% 0%,#0d4a3b 0%,#062e25 50%,#020c09 100%);--viz-1:#3fb896;--viz-2:#c9a65a;--viz-3:#6f93c9;--viz-ly:#5b6c66;--viz-grid:#182924;
-  --age-0:#3d3118;--age-1:#6b5424;--age-2:#a3843f;--age-3:#c9a65a;--age-4:#e3c98a;color-scheme:dark}
+  --age-0:#3d3118;--age-1:#6b5424;--age-2:#a3843f;--age-3:#c9a65a;--age-4:#e3c98a;
+  --hi:rgba(255,255,255,.05);--grain-o:.07;--spot:color-mix(in srgb,var(--gold2) 20%,transparent);--lift:0 1px 0 rgba(255,255,255,.04) inset,0 22px 44px -18px rgba(0,0,0,.85);
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");color-scheme:dark}
 * { box-sizing: border-box }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 700 var(--fs-15)/var(--lh) var(--font) }   /* bold, as the M7 statements (ADR-43) */
 .num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate }
@@ -143,7 +157,8 @@ th { position: sticky; top: 0; background: var(--surface2); color: var(--accent)
 .codes { background: var(--surface2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; font-size: 15px; line-height: 1.8 }
 .qr svg { display: block; background: var(--white); padding: 8px; border-radius: 8px }
 /* ---- motion: verbatim from public/motion.css ---- */
-/* FuelPro motion (ADR-43) — calm, sure and quick: nothing bounces, shines or asks to be looked at.
+/* FuelPro motion (ADR-43, ADR-47) — sure and quick: state changes stay under 300 ms and move only transform / opacity; since
+   0.51 a few quiet living details loop (tank liquid, the dashboard's lights) and all of it stops with reduced motion.
    One file for v1 and v2 (v2/packages/ui/src/style.css holds a verbatim copy; scripts/ui-lint.js fails if they differ).
    Rules kept by ui-lint: every @keyframes lives here, only transform and opacity move, nothing lasts more than 300 ms
    (the dashboard's one-time count-up is 600 ms of text, not of layout). prefers-reduced-motion turns it all off. */
@@ -171,6 +186,7 @@ th { position: sticky; top: 0; background: var(--surface2); color: var(--accent)
 @keyframes shake{0%,100%{transform:none}20%{transform:translateX(-5px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
 @keyframes fe-in{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
 @keyframes toast-bar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@keyframes lift-in{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
 
 /* ---- the screen changes (View Transitions, app.js viewTransition): the old page fades out in 120 ms and the new one in;
    the title glides to its new text; the new screen's sections then rise 8 px one after another («reveal» below). The menu is
@@ -181,31 +197,44 @@ th { position: sticky; top: 0; background: var(--surface2); color: var(--accent)
 .top h1{view-transition-name:fp-title}
 
 /* ---- entrances: sections one after another (30 ms apart, eight at most), figures pop, rows added to a list fade in ---- */
-.reveal{animation:rise var(--dur-2) var(--ease-out) both;animation-delay:calc(var(--i,0) * 30ms)}
-.row-in{animation:fade var(--dur-2) var(--ease-out) both}
+.reveal{animation:rise var(--dur-2) var(--ease-out) backwards;animation-delay:calc(var(--i,0) * 30ms)}
+.row-in{animation:fade var(--dur-2) var(--ease-out) backwards}
 
 /* ---- the menu: one gold mark slides to the screen that is open ---- */
 .side-ink{position:absolute;inset-inline-start:var(--sp-3);top:0;width:3px;border-radius:8px;background:var(--gold2);pointer-events:none;opacity:0;
   transition:transform var(--dur-3) var(--ease-out),opacity var(--dur-1)}
 .side-ink.on{opacity:1}
+/* ---- tab bars: one gold line slides under the open tab (app.js inkTabs; 1 px wide, stretched by scaleX) ---- */
+.tabs .tab-ink{position:absolute;bottom:var(--sp-1);inset-inline-start:0;width:1px;height:2px;border-radius:99px;background:linear-gradient(90deg,var(--gold),var(--gold2),var(--gold));
+  transform-origin:0 0;pointer-events:none;transition:transform var(--dur-3) var(--ease-out)}
 
 /* ---- buttons: a short press; busy shows a turning ring inside the button ---- */
 button,.btn,.iconbtn{transition:transform var(--dur-1) var(--ease-out)}
 button:active:not(:disabled),.btn:active,.iconbtn:active{transform:scale(.98)}
 
 /* ---- dialogs and menus: scale from .97 with opacity, the page behind softly blurred ---- */
-.modal{animation:fade var(--dur-2) var(--ease-out) both}
-.modal > .card,.modal > form.card{animation:pop var(--dur-2) var(--ease-out) both}
+.modal{animation:fade var(--dur-2) var(--ease-out) backwards}
+.modal > .card,.modal > form.card{animation:lift-in var(--dur-3) var(--ease-out) backwards}
 
 /* ---- loading: a quiet sheen across the placeholders instead of «loading…» ---- */
 .skel .sk{position:relative;overflow:hidden}
 .skel .sk::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--gold) 10%,transparent),transparent);transform:translateX(-100%);animation:shimmer 1.4s var(--ease-in-out) infinite}
 
+/* ---- living details (loops, all off with reduced motion): the fuel in a tank moves like a liquid, the dashboard's lights drift
+   slowly and a gold sweep turns round the day's figure; the open shift's dot sends out a ring ---- */
+.tankviz .liquid::before{animation:spin 7s linear infinite}
+.tankviz .liquid::after{animation:spin 11s linear infinite}
+.hero::before{animation:float 18s var(--ease-in-out) infinite}
+.hero::after{animation:float 24s var(--ease-in-out) -6s infinite reverse}
+.hero-grid::after{animation:spin 9s linear infinite}
+.authbg i{animation:float 22s var(--ease-in-out) infinite}
+.live i::after{animation:ripple 1.8s var(--ease-out) infinite}
+
 /* ---- fills (tanks, gauges, profit bars): their final size at once, the motion is a transform ---- */
-.tankviz .liquid{animation:fill-up var(--dur-3) var(--ease-out) both}
-.gauge i{transform-origin:0 50%;animation:grow-x var(--dur-3) var(--ease-out) both}
+.tankviz .liquid{animation:fill-up var(--dur-3) var(--ease-out) backwards}
+.gauge i{transform-origin:0 50%;animation:grow-x var(--dur-3) var(--ease-out) backwards}
 [dir=rtl] .gauge i{transform-origin:100% 50%}
-.plv{transform-origin:50% 100%;animation:grow var(--dur-3) var(--ease-out) both}
+.plv{transform-origin:50% 100%;animation:grow var(--dur-3) var(--ease-out) backwards}
 
 /* ---- reduced motion: nothing moves; things simply appear ---- */
 @media (prefers-reduced-motion:reduce){
