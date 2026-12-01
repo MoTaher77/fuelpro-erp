@@ -428,7 +428,7 @@ function salesRegister(db, user, sid, q) {
     WHERE ${where} GROUP BY s.fuel_id ORDER BY amount DESC`).all(...args);
   /* the choices for the two filters: who entered sales and which prices were used in the period */
   const users = db.prepare(`SELECT DISTINCT u.id, u.name FROM sales s JOIN users u ON u.id=s.user_id WHERE s.station_id=? AND s.business_date BETWEEN ? AND ? AND s.voided_at IS NULL ORDER BY u.name`).all(sid, from, to);
-  const prices = db.prepare(`SELECT DISTINCT s.price_e4, f.name fuel_name FROM sales s JOIN fuels f ON f.id=s.fuel_id WHERE s.station_id=? AND s.business_date BETWEEN ? AND ? AND s.voided_at IS NULL ORDER BY f.name, s.price_e4`).all(sid, from, to);
+  const prices = db.prepare(`SELECT s.price_e4, GROUP_CONCAT(DISTINCT f.name) fuel_name FROM sales s JOIN fuels f ON f.id=s.fuel_id WHERE s.station_id=? AND s.business_date BETWEEN ? AND ? AND s.voided_at IS NULL GROUP BY s.price_e4 ORDER BY s.price_e4`).all(sid, from, to);
   return { from, to, currency: st.currency, cur_dec: st.cur_dec, bills, totals: t, by_fuel: byFuel, users, prices };
 }
 function salesBill(db, user, sid, bill) {

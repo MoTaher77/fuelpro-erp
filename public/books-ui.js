@@ -516,7 +516,9 @@
     const out = h('div', { class: 'stack' }); let view = null;
     const run = guard(async () => {
       S.tbFrom = from.value; S.tbTo = to.value; S.tbLvl = lvl.value; S.tbHideZero = zero.checked; S.tbCodeFrom = cFrom.value.trim(); S.tbCodeTo = cTo.value.trim(); S.tbBalOnly = balOnly.checked;
-      const lo = S.tbCodeFrom, hi = S.tbCodeTo, inRange = (code) => (!lo || code >= lo) && (!hi || code <= hi || code.startsWith(hi));   // codes prefix their children: text order = chart order
+      /* an account is in the range when its own code is (a code «to» takes the codes it starts: 11 → 1100…) or one of its groups' codes is:
+         the real chart mixes FuelPro codes (1020) with the old system's groups (12 → 122 → 1020), so text order alone is not chart order */
+      const lo = S.tbCodeFrom, hi = S.tbCodeTo, within = (c) => (!lo || c >= lo) && (!hi || c <= hi || c.startsWith(hi));
       const [tb, tree] = await Promise.all([api('GET', `/api/accounting/trial-balance?station_id=${S.sid}&from=${from.value}&to=${to.value}`), api('GET', '/api/accounts/tree')]);
       const byId = new Map(tree.rows.map(a => [a.id, { ...a, o: 0, d: 0, c: 0 }]));
       const depth = (a) => { let n = 0; for (let x = a; x && x.parent_id; x = byId.get(x.parent_id)) n++; return n + 1; };
@@ -524,11 +526,12 @@
       const L = +lvl.value;
       const kids = new Map(); for (const a of byId.values()) { const k = a.parent_id || 0; if (!kids.has(k)) kids.set(k, []); kids.get(k).push(a); }
       const rows = [];
+      const inRange = (a) => { for (let x = a; x; x = byId.get(x.parent_id)) if (within(x.code)) return true; return false; };
       const walk = (pid) => { for (const a of (kids.get(pid) || []).sort((x, y) => x.code.localeCompare(y.code))) {
         const dp = depth(a); const leaf = !(kids.get(a.id) || []).length;
         const show = L === 0 ? true : dp <= L && (dp === L || leaf);
         const cb = a.o + a.d - a.c;
-        if (show && !(zero.checked && !a.o && !a.d && !a.c) && inRange(a.code) && !(balOnly.checked && !cb)) rows.push({ a, dp, leaf, cb });
+        if (show && !(zero.checked && !a.o && !a.d && !a.c) && (!lo && !hi || inRange(a)) && !(balOnly.checked && !cb)) rows.push({ a, dp, leaf, cb });
         if (L === 0 || dp < L) walk(a.id);
       } };
       walk(0);

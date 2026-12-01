@@ -54,7 +54,7 @@ test('G-11 voided documents: each voided document once, with its amount, reason,
   const sl = r.rows.find((x) => x.kind === 'sale');
   assert.equal(sl.id, gone.id); assert.equal(sl.amount, gone.gross); assert.equal(sl.reason, 'typed twice'); assert.equal(sl.voided_by, 'Owner'); assert.equal(sl.entered_by, 'Owner');
   assert.equal(r.rows.find((x) => x.kind === 'expense').reason, 'wrong box');
-  assert.equal(r.rows.find((x) => x.kind === 'journal').amount, 700);
+  assert.equal(r.rows.find((x) => x.kind === 'journal').amount, 700); assert.equal(r.rows.find((x) => x.kind === 'journal').reason, 'not needed', 'the bare reason, as for documents');
   assert.ok(!r.rows.some((x) => x.kind === 'sale' && x.id === keep.id));
   assert.equal(r.total, gone.gross + 5_000 + 700); assert.equal(r.by_kind.sale.n, 1);
   assert.equal(ok(await s.c.get(`${s.p}/reports/voided?from=2000-01-01&to=2000-01-31`)).rows.length, 0);
@@ -108,4 +108,18 @@ test('G-06 sales register: filter by who entered the sale and by unit price; the
   assert.equal(dear.totals.n, 1); assert.equal(dear.totals.amount, c.gross);
   assert.equal(ok(await s.c.get(`${s.p}/sales-register?from=${t}&to=${t}&price_e4=12000000`)).totals.amount, a.gross + b.gross);
   assert.equal((await s.c.get(`${s.p}/sales-register?user_id=abc`)).status, 400);
+});
+
+test('review fixes: a voided delivery shows what it booked (VAT included); a voided sale is not movement for the dormant list', async () => {
+  const s = await org(), t = today();
+  ok(await s.c.patch(`/api/stations/${s.sid}`, { vat_bp: 500 }));
+  const tanks = ok(await s.c.get(`${s.p}/tanks`)); const tank = tanks.find((x) => x.fuel_id === s.g.fuel).id;
+  const d = ok(await s.c.post(`${s.p}/deliveries`, { tank_id: tank, quantity_ml: 100_000, cost_e4: 10_000_000 }), 201);
+  ok(await s.c.post(`${s.p}/deliveries/${d.id}/void`, { reason: 'wrong tank' }));
+  const v = ok(await s.c.get(`${s.p}/reports/voided?from=${t}&to=${t}`)).rows.find((x) => x.kind === 'delivery');
+  assert.equal(v.amount, d.net + d.vat); assert.ok(d.vat > 0);
+  const x = ok(await sale(s, s.d.pump, 10_000), 201); ok(await s.c.post(`${s.p}/sales/${x.id}/void`, { reason: 'typed twice' }));
+  const yesterday = new Date(Date.parse(t + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10);
+  const accts = ok(await s.c.get('/api/accounts')), salesAcct = accts.find((a) => a.sys === 'sales');
+  assert.ok(ok(await s.c.get(`/api/accounting/dormant?since=${yesterday}`)).rows.some((r) => r.id === salesAcct.id), 'a sale and its void cancel out: still dormant');
 });

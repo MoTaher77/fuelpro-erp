@@ -13,11 +13,11 @@ const period = (st, q) => {
   return { from, to };
 };
 
-/* every document that can be voided, with its number and amount; «who» = the person who voided it */
+/* every document that can be voided, with its number and the amount it booked (VAT included; payroll = the salary expense) */
 const VOIDABLE = [
   /* a sale of a daily posting is voided with its posting, which is listed instead */
   ['sale', `SELECT d.id, COALESCE(d.paper_no, d.ref) ref, d.business_date date, d.gross amount, d.void_reason reason, d.voided_at, d.void_by, d.user_id FROM sales d WHERE d.posting_id IS NULL AND d.station_id=?`],
-  ['delivery', `SELECT d.id, d.ref, d.business_date date, d.net amount, d.void_reason reason, d.voided_at, d.void_by, d.user_id FROM deliveries d WHERE d.station_id=?`],
+  ['delivery', `SELECT d.id, d.ref, d.business_date date, d.net + d.vat amount, d.void_reason reason, d.voided_at, d.void_by, d.user_id FROM deliveries d WHERE d.station_id=?`],
   ['expense', `SELECT d.id, NULL ref, d.business_date date, d.gross amount, d.void_reason reason, d.voided_at, d.void_by, d.user_id FROM expenses d WHERE d.station_id=?`],
   ['payment', `SELECT d.id, NULL ref, d.business_date date, d.amount, d.void_reason reason, d.voided_at, d.void_by, d.user_id FROM payments d WHERE d.station_id=?`],
   ['supplier_payment', `SELECT d.id, NULL ref, d.business_date date, d.amount, d.void_reason reason, d.voided_at, d.void_by, d.user_id FROM supplier_payments d WHERE d.station_id=?`],
@@ -25,11 +25,11 @@ const VOIDABLE = [
   ['transfer', `SELECT d.id, NULL ref, d.business_date date, d.value amount, d.void_reason reason, d.voided_at, d.void_by, d.user_id FROM transfers d WHERE (d.from_station_id=? OR d.to_station_id=?)`],
   ['voucher', `SELECT d.id, d.ref_no ref, d.business_date date, d.amount, d.void_reason reason, d.voided_at, d.void_by, d.user_id FROM vouchers d WHERE d.station_id=?`],
   ['employee_move', `SELECT d.id, NULL ref, d.business_date date, d.amount, d.void_reason reason, d.voided_at, d.void_by, d.user_id FROM employee_moves d WHERE d.station_id=?`],
-  ['payroll', `SELECT d.id, d.month ref, d.business_date date, d.total_net amount, d.void_reason reason, d.voided_at, d.void_by, d.user_id FROM payroll_runs d WHERE d.station_id=?`],
+  ['payroll', `SELECT d.id, d.month ref, d.business_date date, d.total_expense amount, d.void_reason reason, d.voided_at, d.void_by, d.user_id FROM payroll_runs d WHERE d.station_id=?`],
   ['posting', `SELECT d.id, CAST(d.no AS TEXT) ref, d.business_date date, d.amount, d.void_reason reason, d.voided_at, d.void_by, d.user_id FROM daily_postings d WHERE d.station_id=?`]
 ];
 
-/** G-11: documents voided in a period (by the document's date), newest first, with the reason and who voided it; reversed manual journals too. */
+/** G-11: documents voided in a period (by the document's date), newest first, with the reason and who voided it; reversed manual and imported journals too. */
 function voidedDocuments(db, user, sid, q) {
   need(user, 'report.read'); const st = station(db, user, sid); const { from, to } = period(st, q);
   const names = new Map(db.prepare('SELECT id, name FROM users WHERE org_id=?').all(user.org_id).map((u) => [u.id, u.name]));
@@ -41,8 +41,8 @@ function voidedDocuments(db, user, sid, q) {
   }
   for (const j of db.prepare(`SELECT j.id, COALESCE(j.ref, j.doc_ref) ref, j.business_date date, j.memo, r.memo reason, r.posted_at voided_at, r.user_id void_by, j.user_id,
       (SELECT SUM(l.debit) FROM journal_lines l WHERE l.journal_id=j.id) amount
-    FROM journals j JOIN journals r ON r.id=j.reversed_by WHERE j.org_id=? AND j.station_id=? AND j.source='manual' AND j.business_date BETWEEN ? AND ?`).all(user.org_id, sid, from, to))
-    rows.push({ kind: 'journal', id: j.id, ref: j.ref, date: j.date, amount: j.amount, reason: j.reason, voided_at: j.voided_at, voided_by: names.get(j.void_by) || null, entered_by: names.get(j.user_id) || null });
+    FROM journals j JOIN journals r ON r.id=j.reversed_by WHERE j.org_id=? AND j.station_id=? AND j.source IN('manual','import') AND j.business_date BETWEEN ? AND ?`).all(user.org_id, sid, from, to))
+    rows.push({ kind: 'journal', id: j.id, ref: j.ref, date: j.date, amount: j.amount, reason: String(j.reason || '').replace(/^Reversal: /, ''), voided_at: j.voided_at, voided_by: names.get(j.void_by) || null, entered_by: names.get(j.user_id) || null });
   rows.sort((a, b) => (b.date + b.voided_at).localeCompare(a.date + a.voided_at) || b.id - a.id);
   const by = {}; for (const r of rows) { const k = by[r.kind] || (by[r.kind] = { n: 0, amount: 0 }); k.n++; k.amount += r.amount || 0; }
   return { from, to, currency: st.currency, cur_dec: st.cur_dec, rows, by_kind: by, total: rows.reduce((s, r) => s + (r.amount || 0), 0) };
@@ -66,7 +66,8 @@ function customerFuel(db, user, sid, q) {
   return { from, to, currency: st.currency, cur_dec: st.cur_dec, fuels, rows, totals };
 }
 
-/** G-17: postable accounts with no posted movement after `since` (in the user's stations), with the last movement date and the balance. */
+/** G-17: postable accounts with no posted movement after `since` (in the user's stations), with the last movement date and the balance.
+    A year-close entry and a voided document (the entry and its reversal) are not movement. */
 function dormantAccounts(db, user, q) {
   need(user, 'report.read');
   let sts = listStations(db, user);
@@ -76,7 +77,7 @@ function dormantAccounts(db, user, q) {
   const since = V.date(q.since, 'since', { optional: true }) || addDays(tzToday(sts[0].timezone), -90);
   const ids = sts.map((s) => s.id), marks = ids.map(() => '?').join(',');
   const rows = db.prepare(`SELECT a.id, a.code, a.name_ar, a.name_en, a.type,
-      (SELECT MAX(j.business_date) FROM journal_lines l JOIN journals j ON j.id=l.journal_id WHERE l.account_id=a.id AND j.status='posted' AND j.station_id IN (${marks})) last_date,
+      (SELECT MAX(j.business_date) FROM journal_lines l JOIN journals j ON j.id=l.journal_id WHERE l.account_id=a.id AND j.status='posted' AND j.source<>'year_close' AND j.reversed_by IS NULL AND j.reversal_of IS NULL AND j.station_id IN (${marks})) last_date,
       (SELECT COALESCE(SUM(l.debit-l.credit),0) FROM journal_lines l JOIN journals j ON j.id=l.journal_id WHERE l.account_id=a.id AND j.status='posted' AND j.station_id IN (${marks})) balance
     FROM accounts a WHERE a.org_id=? AND a.is_group=0 AND a.active=1 ORDER BY a.code`).all(...ids, ...ids, user.org_id)
     .filter((r) => !r.last_date || r.last_date <= since);
