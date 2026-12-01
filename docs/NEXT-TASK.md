@@ -1,5 +1,9 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-01 — 0.45.0 customer search done (G-03), G-02 waits for the owner
+- Done: `public/party-pick.js` in every customer picker (see CHANGELOG 0.45.0). `F.partyPick(list, opts)` behaves like a <select> (`.value`, `.party`, `change`); `F.normAr` is the shared Arabic normaliser — reuse it for any future search (accounts picker `acctPicker` still uses a <datalist>; moving it is a separate change).
+- **G-02 next, needs the owner's answer:** duplicate paper number for the same customer = warning with «save anyway» (proposed) or refusal. Finding: imported `sales.bill` holds the old station bill id (MBMID), 2,435 same-day repeats per customer; the posting screen (0.44) writes the paper number into the same column → add `sales.paper_no` (migration v21), move 0.44 postings' values there, search + statement + duplicate check on it.
+
 ## 2026-12-01 — owner: stop desktop & Android, develop the main system (ADR-45)
 - v2 (desktop, phone, server edition) paused; KI-23, KI-27, KI-34 wait. All new work in v1.
 - Next in v1, by the owner's choice: gaps of `docs/M7-GAP-ANALYSIS.md` — proposed G-02 + G-03 (paper invoice number, customer search everywhere), then small reports (G-11, G-12, G-08, G-10, G-13, G-14), then per-user permissions (G-18/G-19). Open question for G-02: a duplicate paper number = warning or refusal.
