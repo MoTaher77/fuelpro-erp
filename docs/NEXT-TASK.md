@@ -1,5 +1,10 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-02 — 0.52.0 permissions G-18/G-19 (owner: «complete the permissions»)
+- Done: ADR-48. Users screen → «تعديل الصلاحيات» → «صلاحيات خاصة بهذا المستخدم» (follow the role / the opposite) and «نسخ صلاحيات مستخدم». `doc.backdate`, `sale.belowcost`. Schema v24. CACHE `fuelpro-shell-v71`.
+- Owner: after the update, review the staff at the station and refuse what each should not do (e.g. `doc.backdate` for a supervisor).
+- Not done: account secrecy (old 54–55), low priority. Still waiting on the owner: G-04 drafts, G-07 journal templates, G-21 attachments, the Flutter API design draft.
+
 ## 2026-12-01 — 0.51.0 signature visual layer (owner: «use ui-ux-pro-max, fabulous and world-class, keep the font»)
 - Done: ADR-47 (light, depth, living details on the same emerald & gold and Arial). CACHE `fuelpro-shell-v70`. Design-gallery baseline renewed.
 - Owner: look at it on the laptop and the phone; say which details to tone up or down (e.g. the hero rings, the tank waves, the pointer light) — each is one rule in `public/app.css` / `public/motion.css`.

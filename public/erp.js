@@ -317,12 +317,34 @@
 
   /* ================================ USERS & ROLES ================================ */
   F.VIEWS.users = async (main) => {
-    const users = await api('GET', '/api/users'); const stName = (id) => (S.stations.find(s => s.id === id) || {}).name || '#' + id;
+    const [users, cat] = await Promise.all([api('GET', '/api/users'), api('GET', '/api/users/perms')]); const stName = (id) => (S.stations.find(s => s.id === id) || {}).name || '#' + id;
+    /* G-18: one select per permission — follow the role (its answer shown), allowed, not allowed; null = follow the role */
+    const permList = (roleSel, own) => {
+      const box = h('div', { class: 'perm-grid' }), pick = {};
+      const draw = () => { box.replaceChildren(); const def = new Set(cat.roles[roleSel.value] || []);
+        if (roleSel.value === 'admin') { box.append(h('p', { class: 'muted' }, T('adminAllPerms'))); return; }
+        for (const p of [...cat.grantable].sort((a, b) => T('pm.' + a).localeCompare(T('pm.' + b), P.lang))) {
+          const other = def.has(p) ? '0' : '1';   // only the opposite of the role is a choice of its own
+          let cur = pick[p] !== undefined ? pick[p] : own[p] === undefined ? '' : own[p] ? '1' : '0'; if (cur !== other) cur = '';
+          const s = h('select', { 'aria-label': T('pm.' + p), class: cur ? 'perm-own' : null, onchange: () => { pick[p] = s.value; s.classList.toggle('perm-own', !!s.value); } },
+            h('option', { value: '' }, T(def.has(p) ? 'permFollowYes' : 'permFollowNo')), h('option', { value: other }, T(other === '1' ? 'permAllow' : 'permDeny')));
+          s.value = cur; box.append(h('label', { class: 'perm-row' }, h('span', null, T('pm.' + p)), s));
+        } };
+      roleSel.addEventListener('change', draw); draw();
+      const ownCount = Object.keys(own).length;
+      return { node: h('details', { class: 'perm-box', open: ownCount ? true : null }, h('summary', null, T('ownPerms'), ownCount ? h('span', { class: 'chip' }, T('ownPermsN', { n: ownCount })) : null), h('p', { class: 'hint' }, T('ownPermsHelp')), box),
+        value: () => { const out = {}; for (const p of cat.grantable) { const v = pick[p] !== undefined ? pick[p] : own[p] === undefined ? '' : own[p] ? '1' : '0'; out[p] = v === '' ? null : v === '1'; } return out; } };
+    };
+    const copySel = (id, exceptId) => sel(id, [['', T('copyNone')], ...users.filter(u => u.id !== exceptId && u.role !== 'owner' && (u.role !== 'admin' || S.user.role === 'owner') && !/@old-system\.invalid$/i.test(u.email)).map(u => [String(u.id), u.name + ' — ' + T(u.role)])], '');
     const stationBoxes = (prefix, chosen) => h('div', { class: 'chips' }, S.stations.map(s => h('label', { class: 'check' }, h('input', { type: 'checkbox', class: prefix, value: s.id, checked: chosen.includes(s.id) }), s.name)));
     const editUser = (u) => {
       const role = sel('euRole', ROLE_LIST.filter(r => r !== 'admin' || S.user.role === 'owner').map(r => [r, T(r)]), u.role), boxes = stationBoxes('eus', u.station_ids);
-      const m = modal(T('editAccess') + ': ' + u.name, h('form', { onsubmit: guard(async (e) => { e.preventDefault(); const ids = [...m.querySelectorAll('.eus:checked')].map(x => +x.value); await api('PATCH', '/api/users/' + u.id, { role: role.value, station_ids: ids }); m.remove(); toast(T('saved')); render(); }) },
-        field(T('role'), role), h('label', null, T('stations')), boxes, h('p', { class: 'hint' }, T('roleHelp')), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save')))));
+      const perms = permList(role, u.perms || {}), copy = copySel('euCopy', u.id);
+      copy.addEventListener('change', () => { perms.node.hidden = !!copy.value; role.disabled = !!copy.value; });
+      const m = modal(T('editAccess') + ': ' + u.name, h('form', { onsubmit: guard(async (e) => { e.preventDefault(); const ids = [...m.querySelectorAll('.eus:checked')].map(x => +x.value);
+        const body = copy.value ? { copy_from: +copy.value, station_ids: ids } : { role: role.value, station_ids: ids, ...(role.value === 'admin' ? {} : { perms: perms.value() }) };
+        await api('PATCH', '/api/users/' + u.id, body); m.remove(); toast(T('saved')); render(); }) },
+        field(T('role'), role), field(T('copyFrom'), copy), h('p', { class: 'hint' }, T('copyHelp')), h('label', null, T('stations')), boxes, h('p', { class: 'hint' }, T('roleHelp')), perms.node, h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save')))));
     };
     const activateOld = (u) => {
       const em = h('input', { type: 'email', required: true }), pw = h('input', { type: 'password', autocomplete: 'new-password', required: true }), role = sel('auRole', ROLE_LIST.filter(r => r !== 'admin' || S.user.role === 'owner').map(r => [r, T(r)]), 'cashier'), boxes = stationBoxes('aus', [S.sid]);
@@ -333,7 +355,8 @@
     const seen = (x) => x.online ? h('span', { class: 'pill ok-pill' }, T('onlineNow'))
       : x.sessions ? h('span', { class: 'muted small' }, T('lastSeen', { t: fdt(x.last_seen_at) })) : h('span', { class: 'muted' }, '—');
     const signOut = (x) => guard(async () => { if (!confirm(T('signOutConfirm', { u: x.name }))) return; const r = await api('POST', `/api/users/${x.id}/signout`); toast(T('signedOutN', { n: r.sessions })); render(); });
-    main.append(sec(T('users'), table([T('name'), T('email'), T('role'), T('stations'), T('tfa'), T('lastLogin'), T('uStatus'), ''], users.map(x => [x.name, /@old-system\.invalid$/i.test(x.email) ? h('span', { class: 'chip' }, T('oldUser')) : h('span', { class: 'ltr' }, x.email), T(x.role),
+    const ownN = (x) => Object.keys(x.perms || {}).length;
+    main.append(sec(T('users'), table([T('name'), T('email'), T('role'), T('stations'), T('tfa'), T('lastLogin'), T('uStatus'), ''], users.map(x => [x.name, /@old-system\.invalid$/i.test(x.email) ? h('span', { class: 'chip' }, T('oldUser')) : h('span', { class: 'ltr' }, x.email), ownN(x) ? h('span', null, T(x.role), h('div', { class: 'muted small' }, T('ownPermsN', { n: ownN(x) }))) : T(x.role),
       ['owner', 'admin'].includes(x.role) ? h('span', { class: 'muted' }, T('allStations')) : x.station_ids.map(stName).join('، '),
       x.totp_enabled ? h('span', { class: 'pill ok-pill' }, T('tfaOn')) : h('span', { class: 'muted' }, T('tfaOff')),
       x.last_login_at ? h('span', null, fdt(x.last_login_at), x.last_login_device ? h('div', { class: 'muted small' }, x.last_login_device) : null) : h('span', { class: 'muted' }, T('neverIn')),
@@ -344,9 +367,11 @@
         x.totp_enabled ? h('button', { class: 'btn ghost sm', onclick: guard(async () => { await api('PATCH', '/api/users/' + x.id, { reset_2fa: true }); toast(T('saved')); render(); }) }, T('reset2fa')) : null)])), h('p', { class: 'hint' }, T('roleHelp'))));
     main.append(await loginHistorySection(users));
     const n = h('input', { id: 'nuName' }), e = h('input', { id: 'nuEmail', type: 'email' }), pw = h('input', { id: 'nuPass', type: 'password', autocomplete: 'new-password' }), role = sel('nuRole', ROLE_LIST.filter(r => r !== 'admin' || S.user.role === 'owner').map(r => [r, T(r)]), 'cashier');
-    const boxes = stationBoxes('nus', [S.sid]);
-    main.append(h('form', { class: 'card', onsubmit: guard(async (ev) => { ev.preventDefault(); const ids = [...main.querySelectorAll('.nus:checked')].map(x => +x.value); await api('POST', '/api/users', { name: n.value, email: e.value, password: pw.value, role: role.value, station_ids: ids }); toast(T('saved')); render(); }) },
-      h('h2', null, T('addUser')), h('div', { class: 'grid' }, field(T('name'), n), field(T('email'), e), field(T('password'), pw), field(T('role'), role)), h('label', null, T('stations')), boxes, h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('add')))));
+    const boxes = stationBoxes('nus', [S.sid]), copy = copySel('nuCopy');
+    copy.addEventListener('change', () => { role.disabled = !!copy.value; });
+    main.append(h('form', { class: 'card', onsubmit: guard(async (ev) => { ev.preventDefault(); const ids = [...main.querySelectorAll('.nus:checked')].map(x => +x.value);
+      await api('POST', '/api/users', { name: n.value, email: e.value, password: pw.value, station_ids: ids, ...(copy.value ? { copy_from: +copy.value } : { role: role.value }) }); toast(T('saved')); render(); }) },
+      h('h2', null, T('addUser')), h('div', { class: 'grid' }, field(T('name'), n), field(T('email'), e), field(T('password'), pw), field(T('role'), role), field(T('copyFrom'), copy)), h('p', { class: 'hint' }, T('copyHelp')), h('label', null, T('stations')), boxes, h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('add')))));
   };
 
   /* sign-in history (owner/admin): who signed in or out, failed attempts, when, from which device and address */

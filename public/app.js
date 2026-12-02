@@ -204,6 +204,22 @@ window.FPFMT = (function () {
       return send(true);
     }
   }
+  /* The server's «are you sure?» answers (409), each confirmed once and sent again with its flag: a repeated paper number (G-02)
+     and selling below the stock's average cost (G-19). send(flags) returns the request; null = the user kept the form. */
+  const ASKS = {
+    DUPLICATE_PAPER_NO: ['allow_duplicate_paper', (d) => T('dupPaperQ', { n: d.paper_no || '', d: d.date ? fdate(d.date) : '' })],
+    BELOW_COST: ['allow_below_cost', (d) => d.cost_e4 !== undefined ? T('belowCostPriceQ', { c: priceInput(d.cost_e4), u: uLbl() }) : T('belowCostSaleQ', { a: money(d.net), c: money(d.cost) })]
+  };
+  async function askChecks(send) {
+    const flags = {};
+    for (;;) {
+      try { return await send(flags); } catch (e) {
+        const a = ASKS[e.code]; if (!a || flags[a[0]]) throw e;
+        if (!confirm(a[1](e.details || {}))) return null;
+        flags[a[0]] = true;
+      }
+    }
+  }
   async function api(method, path, body) {
     const read = method === 'GET';
     let res;
@@ -595,7 +611,7 @@ window.FPFMT = (function () {
         if (close.value.trim()) body.close_ml = num(close.value, volMl); else body.quantity_ml = num(qty.value, volMl);
         { const d = discOf(1); if (d.discount) body.discount = d.discount; if (d.discount_bp) body.discount_bp = d.discount_bp; }
         if (type.value === 'credit' && paper.value.trim()) body.paper_no = paper.value.trim();
-        let saved; try { saved = await paperCheck((anyway) => api('POST', sp('/sales'), anyway ? { ...body, allow_duplicate_paper: true } : body)); } catch (er) { if (er.code === 'METER_MISMATCH') await loadBase(); throw er; }
+        let saved; try { saved = await askChecks((flags) => api('POST', sp('/sales'), { ...body, ...flags })); } catch (er) { if (er.code === 'METER_MISMATCH') await loadBase(); throw er; }
         if (!saved) { paper.focus(); return; }
         cid = crypto.randomUUID(); disc.value = ''; paper.value = ''; toast(T('saved')); await refresh();
       }) }, h('h2', null, T('newSale')), h('div', { class: 'grid' }, field(T('pump'), pump), field(T('prevMeter', { u: uLbl() }), open), field(T('closeMeter', { u: uLbl() }), close), field(T('qtyOr', { u: uLbl() }), qty), field(T('payType'), type), custW, paperW, discW), preview, h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save'))));
@@ -658,7 +674,7 @@ window.FPFMT = (function () {
       const canCfg = cd('config.edit'), owner = cd('users.manage'), u = uLbl();
       const mini = (fn, ...kids) => h('form', { class: 'row', autocomplete: 'off', onsubmit: guard(async (e) => { e.preventDefault(); await fn(); await refresh(); }) }, ...kids, h('button', { class: 'btn', type: 'submit' }, T('add')));
       if (canCfg) {
-        const rows = S.fuels.map(f => { const p = h('input', { id: 'pr' + f.id, inputmode: 'decimal', value: priceInput(f.price_e4), 'aria-label': T('price', { u: uLbl() }) + ' — ' + f.name }); return [f.name, p, h('button', { class: 'btn sm', onclick: guard(async () => { await api('PATCH', sp('/fuels/' + f.id), { price_e4: num(p.value, priceE4) }); toast(T('saved')); await loadBase(); }) }, T('save'))]; });
+        const rows = S.fuels.map(f => { const p = h('input', { id: 'pr' + f.id, inputmode: 'decimal', value: priceInput(f.price_e4), 'aria-label': T('price', { u: uLbl() }) + ' — ' + f.name }); return [f.name, p, h('button', { class: 'btn sm', onclick: guard(async () => { if (!await askChecks((flags) => api('PATCH', sp('/fuels/' + f.id), { price_e4: num(p.value, priceE4), ...flags }))) return; toast(T('saved')); await loadBase(); }) }, T('save'))]; });
         const fn = h('input', { id: 'fName' }), fp = h('input', { id: 'fPrice', inputmode: 'decimal' });
         const tn = h('input', { id: 'tName' }), tf = sel('tFuel', S.fuels.map(f => [f.id, f.name])), tc = h('input', { id: 'tCap', inputmode: 'decimal' }), tl = h('input', { id: 'tLvl', inputmode: 'decimal', value: '0' });
         const pn = h('input', { id: 'pName' }), pt = sel('pTank', S.tanks.map(t => [t.id, `${t.name} — ${t.fuel_name}`])), pm = h('input', { id: 'pMeter', inputmode: 'decimal', value: '0' });
@@ -939,6 +955,6 @@ window.FPFMT = (function () {
   };
   /** A date range as words: «من … إلى …» (an arrow would point backwards in Arabic); `f` formats each date (default: the screen's date format). */
   const period = (from, to, f = fdate) => `${T('from')} ${f(from)} ${T('to')} ${f(to)}`;
-  window.FP = { h, T, D, P, S, api, paperCheck, period, sp, guard, toast, field, sel, table, stat, sec, modal, askReason, voidBtn, refresh, render, loadBase, cd, money, vol, volNum, volMl, parseDec, dec, memoText,
+  window.FP = { h, T, D, P, S, api, paperCheck, askChecks, period, sp, guard, toast, field, sel, table, stat, sec, modal, askReason, voidBtn, refresh, render, loadBase, cd, money, vol, volNum, volMl, parseDec, dec, memoText,
     fdate, fdt, ftime, todayIso, num, volFree: (ml) => priceFree(ml), priceShow, priceE4, uLbl, nfmt, dtf, csv, printNode, fitTables, icon, VIEWS, boot, countUp, statN, tankViz, animateIn };
 })();

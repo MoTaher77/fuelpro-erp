@@ -521,6 +521,13 @@ ALTER TABLE customers ADD COLUMN tax_no TEXT;
 ALTER TABLE customers ADD COLUMN note TEXT;
 ALTER TABLE currencies ADD COLUMN min_rate_e6 INTEGER CHECK(min_rate_e6 IS NULL OR min_rate_e6>0);
 ALTER TABLE currencies ADD COLUMN max_rate_e6 INTEGER CHECK(max_rate_e6 IS NULL OR max_rate_e6>0);
+`,
+/* v24 (0.52.0): one user's own grants (allow=1) and refusals (allow=0) on top of the role's permissions (G-18). */
+`
+CREATE TABLE IF NOT EXISTS user_perms(
+  user_id INTEGER NOT NULL REFERENCES users(id), perm TEXT NOT NULL, allow INTEGER NOT NULL CHECK(allow IN(0,1)),
+  PRIMARY KEY(user_id, perm)
+) WITHOUT ROWID;
 `
 ];
 

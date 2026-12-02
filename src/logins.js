@@ -49,7 +49,7 @@ function presence(db, orgId) {
 
 /** The history, newest first, filtered by user / kind / dates (UTC days), paged with `before` (an id). */
 function list(db, user, q) {
-  if (!auth.can(user.role, 'users.manage')) throw forbidden();
+  if (!auth.can(user, 'users.manage')) throw forbidden();
   const uid = V.int(q.user_id === undefined || q.user_id === '' ? undefined : Number(q.user_id), 'user_id', { min: 1, optional: true });
   const kind = q.kind ? V.oneOf(q.kind, 'kind', ['login', 'logout', 'failed', 'signed_out']) : null;
   const from = V.date(q.from, 'from', { optional: true }), to = V.date(q.to, 'to', { optional: true });
