@@ -2,7 +2,7 @@
 
 ## 2026-12-01 — 0.51.0 signature visual layer (owner: «use ui-ux-pro-max, fabulous and world-class, keep the font»)
 - Done: ADR-47 (light, depth, living details on the same emerald & gold and Arial). CACHE `fuelpro-shell-v70`. Design-gallery baseline renewed.
-- Owner: look at it on the laptop and the phone; say which details to tone up or down (e.g. the hero's turning sweep, the tank waves, the pointer light) — each is one rule in `public/app.css` / `public/motion.css`.
+- Owner: look at it on the laptop and the phone; say which details to tone up or down (e.g. the hero rings, the tank waves, the pointer light) — each is one rule in `public/app.css` / `public/motion.css`.
 - Still waiting on the owner from before: G-18/G-19, G-04, G-07, G-21; the Flutter API design draft.
 
 ## 2026-12-01 — 0.50.0 gap batch 2 done (no owner decision needed)

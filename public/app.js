@@ -520,7 +520,7 @@ window.FPFMT = (function () {
   }
   { let q = 0; const soon = () => { if (!q) q = requestAnimationFrame(() => { q = 0; inkTabs(); }); };
     new MutationObserver(soon).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-selected'] });
-    window.addEventListener('resize', soon); }
+    window.addEventListener('resize', soon); if (document.fonts) document.fonts.ready.then(soon); }
   /* 0.51: a soft light follows the pointer over the figure tiles (a pseudo-element moved by a transform; mouse only) */
   if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
     let q = 0, ev = null;

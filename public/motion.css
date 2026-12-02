@@ -1,5 +1,5 @@
 /* FuelPro motion (ADR-43, ADR-47) — sure and quick: state changes stay under 300 ms and move only transform / opacity; since
-   0.51 a few quiet living details loop (tank liquid, the dashboard's lights) and all of it stops with reduced motion.
+   0.51 one quiet living detail loops (the liquid in the tanks; the review measured the hero's sweep and drifting lights at ~400 repaints/s, so they stay still) and all of it stops with reduced motion.
    One file for v1 and v2 (v2/packages/ui/src/style.css holds a verbatim copy; scripts/ui-lint.js fails if they differ).
    Rules kept by ui-lint: every @keyframes lives here, only transform and opacity move, nothing lasts more than 300 ms
    (the dashboard's one-time count-up is 600 ms of text, not of layout). prefers-reduced-motion turns it all off. */
@@ -46,7 +46,7 @@
   transition:transform var(--dur-3) var(--ease-out),opacity var(--dur-1)}
 .side-ink.on{opacity:1}
 /* ---- tab bars: one gold line slides under the open tab (app.js inkTabs; 1 px wide, stretched by scaleX) ---- */
-.tabs .tab-ink{position:absolute;bottom:var(--sp-1);inset-inline-start:0;width:1px;height:2px;border-radius:99px;background:linear-gradient(90deg,var(--gold),var(--gold2),var(--gold));
+.tabs .tab-ink{position:absolute;bottom:var(--sp-1);inset-inline-start:0;width:1px;height:2px;border-radius:99px;background:var(--gold);
   transform-origin:0 0;pointer-events:none;transition:transform var(--dur-3) var(--ease-out)}
 
 /* ---- buttons: a short press; busy shows a turning ring inside the button ---- */
@@ -61,15 +61,9 @@ button:active:not(:disabled),.btn:active,.iconbtn:active{transform:scale(.98)}
 .skel .sk{position:relative;overflow:hidden}
 .skel .sk::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--gold) 10%,transparent),transparent);transform:translateX(-100%);animation:shimmer 1.4s var(--ease-in-out) infinite}
 
-/* ---- living details (loops, all off with reduced motion): the fuel in a tank moves like a liquid, the dashboard's lights drift
-   slowly and a gold sweep turns round the day's figure; the open shift's dot sends out a ring ---- */
+/* ---- living detail (a loop, off with reduced motion): the fuel in a tank moves like a liquid — two transformed layers, cheap ---- */
 .tankviz .liquid::before{animation:spin 7s linear infinite}
 .tankviz .liquid::after{animation:spin 11s linear infinite}
-.hero::before{animation:float 18s var(--ease-in-out) infinite}
-.hero::after{animation:float 24s var(--ease-in-out) -6s infinite reverse}
-.hero-grid::after{animation:spin 9s linear infinite}
-.authbg i{animation:float 22s var(--ease-in-out) infinite}
-.live i::after{animation:ripple 1.8s var(--ease-out) infinite}
 
 /* ---- fills (tanks, gauges, profit bars): their final size at once, the motion is a transform ---- */
 .tankviz .liquid{animation:fill-up var(--dur-3) var(--ease-out) backwards}

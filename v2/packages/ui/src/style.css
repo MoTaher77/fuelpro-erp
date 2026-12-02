@@ -51,7 +51,7 @@
   --hi:rgba(255,255,255,.78);--card-bg:linear-gradient(180deg,var(--surface) 0%,color-mix(in srgb,var(--surface2) 38%,var(--surface)) 100%);
   --edge:linear-gradient(90deg,transparent,color-mix(in srgb,var(--gold) 62%,transparent),transparent);
   --metal:linear-gradient(135deg,#8a6a24 0%,#c9a65a 28%,#f1dea6 50%,#c9a65a 72%,#8a6a24 100%);
-  --gold-text:linear-gradient(180deg,#fcf0cc 0%,#e9cc85 52%,#c9a65a 100%);
+  --gold-text:linear-gradient(180deg,#fcf0cc 0%,#f0d89a 55%,#f3d797 100%);
   --mesh:radial-gradient(1100px 560px at 100% -12%,color-mix(in srgb,var(--gold2) 20%,transparent),transparent 62%),radial-gradient(980px 540px at -6% -8%,color-mix(in srgb,var(--accent) 11%,transparent),transparent 60%);
   --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");--grain-o:.05;
   --grain-lit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
@@ -158,7 +158,7 @@ th { position: sticky; top: 0; background: var(--surface2); color: var(--accent)
 .qr svg { display: block; background: var(--white); padding: 8px; border-radius: 8px }
 /* ---- motion: verbatim from public/motion.css ---- */
 /* FuelPro motion (ADR-43, ADR-47) — sure and quick: state changes stay under 300 ms and move only transform / opacity; since
-   0.51 a few quiet living details loop (tank liquid, the dashboard's lights) and all of it stops with reduced motion.
+   0.51 one quiet living detail loops (the liquid in the tanks; the review measured the hero's sweep and drifting lights at ~400 repaints/s, so they stay still) and all of it stops with reduced motion.
    One file for v1 and v2 (v2/packages/ui/src/style.css holds a verbatim copy; scripts/ui-lint.js fails if they differ).
    Rules kept by ui-lint: every @keyframes lives here, only transform and opacity move, nothing lasts more than 300 ms
    (the dashboard's one-time count-up is 600 ms of text, not of layout). prefers-reduced-motion turns it all off. */
@@ -205,7 +205,7 @@ th { position: sticky; top: 0; background: var(--surface2); color: var(--accent)
   transition:transform var(--dur-3) var(--ease-out),opacity var(--dur-1)}
 .side-ink.on{opacity:1}
 /* ---- tab bars: one gold line slides under the open tab (app.js inkTabs; 1 px wide, stretched by scaleX) ---- */
-.tabs .tab-ink{position:absolute;bottom:var(--sp-1);inset-inline-start:0;width:1px;height:2px;border-radius:99px;background:linear-gradient(90deg,var(--gold),var(--gold2),var(--gold));
+.tabs .tab-ink{position:absolute;bottom:var(--sp-1);inset-inline-start:0;width:1px;height:2px;border-radius:99px;background:var(--gold);
   transform-origin:0 0;pointer-events:none;transition:transform var(--dur-3) var(--ease-out)}
 
 /* ---- buttons: a short press; busy shows a turning ring inside the button ---- */
@@ -220,15 +220,9 @@ button:active:not(:disabled),.btn:active,.iconbtn:active{transform:scale(.98)}
 .skel .sk{position:relative;overflow:hidden}
 .skel .sk::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--gold) 10%,transparent),transparent);transform:translateX(-100%);animation:shimmer 1.4s var(--ease-in-out) infinite}
 
-/* ---- living details (loops, all off with reduced motion): the fuel in a tank moves like a liquid, the dashboard's lights drift
-   slowly and a gold sweep turns round the day's figure; the open shift's dot sends out a ring ---- */
+/* ---- living detail (a loop, off with reduced motion): the fuel in a tank moves like a liquid — two transformed layers, cheap ---- */
 .tankviz .liquid::before{animation:spin 7s linear infinite}
 .tankviz .liquid::after{animation:spin 11s linear infinite}
-.hero::before{animation:float 18s var(--ease-in-out) infinite}
-.hero::after{animation:float 24s var(--ease-in-out) -6s infinite reverse}
-.hero-grid::after{animation:spin 9s linear infinite}
-.authbg i{animation:float 22s var(--ease-in-out) infinite}
-.live i::after{animation:ripple 1.8s var(--ease-out) infinite}
 
 /* ---- fills (tanks, gauges, profit bars): their final size at once, the motion is a transform ---- */
 .tankviz .liquid{animation:fill-up var(--dur-3) var(--ease-out) backwards}
