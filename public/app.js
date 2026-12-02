@@ -506,6 +506,30 @@ window.FPFMT = (function () {
     ink.style.height = (ab.height - 16) + 'px'; ink.style.transition = 'none'; ink.style.transform = `translateY(${inkY == null ? y : inkY}px)`; ink.classList.add('on');
     requestAnimationFrame(() => requestAnimationFrame(() => { ink.style.transition = ''; ink.style.transform = `translateY(${y}px)`; inkY = y; }));
   }
+  /* 0.51 (ADR-47): every tab bar gets one gold line that slides under the open tab. A 1 px line stretched by scaleX, so only a
+     transform moves; offsetLeft is the same physical measure for the line and the tab in both directions and ignores the scroll. */
+  function inkTabs() {
+    document.querySelectorAll('.tabs').forEach((bar) => {
+      const b = bar.querySelector('button[aria-selected=true]'); let ink = bar.querySelector(':scope > .tab-ink');
+      if (!b || !b.offsetWidth) { if (ink && !b) ink.remove(); return; }
+      const fresh = !ink; if (fresh) { ink = h('i', { class: 'tab-ink', 'aria-hidden': 'true' }); ink.style.transition = 'none'; bar.append(ink); bar.classList.add('inked'); }
+      const w = Math.max(12, b.offsetWidth - 24);
+      ink.style.transform = `translateX(${b.offsetLeft - ink.offsetLeft + (b.offsetWidth - w) / 2}px) scaleX(${w})`;
+      if (fresh) requestAnimationFrame(() => requestAnimationFrame(() => { ink.style.transition = ''; }));
+    });
+  }
+  { let q = 0; const soon = () => { if (!q) q = requestAnimationFrame(() => { q = 0; inkTabs(); }); };
+    new MutationObserver(soon).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-selected'] });
+    window.addEventListener('resize', soon); if (document.fonts) document.fonts.ready.then(soon); }
+  /* 0.51: a soft light follows the pointer over the figure tiles (a pseudo-element moved by a transform; mouse only) */
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    let q = 0, ev = null;
+    document.addEventListener('pointermove', (e) => { ev = e; if (!q) q = requestAnimationFrame(() => {
+      q = 0; const el = ev.target instanceof Element ? ev.target.closest('.kpi,.stat') : null; if (!el) return;
+      const r = el.getBoundingClientRect(), rtl = document.documentElement.dir === 'rtl';
+      el.style.setProperty('--mx', Math.round(ev.clientX - (rtl ? r.right : r.left)) + 'px'); el.style.setProperty('--my', Math.round(ev.clientY - r.top) + 'px');
+    }); }, { passive: true });
+  }
   function toggleTheme() {
     const flip = () => { P.theme = isDark() ? 'light' : 'dark'; applyPrefs(); };
     if (document.startViewTransition && !calm()) return viewTransition(flip);

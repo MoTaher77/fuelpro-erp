@@ -22,3 +22,4 @@ node_modules/
 # Artifact edition build output and the test-only sql.js link
 web/dist*/
 node_modules
+__pycache__/

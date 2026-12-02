@@ -31,6 +31,16 @@
   --viz-1:#13775d;--viz-2:#b08d3c;--viz-3:#3d5f8c;--viz-ly:#a7a091;--viz-grid:#ece6d8;
   --age-0:#efe2c2;--age-1:#d8bd7c;--age-2:#b08d3c;--age-3:#866a2a;--age-4:#5a4516;
   --glow1:rgba(212,180,106,.22);--glow2:rgba(63,184,150,.20);--hero-ink2:#cfe3dc;--hero-ink3:#b9d3ca;--live:#5fe0bd;--scrim:rgba(4,12,10,.55);
+  /* 0.51 signature layer (ADR-47): light that falls on the surfaces, a fine paper grain, brushed gold for details; var-based, so every palette and night mode follows */
+  --hi:rgba(255,255,255,.78);--card-bg:linear-gradient(180deg,var(--surface) 0%,color-mix(in srgb,var(--surface2) 38%,var(--surface)) 100%);
+  --edge:linear-gradient(90deg,transparent,color-mix(in srgb,var(--gold) 62%,transparent),transparent);
+  --metal:linear-gradient(135deg,#8a6a24 0%,#c9a65a 28%,#f1dea6 50%,#c9a65a 72%,#8a6a24 100%);
+  --gold-text:linear-gradient(180deg,#fcf0cc 0%,#f0d89a 55%,#f3d797 100%);
+  --mesh:radial-gradient(1100px 560px at 100% -12%,color-mix(in srgb,var(--gold2) 20%,transparent),transparent 62%),radial-gradient(980px 540px at -6% -8%,color-mix(in srgb,var(--accent) 11%,transparent),transparent 60%);
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");--grain-o:.05;
+  --grain-lit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  --spot:color-mix(in srgb,var(--gold2) 26%,transparent);--lift:0 1px 2px rgba(20,32,28,.06),0 18px 36px -18px rgba(20,32,28,.28);
+  --glow-accent:0 10px 24px -12px color-mix(in srgb,var(--accent) 75%,transparent);
   /* primitives: fixed colours the screens already used, named (theme-independent) */
   --black:#000;--blue-600:#3b6fb6;--emerald-100:#cfe3dc;--emerald-150:#c6ddd5;--emerald-200:#b9d3ca;--emerald-25:#f6fbf8;--emerald-25b:#f3f7f5;--emerald-300:#5fe0bd;--emerald-400:#2fc29d;--emerald-50:#dfeee7;--emerald-500:#14a07f;--emerald-700:#0c6b55;--emerald-800:#0b5a44;--emerald-950:#0d2a24;--gold-200:#f3d797;--gold-200b:#f3d98b;--gold-300:#e2bd6c;--gold-300b:#e0bf73;--gold-300c:#e3c07a;--gold-300d:#dcb766;--gold-50:#fbf3dc;--gold-500:#d4a73c;--gold-550:#c8962e;--gold-600:#b0832f;--gold-700:#8a611a;--gold-950:#2a1d04;--gold-ink:#1d1606;--gold-ink-2:#1e1606;--gray-500:#7f7f7f;--gray-600:#555;--gray-800:#333;--gray-950:#111;--night:#040c0a;--onyx-900:#1c1c20;--red-300:#f08a7b;--red-400:#e0786c;--red-650:#c2412d;--red-700:#b4372c;--rose-950:#3a1020;--sapphire-900:#13224a;--whatsapp:#25d366;--whatsapp-dark:#128c4a;--white:#ffffff}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){
@@ -43,7 +53,9 @@
   --side1:#051510;--side2:#020b08;--side-active:rgba(227,201,138,.10);
   --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 30px -14px rgba(0,0,0,.65);--shadow-lg:0 30px 60px -22px rgba(0,0,0,.8);
   --grad:linear-gradient(180deg,#46c09e 0%,#3fb896 100%);--hero:radial-gradient(120% 140% at 100% 0%,#0d4a3b 0%,#062e25 50%,#020c09 100%);--viz-1:#3fb896;--viz-2:#c9a65a;--viz-3:#6f93c9;--viz-ly:#5b6c66;--viz-grid:#182924;
-  --age-0:#3d3118;--age-1:#6b5424;--age-2:#a3843f;--age-3:#c9a65a;--age-4:#e3c98a;color-scheme:dark}}
+  --age-0:#3d3118;--age-1:#6b5424;--age-2:#a3843f;--age-3:#c9a65a;--age-4:#e3c98a;
+  --hi:rgba(255,255,255,.05);--grain-o:.07;--spot:color-mix(in srgb,var(--gold2) 20%,transparent);--lift:0 1px 0 rgba(255,255,255,.04) inset,0 22px 44px -18px rgba(0,0,0,.85);
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");color-scheme:dark}}
 :root[data-theme=dark]{
   --bg:#07120f;--bg2:#0a1814;--surface:#0c1a16;--surface2:#10221d;--glass:rgba(10,22,18,.8);
   --ink:#ecf3ef;--muted:#9db0a8;--line:#1a2e28;--line2:#264038;
@@ -54,7 +66,9 @@
   --side1:#051510;--side2:#020b08;--side-active:rgba(227,201,138,.10);
   --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 30px -14px rgba(0,0,0,.65);--shadow-lg:0 30px 60px -22px rgba(0,0,0,.8);
   --grad:linear-gradient(180deg,#46c09e 0%,#3fb896 100%);--hero:radial-gradient(120% 140% at 100% 0%,#0d4a3b 0%,#062e25 50%,#020c09 100%);--viz-1:#3fb896;--viz-2:#c9a65a;--viz-3:#6f93c9;--viz-ly:#5b6c66;--viz-grid:#182924;
-  --age-0:#3d3118;--age-1:#6b5424;--age-2:#a3843f;--age-3:#c9a65a;--age-4:#e3c98a;color-scheme:dark}
+  --age-0:#3d3118;--age-1:#6b5424;--age-2:#a3843f;--age-3:#c9a65a;--age-4:#e3c98a;
+  --hi:rgba(255,255,255,.05);--grain-o:.07;--spot:color-mix(in srgb,var(--gold2) 20%,transparent);--lift:0 1px 0 rgba(255,255,255,.04) inset,0 22px 44px -18px rgba(0,0,0,.85);
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");color-scheme:dark}
 
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -67,8 +81,8 @@ h1,h2,h3{text-wrap:balance;letter-spacing:-.01em}
 :focus-visible{outline:2px solid var(--gold-strong);outline-offset:2px}
 
 /* ---------- motion ---------- */
-.card,.tw{animation:rise var(--dur) var(--ease) both}
-.grid>.stat,.kpis>.kpi{animation:pop var(--dur-fast) var(--ease) both}
+.card,.tw{animation:rise var(--dur) var(--ease) backwards}   /* backwards, not both: once in place the hover may lift it */
+.grid>.stat,.kpis>.kpi{animation:pop var(--dur-fast) var(--ease) backwards}
 .grid>.stat:nth-child(2),.kpis>.kpi:nth-child(2){animation-delay:60ms}.grid>.stat:nth-child(3),.kpis>.kpi:nth-child(3){animation-delay:120ms}
 .grid>.stat:nth-child(4),.kpis>.kpi:nth-child(4){animation-delay:180ms}.grid>.stat:nth-child(n+5){animation-delay:240ms}
 
@@ -129,11 +143,11 @@ main{display:flex;flex-direction:column;gap:16px;padding-block:24px 48px;padding
 }
 
 /* ---------- surfaces ---------- */
-.card,.stat{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);min-width:0}
+.card,.stat{position:relative;background:var(--card-bg);border:1px solid var(--line);border-radius:12px;box-shadow:inset 0 1px 0 var(--hi),var(--shadow);min-width:0}
 .card{padding:16px}
 .card,.stat,.kpi{transition:transform var(--dur-slow) var(--ease)}
 h2{font-size:17px;margin:0 0 16px;display:flex;align-items:center;gap:8px}
-h2::before{content:"";width:3px;height:18px;border-radius:8px;background:var(--gold);flex:none}
+h2::before{content:"";width:3px;height:18px;border-radius:8px;background:linear-gradient(180deg,var(--gold2),var(--gold));flex:none;box-shadow:0 0 12px -2px color-mix(in srgb,var(--gold) 55%,transparent)}
 .modal h2::before,.auth h2::before{display:none}
 h3{font-size:15px;margin:0 0 8px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:16px}
@@ -233,14 +247,14 @@ tr.click{cursor:pointer}
 /* bar chart */
 .bars{display:flex;gap:12px;align-items:end;height:190px;padding-top:32px}
 .bars div{position:relative;flex:1;display:flex;flex-direction:column;justify-content:end;align-items:center;height:100%;font-size:13px;color:var(--muted);min-width:0}
-.bars i{display:block;width:62%;max-width:46px;background:linear-gradient(180deg,var(--accent2),var(--accent));border-radius:8px 8px 8px 8px;min-height:3px;transform-origin:bottom;animation:grow var(--dur) var(--ease) both;transition:transform .2s}
+.bars i{display:block;width:62%;max-width:46px;background:linear-gradient(180deg,var(--accent2),var(--accent));border-radius:8px 8px 8px 8px;min-height:3px;transform-origin:bottom;animation:grow var(--dur) var(--ease) backwards;transition:transform .2s}
 .bars div:nth-child(2) i{animation-delay:.05s}.bars div:nth-child(3) i{animation-delay:.1s}.bars div:nth-child(4) i{animation-delay:.15s}.bars div:nth-child(5) i{animation-delay:.2s}.bars div:nth-child(6) i{animation-delay:.25s}.bars div:nth-child(7) i{animation-delay:.3s}
 .bars div.today i{background:var(--gold)}
 .bars div:hover i{filter:brightness(1.15) saturate(1.2)}
 .bars div[data-tip]:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% - 18px);white-space:nowrap;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;padding:4px 12px;border-radius:8px;box-shadow:var(--shadow-lg);animation:pop var(--dur-fast) ease both;z-index:3}
 .bars span{white-space:nowrap;margin-top:8px}.bars b{font-size:var(--fs-13);color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .feed{display:flex;flex-direction:column}
-.feed .it{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px dashed var(--line);animation:rise var(--dur) var(--ease) both;animation-delay:calc(var(--i,0) * 60ms)}
+.feed .it{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px dashed var(--line);animation:rise var(--dur) var(--ease) backwards;animation-delay:calc(var(--i,0) * 60ms)}
 .feed .it:last-child{border-bottom:0}
 .feed .dot{width:36px;height:36px;flex:none;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
 .feed .dot.credit{background:var(--gold-soft);color:var(--gold-strong)}
@@ -260,7 +274,7 @@ tr.click{cursor:pointer}
 .authbg i:nth-child(2){width:380px;height:380px;background:var(--emerald-500);bottom:-140px;inset-inline-start:-100px;animation-delay:-5s}
 .authbg i:nth-child(3){width:260px;height:260px;background:var(--emerald-700);top:40%;inset-inline-start:45%;animation-delay:-9s}
 .authbg::after{content:"";position:absolute;inset:0;background-image:linear-gradient(color-mix(in srgb,var(--white) 4%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--white) 4%,transparent) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(circle at 50% 40%,var(--black),transparent 75%)}
-.auth{max-width:470px;margin:0 auto;padding:8vh 16px 48px;animation:rise var(--dur) var(--ease) both}
+.auth{max-width:470px;margin:0 auto;padding:8vh 16px 48px;animation:rise var(--dur) var(--ease) backwards}
 .auth .logo{display:flex;flex-direction:column;align-items:center;gap:12px;margin-bottom:24px;color:var(--white);text-align:center}
 .auth .logo .mark{display:grid;place-items:center;width:64px;height:64px;border-radius:12px;background:var(--accent);color:var(--gold2);border:1px solid var(--gold);box-shadow:var(--shadow)}
 .auth .logo h1{margin:0;font-size:var(--fs-30);font-weight:800;letter-spacing:.01em}.auth .logo p{margin:0;color:var(--emerald-150);font-size:var(--fs-13)}
@@ -592,7 +606,7 @@ table.fit td.f-date,table.fit.squeeze2 td.f-date{white-space:nowrap}
 
 
 .an-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
-.an-card{position:relative;padding:16px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);min-width:0}
+.an-card{position:relative;padding:16px 16px;border:1px solid var(--line);border-radius:12px;background:var(--card-bg);box-shadow:inset 0 1px 0 var(--hi),var(--shadow);min-width:0}
 .an-card h3{margin:0 0 4px;font-size:var(--fs-15)}.an-card .sub{color:var(--muted);font-size:var(--fs-13);margin:0 0 12px}
 .an-chart{width:100%;height:auto;display:block;overflow:visible;direction:ltr}
 .an-chart .grid{stroke:var(--viz-grid);stroke-width:1}.an-chart .axis{fill:var(--muted);font-size:calc(var(--fs-13) * var(--k, 1))}
@@ -901,3 +915,118 @@ kbd{display:inline-block;min-width:2.2em;padding:var(--sp-1) var(--sp-2);border:
   .kpis > .kpi{flex-direction:column;align-items:flex-start;gap:var(--sp-2);padding:var(--sp-3)}
   .kpis > .kpi .ic{width:36px;height:36px}
 }
+
+/* =====================================================================================================
+   0.51 — the signature layer (ADR-47; owner 2026-12-01: «شي خرافي وعالمي — الخط يبقى»). The same emerald & gold and the same
+   face. Light now falls on the surfaces (a lit top edge, a fine gold rule), the page has depth (two soft pools of light and a
+   paper grain), gold details are brushed metal, the figures answer the pointer with a soft light, and the important figure of
+   the day glows. Screen only: printing is untouched.
+   ===================================================================================================== */
+@media screen{
+  /* the page: two pools of light and a paper grain, mirrored for Arabic so the light falls on the content, not under the menu */
+  body::before,body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none}
+  body::before{background:var(--mesh)}
+  [dir=rtl] body::before{transform:scaleX(-1)}
+  body::after{background-image:var(--grain);opacity:var(--grain-o)}
+  main,.tw,.qlist,.modal .card{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--muted) 45%,transparent) transparent}
+
+  /* the top bar: frosted, closed by a gold rule that fades at both ends */
+  .top::after{content:"";position:absolute;inset-inline:0;bottom:-1px;height:1px;background:var(--edge);opacity:.8;pointer-events:none}
+
+  /* the menu: grain over the green, the open screen in a lit gold pill, its icon glowing; a hovered line leans in */
+  .side{background:var(--grain-lit),linear-gradient(180deg,var(--side1),var(--side2))}
+  .side a{transition:transform var(--dur-2) var(--ease-out)}
+  .side a:hover{transform:translateX(3px)}
+  [dir=rtl] .side a:hover{transform:translateX(-3px)}
+  .side a[aria-current=page]{background:linear-gradient(90deg,color-mix(in srgb,var(--gold2) 20%,transparent),color-mix(in srgb,var(--gold2) 4%,transparent));
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gold2) 22%,transparent),0 12px 24px -16px color-mix(in srgb,var(--black) 90%,transparent)}
+  [dir=rtl] .side a[aria-current=page]{background:linear-gradient(270deg,color-mix(in srgb,var(--gold2) 20%,transparent),color-mix(in srgb,var(--gold2) 4%,transparent))}
+  .side a[aria-current=page] svg{filter:drop-shadow(0 0 6px color-mix(in srgb,var(--gold2) 70%,transparent))}
+  .side-ink{background:linear-gradient(180deg,var(--gold2),var(--gold));box-shadow:0 0 12px color-mix(in srgb,var(--gold2) 80%,transparent)}
+  .brand .mark{background:linear-gradient(145deg,color-mix(in srgb,var(--gold2) 24%,transparent),color-mix(in srgb,var(--gold2) 4%,transparent));
+    box-shadow:inset 0 1px 0 color-mix(in srgb,var(--white) 18%,transparent),0 0 0 4px color-mix(in srgb,var(--gold2) 8%,transparent),0 8px 22px -10px color-mix(in srgb,var(--gold2) 70%,transparent)}
+
+  /* surfaces: a lit top edge — a gold hairline that fades out at both ends */
+  .card::before,.an-card::before,.kpi::after{content:"";position:absolute;inset-inline:var(--sp-5);top:0;height:1px;background:var(--edge);opacity:.75;pointer-events:none}
+
+  /* figure tiles: a frame that turns gold at its first corner, a lit icon, and a soft light that follows the pointer (app.js) */
+  .kpi,.stat{isolation:isolate;border-color:transparent;box-shadow:inset 0 1px 0 var(--hi),var(--shadow);
+    background:var(--card-bg) padding-box,linear-gradient(155deg,color-mix(in srgb,var(--gold) 60%,var(--line)),var(--line) 42%,var(--line)) border-box}
+  [dir=rtl] .kpi,[dir=rtl] .stat{background:var(--card-bg) padding-box,linear-gradient(205deg,color-mix(in srgb,var(--gold) 60%,var(--line)),var(--line) 42%,var(--line)) border-box}
+  .kpi:hover,.stat:hover{box-shadow:inset 0 1px 0 var(--hi),var(--lift)}
+  .kpi::before,.stat::before{content:"";position:absolute;z-index:-1;top:-160px;inset-inline-start:-160px;width:320px;height:320px;border-radius:50%;pointer-events:none;
+    background:radial-gradient(circle,var(--spot),transparent 65%);opacity:0;transform:translate(var(--mx,0px),var(--my,0px));transition:opacity var(--dur-3) var(--ease-out)}
+  .kpi:hover::before,.stat:hover::before{opacity:1}
+  .kpi .ic{background:linear-gradient(145deg,var(--accent-soft),color-mix(in srgb,var(--accent) 18%,var(--accent-soft)));transition:transform var(--dur-3) var(--ease-out);
+    box-shadow:inset 0 1px 0 var(--hi),inset 0 0 0 1px color-mix(in srgb,var(--accent) 14%,transparent),0 8px 18px -10px color-mix(in srgb,var(--accent) 70%,transparent)}
+  .kpi.g .ic{background:linear-gradient(145deg,var(--gold-soft),color-mix(in srgb,var(--gold) 24%,var(--gold-soft)));
+    box-shadow:inset 0 1px 0 var(--hi),inset 0 0 0 1px color-mix(in srgb,var(--gold) 22%,transparent),0 8px 18px -10px color-mix(in srgb,var(--gold) 75%,transparent)}
+  @media (hover:hover){.kpi:hover .ic{transform:translateY(-2px) rotate(-6deg) scale(1.06)}}
+
+  /* the dashboard's hero: grain over the emerald, a gold-edged frame, gold rings behind the day's figure with a slow sweep */
+  .hero{background:var(--grain-lit),var(--hero);border:1px solid color-mix(in srgb,var(--gold2) 26%,transparent);
+    box-shadow:inset 0 1px 0 color-mix(in srgb,var(--white) 14%,transparent),0 2px 6px color-mix(in srgb,var(--black) 8%,transparent),0 36px 70px -34px color-mix(in srgb,var(--accent) 85%,transparent)}
+  .hero-grid::before{content:"";position:absolute;z-index:-1;pointer-events:none;width:560px;height:560px;top:-230px;inset-inline-end:-170px;border-radius:50%;
+    -webkit-mask-image:radial-gradient(circle,var(--black) 28%,transparent 70%);mask-image:radial-gradient(circle,var(--black) 28%,transparent 70%)}
+  .hero-grid::before{background:repeating-radial-gradient(circle,transparent 0 31px,color-mix(in srgb,var(--gold2) 22%,transparent) 31px 32px)}
+  @media (max-width:600px){.hero-grid::before{display:none}}   /* on a phone the rings would sit behind the greeting */
+  .hero-grid > div:last-child{padding:var(--sp-3) var(--sp-4);border-radius:12px;background:color-mix(in srgb,var(--white) 6%,transparent);border:1px solid color-mix(in srgb,var(--white) 12%,transparent);
+    box-shadow:inset 0 1px 0 color-mix(in srgb,var(--white) 10%,transparent)}
+  .hero .big{background:var(--gold-text);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero .actions .btn.gold{border:1px solid transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,var(--metal) border-box;
+    box-shadow:inset 0 1px 0 var(--hi),0 12px 28px -12px color-mix(in srgb,var(--gold2) 85%,transparent)}
+
+  /* buttons: the emerald one is lit from above and casts a green glow; gold buttons get a brushed-metal edge; all lift a pixel */
+  button.btn:not(.ghost):not(.gold):not(.gold-btn):not(.danger),a.btn:not(.ghost):not(.gold):not(.gold-btn){
+    box-shadow:inset 0 1px 0 color-mix(in srgb,var(--white) 22%,transparent),0 1px 2px color-mix(in srgb,var(--black) 12%,transparent),var(--glow-accent)}
+  @media (hover:hover){button.btn:hover:not(:disabled),a.btn:hover{transform:translateY(-1px)}}
+  button.btn:active:not(:disabled),a.btn:active{transform:translateY(0) scale(.98)}
+  button.btn.gold,.btn.gold-btn,a.btn.gold,a.btn.gold-btn{border-color:transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,var(--metal) border-box}
+  button.btn.gold:hover,.btn.gold-btn:hover,a.btn.gold:hover,a.btn.gold-btn:hover{background:linear-gradient(var(--gold-soft),var(--gold-soft)) padding-box,var(--metal) border-box}
+  button.btn.ghost,a.btn.ghost,.iconbtn{box-shadow:inset 0 1px 0 var(--hi),0 1px 2px color-mix(in srgb,var(--black) 6%,transparent)}
+
+  /* fields: a slight inner depth; in focus an emerald ring with a soft halo */
+  input,select,textarea{box-shadow:inset 0 1px 2px color-mix(in srgb,var(--black) 6%,transparent)}
+  input[type=checkbox],input[type=radio]{box-shadow:none}
+  input:focus,select:focus,textarea:focus{box-shadow:0 0 0 1px var(--accent),0 0 0 5px color-mix(in srgb,var(--accent) 15%,transparent)}
+
+  /* tables: a lit frame, the column titles over a gold rule, the hovered row marked by a gold edge */
+  .tw{background:var(--surface);box-shadow:inset 0 1px 0 var(--hi),var(--shadow)}
+  th{background:linear-gradient(180deg,var(--surface),var(--surface2));border-bottom-color:color-mix(in srgb,var(--gold) 45%,var(--line2))}
+  @media (hover:hover){
+    tbody tr:hover td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
+    [dir=rtl] tbody tr:hover td:first-child{box-shadow:inset -3px 0 0 var(--gold)}
+    table:has(td[rowspan]) tbody tr:hover td:first-child{box-shadow:none}   /* a journal's later lines: the first cell is mid-row */
+  }
+
+  /* tab bars: lit; the open tab is marked by the sliding gold line (public/motion.css) once app.js has placed it */
+  .tabs{background:var(--card-bg);box-shadow:inset 0 1px 0 var(--hi),var(--shadow)}
+  .tabs.inked button[aria-selected=true]{box-shadow:none}
+
+  /* the week's bars: lit from above with a gold cap; today in brushed gold */
+  .bars i{position:relative;overflow:hidden;box-shadow:inset 0 1px 0 color-mix(in srgb,var(--white) 30%,transparent),0 10px 18px -12px color-mix(in srgb,var(--accent) 80%,transparent)}
+  .bars i::after{content:"";position:absolute;inset-inline:0;top:0;height:3px;border-radius:8px 8px 0 0;background:var(--gold2);opacity:.9}
+  .bars div.today i{background:var(--metal)}
+  .bars div.today i::after{content:none}
+
+  /* tanks: a glass tube; the liquid moves (public/motion.css) */
+  .tankviz{border-color:color-mix(in srgb,var(--gold) 30%,var(--line2));box-shadow:inset 0 -12px 22px -10px color-mix(in srgb,var(--black) 18%,transparent),inset 6px 0 12px -8px color-mix(in srgb,var(--white) 55%,transparent),0 14px 28px -18px color-mix(in srgb,var(--black) 45%,transparent)}
+
+  /* the latest sales: each line answers the pointer */
+  .feed .it{border-radius:8px;transition:transform var(--dur-2) var(--ease-out)}
+  @media (hover:hover){.feed .it:hover{transform:translateX(3px)}[dir=rtl] .feed .it:hover{transform:translateX(-3px)}}
+  .feed .dot{box-shadow:inset 0 1px 0 var(--hi),inset 0 0 0 1px color-mix(in srgb,var(--accent) 14%,transparent)}
+
+  /* messages and dialogs rise into place */
+  .toast span{animation:lift-in var(--dur-3) var(--ease-out) backwards}
+
+  /* sign-in: the card keeps its lit gold hairline (.card::before), the mark gets a metal ring */
+  .auth .logo .mark{border-color:transparent;background:linear-gradient(var(--accent),var(--accent)) padding-box,var(--metal) border-box;
+    box-shadow:0 0 0 6px color-mix(in srgb,var(--gold2) 10%,transparent),0 18px 40px -14px color-mix(in srgb,var(--gold2) 60%,transparent)}
+
+  /* the phone's bottom bar: a small gold mark over the open screen */
+  @media (max-width:900px){
+    .bottom a[aria-current=page]::before{content:"";position:absolute;top:var(--sp-1);width:16px;height:2px;border-radius:99px;background:var(--gold)}
+  }
+}
+@media (forced-colors:active){.hero .big{color:CanvasText;background:none}}

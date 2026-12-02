@@ -1,4 +1,5 @@
-/* FuelPro motion (ADR-43) — calm, sure and quick: nothing bounces, shines or asks to be looked at.
+/* FuelPro motion (ADR-43, ADR-47) — sure and quick: state changes stay under 300 ms and move only transform / opacity; since
+   0.51 one quiet living detail loops (the liquid in the tanks; the review measured the hero's sweep and drifting lights at ~400 repaints/s, so they stay still) and all of it stops with reduced motion.
    One file for v1 and v2 (v2/packages/ui/src/style.css holds a verbatim copy; scripts/ui-lint.js fails if they differ).
    Rules kept by ui-lint: every @keyframes lives here, only transform and opacity move, nothing lasts more than 300 ms
    (the dashboard's one-time count-up is 600 ms of text, not of layout). prefers-reduced-motion turns it all off. */
@@ -26,6 +27,7 @@
 @keyframes shake{0%,100%{transform:none}20%{transform:translateX(-5px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
 @keyframes fe-in{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
 @keyframes toast-bar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@keyframes lift-in{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
 
 /* ---- the screen changes (View Transitions, app.js viewTransition): the old page fades out in 120 ms and the new one in;
    the title glides to its new text; the new screen's sections then rise 8 px one after another («reveal» below). The menu is
@@ -36,31 +38,38 @@
 .top h1{view-transition-name:fp-title}
 
 /* ---- entrances: sections one after another (30 ms apart, eight at most), figures pop, rows added to a list fade in ---- */
-.reveal{animation:rise var(--dur-2) var(--ease-out) both;animation-delay:calc(var(--i,0) * 30ms)}
-.row-in{animation:fade var(--dur-2) var(--ease-out) both}
+.reveal{animation:rise var(--dur-2) var(--ease-out) backwards;animation-delay:calc(var(--i,0) * 30ms)}
+.row-in{animation:fade var(--dur-2) var(--ease-out) backwards}
 
 /* ---- the menu: one gold mark slides to the screen that is open ---- */
 .side-ink{position:absolute;inset-inline-start:var(--sp-3);top:0;width:3px;border-radius:8px;background:var(--gold2);pointer-events:none;opacity:0;
   transition:transform var(--dur-3) var(--ease-out),opacity var(--dur-1)}
 .side-ink.on{opacity:1}
+/* ---- tab bars: one gold line slides under the open tab (app.js inkTabs; 1 px wide, stretched by scaleX) ---- */
+.tabs .tab-ink{position:absolute;bottom:var(--sp-1);inset-inline-start:0;width:1px;height:2px;border-radius:99px;background:var(--gold);
+  transform-origin:0 0;pointer-events:none;transition:transform var(--dur-3) var(--ease-out)}
 
 /* ---- buttons: a short press; busy shows a turning ring inside the button ---- */
 button,.btn,.iconbtn{transition:transform var(--dur-1) var(--ease-out)}
 button:active:not(:disabled),.btn:active,.iconbtn:active{transform:scale(.98)}
 
 /* ---- dialogs and menus: scale from .97 with opacity, the page behind softly blurred ---- */
-.modal{animation:fade var(--dur-2) var(--ease-out) both}
-.modal > .card,.modal > form.card{animation:pop var(--dur-2) var(--ease-out) both}
+.modal{animation:fade var(--dur-2) var(--ease-out) backwards}
+.modal > .card,.modal > form.card{animation:lift-in var(--dur-3) var(--ease-out) backwards}
 
 /* ---- loading: a quiet sheen across the placeholders instead of «loading…» ---- */
 .skel .sk{position:relative;overflow:hidden}
 .skel .sk::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--gold) 10%,transparent),transparent);transform:translateX(-100%);animation:shimmer 1.4s var(--ease-in-out) infinite}
 
+/* ---- living detail (a loop, off with reduced motion): the fuel in a tank moves like a liquid — two transformed layers, cheap ---- */
+.tankviz .liquid::before{animation:spin 7s linear infinite}
+.tankviz .liquid::after{animation:spin 11s linear infinite}
+
 /* ---- fills (tanks, gauges, profit bars): their final size at once, the motion is a transform ---- */
-.tankviz .liquid{animation:fill-up var(--dur-3) var(--ease-out) both}
-.gauge i{transform-origin:0 50%;animation:grow-x var(--dur-3) var(--ease-out) both}
+.tankviz .liquid{animation:fill-up var(--dur-3) var(--ease-out) backwards}
+.gauge i{transform-origin:0 50%;animation:grow-x var(--dur-3) var(--ease-out) backwards}
 [dir=rtl] .gauge i{transform-origin:100% 50%}
-.plv{transform-origin:50% 100%;animation:grow var(--dur-3) var(--ease-out) both}
+.plv{transform-origin:50% 100%;animation:grow var(--dur-3) var(--ease-out) backwards}
 
 /* ---- reduced motion: nothing moves; things simply appear ---- */
 @media (prefers-reduced-motion:reduce){
