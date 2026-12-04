@@ -433,7 +433,7 @@ window.FPFMT = (function () {
     cnt: ['report.read'], prc: ['read'], cust: ['read'], col: ['report.read'], supp: ['supplier.manage', 'supplier.pay', 'report.read'], emp: ['payroll.manage', 'payroll.pay', 'report.read'],
     exp: ['expense.create'], vch: ['journal.read'], box: ['report.read'], bank: ['report.read'], stm: ['report.read'], acct: ['journal.read'], jbook: ['journal.read'],
     cur: ['report.read'], fa: ['report.read'], fin: ['report.read'], rep: ['report.read'], revrep: ['report.read'], close: ['period.lock', 'report.read'], yc: ['period.lock'],
-    setup: ['config.edit', 'users.manage'], msgs: ['config.edit', 'report.read'], users: ['users.manage'], audit: ['audit.read']
+    setup: ['config.edit', 'users.manage'], msgs: ['config.edit', 'report.read'], tg: ['config.edit'], users: ['users.manage'], audit: ['audit.read']
   };
   /* 0.53 (ADR-49, docs «خريطة النظام الجديد», phase 1): five sections; each menu line is a hub whose screens open as tabs under the
      title. Every screen keeps its own address (#sreg, #fa…), so links, bookmarks and tests still land on it. [hub key, screens, label key] */
@@ -442,7 +442,7 @@ window.FPFMT = (function () {
     ['gStock', [['inv', ['inv', 'prc'], 'hubTanks'], ['stock', ['stock', 'pur', 'cnt'], 'hubStock']]],
     ['gParties', [['cust', ['cust', 'col'], 'hubCust'], ['supp', ['supp'], 'supp'], ['emp', ['emp'], 'emp']]],
     ['gBooks', [['vch', ['vch', 'exp'], 'hubVch'], ['box', ['box', 'bank'], 'hubBox'], ['acct', ['acct', 'jbook', 'stm', 'fa'], 'hubAcct'], ['reports', ['fin', 'rep', 'sreg', 'revrep'], 'hubReports'], ['close', ['close', 'yc'], 'hubClose']]],
-    ['gAdmin', [['setup', ['setup', 'users', 'msgs', 'cur', 'audit'], 'hubSetup']]]
+    ['gAdmin', [['setup', ['setup', 'users', 'msgs', 'tg', 'cur', 'audit'], 'hubSetup']]]
   ];
   const canOpen = (k) => !!VIEWS[k] && cd(...(SCREEN_PERMS[k] || ['read']));
   const allowedTabs = () => NAV.flatMap(([, hubs]) => hubs.flatMap(([, ks]) => ks.filter(canOpen)));

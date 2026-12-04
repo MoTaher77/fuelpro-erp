@@ -1,5 +1,13 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-04 — 0.56.0 Telegram, second channel (ADR-52) — PR open, NOT merged (owner's instruction)
+- **The owner** tries it from the PR description: BotFather → paste the token → link himself → test message.
+- **Then:**
+  - links for customers;
+  - decide whether reports should also go to the cashier;
+  - reconcile with the laptop's unpushed `wacloud.js` / `wa-cloud.json` before merging.
+- **Next:** delivered/read status for Telegram is not needed (sendMessage answers at once). Possible: a /balance command in the bot for linked customers.
+
 ## 2026-12-04 — 0.55.0 automatic WhatsApp built (ADR-51)
 - **The owner** follows `docs/WHATSAPP.md`: station number, permanent System User token, the 6 templates (Utility, ar). Then in FuelPro → «الرسائل»: Phone Number ID + token, switches, hello_world test.
 - **Next:**

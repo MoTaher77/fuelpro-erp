@@ -355,7 +355,19 @@ Sales POST also accepts `discount` (minor units) or `discount_bp`; errors `DISCO
 | GET | `/api/stations/:sid/wa/outbox?status&from&to` | wa.js listOutbox | report.read |
 | POST | `/api/stations/:sid/wa/outbox/:id/retry` | wa.js retry | config.edit |
 | PUT | `/api/stations/:sid/wa/optout` `{party_type, party_id, off}` | wa.js optOut | customer.edit / supplier.manage, audited |
-`/api/me` also returns `wa: true|false` (automatic WhatsApp ready). `POST sales | vouchers | payments | supplier-payments` queue a message after the document when switched on.
+`/api/me` also returns `wa: true|false` (automatic WhatsApp ready).
+
+### Telegram (0.56.0, `src/telegram.js`, ADR-52)
+| Method | Path | Handler | |
+|---|---|---|---|
+| GET | `/api/tg/settings` | getSettings (no token; `token_set`, `token_last4`, `bot`, `prefer`, `ready`) | config.edit |
+| PUT | `/api/tg/settings` `{token, prefer}` | setSettings (getMe check, token sealed in `data/telegram.json`) | config.edit + owner/admin, audited (fields only) |
+| POST | `/api/tg/test` | test → the caller's linked chat, else every linked owner | config.edit + owner/admin |
+| GET | `/api/stations/:sid/tg/status?party_type&party_id` | status (ready, linked) | report.read |
+| POST | `/api/stations/:sid/tg/link` `{party_type, party_id}` | link → `{url, linked, tg_name}` (makes a one-time code) | customer.edit / supplier.manage; owner = self |
+| POST | `/api/stations/:sid/tg/unlink` `{party_type, party_id}` | unlink (forgets the chat, new code) | as link, audited |
+| POST | `/api/stations/:sid/tg/document` `{party_type, party_id, file_name, caption, data(base64)}` | sendPdf (`%PDF`, ≤ 20 MB; body ≤ 30 MB) | report.read, audited |
+Outbox rows (`/wa/outbox`) now carry `channel` and `attempts`. `POST sales | vouchers | payments | supplier-payments` queue a message after the document when switched on.
 
 ### station: alerts (0.10.0)
 | Method | Path | Handler | |
