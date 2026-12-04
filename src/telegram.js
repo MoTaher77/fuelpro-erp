@@ -290,7 +290,7 @@ async function sendPdf(db, user, sid, b, fetchImpl) {
   const buf = Buffer.from(V.str(b.data, 'data', { max: Math.ceil(MAX_PDF * 4 / 3) + 4 }), 'base64');
   if (buf.length < 8 || buf.length > MAX_PDF || buf.subarray(0, 4).toString('latin1') !== '%PDF') throw bad('NOT_PDF', 'The file is not a PDF (or is larger than 20 MB)');
   const fileName = safeName(V.str(b.file_name, 'file_name', { max: 200 })), caption = V.str(b.caption, 'caption', { max: 1000, optional: true }) || '';
-  let sent = 0, last = null;
+  let sent = 0, last = null; const t0 = Date.now();
   for (const c of chats) {
     const r = await sendDocument(db, user.org_id, c, buf, fileName, caption, fetchImpl);
     attempt(db, { org_id: user.org_id, station_id: sid, kind: 'pdf', party_type: type, party_id: p ? p.id : user.id, channel: 'tg', ok: r.ok, error: r.ok ? null : r.error, file_name: fileName, user_id: user.id });
@@ -298,7 +298,7 @@ async function sendPdf(db, user, sid, b, fetchImpl) {
   }
   S.audit(db, user, sid, 'tg.pdf', type, p ? p.id : null, { file: fileName, sent });
   if (!sent) throw new HttpError(502, 'TG_FAILED', 'Telegram did not take the file: ' + (last && last.error));
-  return { ok: true, sent };
+  return { ok: true, sent, tg_ms: Date.now() - t0 };   // how long Telegram itself took: the browser shows it, so a slow send can be told apart (0.56.4)
 }
 /** «رسالة تجريبية»: to the signed-in owner's own chat, or else every linked owner */
 async function test(db, user, fetchImpl) {

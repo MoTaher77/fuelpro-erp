@@ -176,7 +176,8 @@ test('PDF by Telegram, the owner link and test, the day summary; the token never
   assert.equal(ok(await s.c.get(`${s.p}/tg/status?party_type=customer&party_id=${cust}`)).linked, true);
   assert.equal((await s.c.post(`${s.p}/tg/document`, { party_type: 'customer', party_id: cust, file_name: 'x.pdf', data: Buffer.from('hello').toString('base64') })).body.error.code, 'NOT_PDF');
   const from = calls.length;
-  ok(await s.c.post(`${s.p}/tg/document`, { party_type: 'customer', party_id: cust, file_name: 'كشف حساب - Client P.pdf', caption: 'الرصيد', data: pdf }), 201);
+  const sentPdf = ok(await s.c.post(`${s.p}/tg/document`, { party_type: 'customer', party_id: cust, file_name: 'كشف حساب - Client P.pdf', caption: 'الرصيد', data: pdf }), 201);
+  assert.ok(Number.isInteger((sentPdf.body || sentPdf).tg_ms), 'the answer says how long Telegram took (shown in the browser)');
   const doc = calls.slice(from).find(c => c.method === 'sendDocument');
   assert.equal(doc.body.chat_id, '8001'); assert.equal(doc.body.file.name, 'كشف حساب - Client P.pdf'); assert.equal(doc.body.caption, 'الرصيد');
   assert.equal(Buffer.from(await doc.body.file.arrayBuffer()).subarray(0, 4).toString(), '%PDF');

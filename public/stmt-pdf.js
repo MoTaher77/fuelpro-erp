@@ -120,9 +120,12 @@
     ctx.textAlign = 'left'; ctx.direction = 'ltr'; ctx.fillText('FuelPro · ' + (d.stamp || ''), M, y); ctx.direction = 'rtl';
   }
 
+  /* a canvas draws with whatever face is ready: wait for the app's own (Arial, or the open faces) first. `warm()` does this early (when a
+     statement screen opens), so the first tap on a PDF button does not wait for it (0.56.4) */
+  let faces = null;
+  const warm = () => faces || (faces = Promise.all(['400 20px', '700 20px', 'italic 700 20px'].map(w => document.fonts.load(w + ' ' + FONT, '\u0645\u062d 0123'))).catch(() => { /* draw with what is there */ }));
   async function statement(d) {
-    /* a canvas draws with whatever face is ready: wait for the app's own (Arial, or the open faces) first */
-    try { await Promise.all(['400 20px', '700 20px', 'italic 700 20px'].map(w => document.fonts.load(w + ' ' + FONT, '\u0645\u062d 0123'))); } catch { /* draw with what is there */ }
+    await warm();
     const logo = await loadImg(d.brand && d.brand.logo);
     const pages = []; let pg = newPage(); pages.push(pg);
     const bottom = H - M - 40;
@@ -191,5 +194,5 @@
     return new Blob(parts, { type: 'application/pdf' });
   }
 
-  window.FPPDF = { statement, pdf };
+  window.FPPDF = { statement, pdf, warm };
 })();
