@@ -843,7 +843,7 @@ window.FP_I18N = {
     tgNoBot: ['احفظ رمز البوت أولاً من «الإعداد ← تيليجرام».', 'Save the bot token first (Setup → Telegram).', 'Enregistrez d\'abord le jeton du bot.'],
     tgTest: ['رسالة تجريبية للمالك', 'Test message to the owner', 'Message test au propriétaire'],
     tgTestOk: ['وصلت الرسالة التجريبية إلى تيليجرام ({n}).', 'The test message reached Telegram ({n}).', 'Message test envoyé ({n}).'],
-    tgSendPdf: ['إرسال عبر تيليجرام', 'Send by Telegram', 'Envoyer par Telegram'],
+    tgSendPdf: ['إرسال عبر تيليجرام', 'Send by Telegram', 'Envoyer par Telegram'], tgPdf: ['تيليجرام PDF', 'Telegram PDF', 'Telegram PDF'],
     tgPdfOff: ['تيليجرام غير مُعدّ: «الإعداد ← تيليجرام».', 'Telegram is not set up (Setup → Telegram).', 'Telegram non configuré.'],
     tgPdfNoLink: ['هذا الطرف غير مربوط بتيليجرام بعد. افتح كشف حسابه واضغط «رابط تيليجرام».', 'This party is not linked to Telegram yet. Open their statement and press «Telegram link».', 'Ce tiers n\'est pas encore lié à Telegram.'],
     tgPdfNoOwner: ['المالك غير مربوط بتيليجرام بعد: «الإعداد ← تيليجرام».', 'The owner is not linked to Telegram yet (Setup → Telegram).', 'Le propriétaire n\'est pas lié.'],

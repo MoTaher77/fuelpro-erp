@@ -2,7 +2,8 @@
 /* FuelPro — Telegram, the second automatic channel beside WhatsApp (0.56.0, ADR-52):
    · the «تيليجرام» screen (setup hub): bot token + «حفظ واختبار الاتصال» (getMe), channel order, when to send, the owner's own link, test;
    · F.tgLinkBtn / F.tgSlot: «رابط تيليجرام» for a customer or supplier (t.me link + QR + copy, linked or not, unlink);
-   · F.tgPdfBtn: «إرسال عبر تيليجرام» beside «إرسال عبر واتساب» in every PDF window (disabled with a hint when not linked).
+   · F.tgPdfBtn: «إرسال عبر تيليجرام» beside «إرسال عبر واتساب» in every PDF window (disabled with a hint when not linked);
+   · F.tgPdfDirect: «تيليجرام PDF» beside «واتساب PDF» on the statement and the reports, sends without opening the window (0.56.1).
    Kept in its own file so app.js / books-ui.js need only a line each. Uses window.FP; the server checks every permission again. */
 (function () {
   const F = window.FP; if (!F) return;
@@ -22,6 +23,7 @@
   function linkCard(type, id, name) {
     const box = h('div', { class: 'stack tg-link', style: 'gap:10px' });
     const draw = (r) => {
+      document.dispatchEvent(new CustomEvent('fp-tg-link'));   // PDF buttons on the screen check again
       if (!r.url) return box.replaceChildren(h('p', { class: 'note warn' }, T('tgNoBot')));
       let qr; try { qr = window.QR ? QR.svg(r.url, 200) : null; } catch { qr = null; }
       const state = h('span', { class: 'pill ' + (r.linked ? 'cash' : '') }, r.linked ? T('tgLinked') + (r.tg_name ? ' — ' + r.tg_name : '') : T('tgNotLinked'));
@@ -43,27 +45,44 @@
   /** «رابط تيليجرام» for a customer / supplier */
   F.tgLinkBtn = (type, id, name) => h('button', { class: 'btn ghost sm', type: 'button', onclick: () => modal(T('tgLinkTitle'), linkCard(type, id, name)) }, tgIcon(), ' ', T('tgLinkTitle'));
   /** the statement screen calls this after loading a customer / supplier (books-ui.js) */
-  F.tgSlot = (slot, r) => slot.replaceChildren(r && r.partyType && F.cd(r.partyType === 'customer' ? 'customer.edit' : 'supplier.manage') ? F.tgLinkBtn(r.partyType, r.partyId, r.name) : '');
+  F.tgSlot = (slot, r, make) => {
+    if (!r || !r.partyType) return slot.replaceChildren();
+    slot.replaceChildren(...[make ? F.tgPdfDirect(r.partyType, r.partyId, make) : null,
+      F.cd(r.partyType === 'customer' ? 'customer.edit' : 'supplier.manage') ? F.tgLinkBtn(r.partyType, r.partyId, r.name) : null].filter(Boolean));
+  };
 
+  /* enable a Telegram PDF button only when the bot is ready and the party (or the owner) is linked; otherwise say why on hover.
+     Checked again whenever a link card changes (event fp-tg-link), so linking from the same screen enables it. */
+  function gate(b, party_type, party_id) {
+    const q = party_type === 'owner' ? '?party_type=owner' : `?party_type=${party_type}&party_id=${party_id}`;
+    const check = () => api('GET', sp('/tg/status' + q)).then((s) => {
+      b.disabled = !(s.ready && s.linked);
+      b.title = !s.ready ? T('tgPdfOff') : !s.linked ? T(party_type === 'owner' ? 'tgPdfNoOwner' : 'tgPdfNoLink') : '';
+    }, () => { b.disabled = true; b.title = T('tgPdfOff'); });
+    const on = () => { if (!b.isConnected) return document.removeEventListener('fp-tg-link', on); check(); };
+    document.addEventListener('fp-tg-link', on);
+    check();
+    return b;
+  }
+  async function sendBlob({ blob, fileName, caption, party_type, party_id }) {
+    const data = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = () => no(fr.error); fr.readAsDataURL(blob); });
+    await api('POST', sp('/tg/document'), { party_type, party_id: party_id || undefined, file_name: fileName, caption: caption || '', data });
+    toast(T('tgPdfSent'));
+  }
   /** «إرسال عبر تيليجرام» in a PDF window. party_type 'owner' = the reports (to the linked owner). */
   F.tgPdfBtn = ({ blob, fileName, caption, party_type, party_id }) => {
     if (!F.cd('report.read')) return null;
     const b = h('button', { class: 'btn ghost', type: 'button', disabled: true }, tgIcon(), ' ', T('tgSendPdf'));
-    const q = party_type === 'owner' ? '?party_type=owner' : `?party_type=${party_type}&party_id=${party_id}`;
-    api('GET', sp('/tg/status' + q)).then((s) => {
-      if (!s.ready) { b.title = T('tgPdfOff'); return; }
-      if (!s.linked) { b.title = T(party_type === 'owner' ? 'tgPdfNoOwner' : 'tgPdfNoLink'); return; }
-      b.disabled = false;
-    }, () => { b.title = T('tgPdfOff'); });
-    b.onclick = guard(async () => {
-      b.disabled = true;
-      try {
-        const data = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = () => no(fr.error); fr.readAsDataURL(blob); });
-        await api('POST', sp('/tg/document'), { party_type, party_id: party_id || undefined, file_name: fileName, caption: caption || '', data });
-        toast(T('tgPdfSent'));
-      } finally { b.disabled = false; }
-    });
-    return b;
+    b.onclick = guard(() => sendBlob({ blob, fileName, caption, party_type, party_id }));
+    return gate(b, party_type, party_id);
+  };
+  /** «تيليجرام PDF» beside «واتساب PDF» (0.56.1): make() builds the PDF → {blob, fileName, caption}; it goes straight to the party, or the owner */
+  F.tgPdfDirect = (party_type, party_id, make) => {
+    if (!F.cd('report.read')) return null;
+    const icon = tgIcon(); icon.style.color = 'var(--accent)';
+    const b = h('button', { class: 'btn wa-btn', type: 'button', disabled: true }, icon, ' ', T('tgPdf'));
+    b.onclick = guard(async () => { const p = await make(); if (p && p.blob) await sendBlob({ ...p, party_type, party_id }); });
+    return gate(b, party_type, party_id);
   };
 
   /* ================================ «الإعداد ← تيليجرام» ================================ */
