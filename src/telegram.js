@@ -29,6 +29,7 @@ const API = 'https://api.telegram.org';
 const PREFER = ['wa_tg', 'tg_wa', 'tg'];
 const ORDER = { wa_tg: ['wa', 'tg'], tg_wa: ['tg', 'wa'], tg: ['tg'] };
 const TYPES = ['customer', 'supplier', 'owner'];
+const TG_MAX = 50 * 1000 * 1000;    // Telegram's limit for a file a bot sends
 const MAX_PDF = 20 * 1024 * 1024;   // Telegram takes up to 50 MB from a bot; a statement is far smaller
 
 /* ---------------- the settings file (one per database) ---------------- */
@@ -321,6 +322,7 @@ async function sendRender(db, user, sid, b, fetchImpl) {
   const t0 = Date.now();
   const buf = await PD.render(b.doc, B.getBrand(db, user));
   const render_ms = Date.now() - t0;
+  if (buf.length > TG_MAX) throw new HttpError(413, 'PDF_TOO_BIG', 'Telegram takes files up to 50 MB: send a shorter period');   // not a fallback code: nothing was sent
   return { ...(await deliver(db, user, sid, t, buf, meta, fetchImpl, 'server')), render_ms };
 }
 /** «رسالة تجريبية»: to the signed-in owner's own chat, or else every linked owner */
@@ -351,7 +353,7 @@ function routes(route, { db, id, fetchImpl }) {
   route('POST', '/api/stations/:sid/tg/link', (c) => ({ body: link(db, c.user, st(c), c.body || {}) }));
   route('POST', '/api/stations/:sid/tg/unlink', (c) => ({ body: unlink(db, c.user, st(c), c.body || {}) }));
   route('POST', '/api/stations/:sid/tg/document', async (c) => ({ status: 201, body: await sendPdf(db, c.user, st(c), c.body || {}, fetchImpl) }), { maxBody: 30_000_000 });
-  route('POST', '/api/stations/:sid/tg/render', async (c) => ({ status: 201, body: await sendRender(db, c.user, st(c), c.body || {}, fetchImpl) }), { maxBody: 2_000_000 });   // the description, gzip (0.57.0)
+  route('POST', '/api/stations/:sid/tg/render', async (c) => ({ status: 201, body: await sendRender(db, c.user, st(c), c.body || {}, fetchImpl) }), { maxBody: 16_000_000 });   // the description (gzip on the wire); a year's statement unpacks to a few MB (0.57.1)
 }
 
 module.exports = { init, routes, start, pollOnce, handleUpdate, ready, order, prefer, chatsFor, ownerChats, sendOutbox, attempt, getSettings, setSettings, link, unlink, status, sendPdf, sendRender, test, PREFER };

@@ -72,8 +72,8 @@
   }
   /* one POST with its own limit: on a weak mobile network a fetch can wait for ever, and the button turned for minutes with no word (0.56.3).
      Returns the server's answer; an error carries the server's code (err.code). */
-  async function post(path, body, headers) {
-    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 60000);
+  async function post(path, body, headers, ms = 60000) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ms);
     let res;
     try { res = await fetch(sp(path), { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, signal: ctl.signal, body }); }
     catch (e) { throw new Error(T(e && e.name === 'AbortError' ? 'tgPdfSlow' : 'tgPdfNet'), { cause: e }); } finally { clearTimeout(timer); }
@@ -101,7 +101,7 @@
   async function sendDoc({ doc, fileName, caption, party_type, party_id }, onStage, t0) {
     const t1 = Date.now(), raw = JSON.stringify({ party_type, party_id: party_id || undefined, file_name: fileName, caption: caption || '', doc }), z = await gzip(raw);
     if (onStage) onStage(T('tgPdfSending', { kb: Math.max(1, Math.round((z ? z.length : raw.length) / 1024)) }));
-    done(await post('/tg/render', z || raw, z ? { 'Content-Encoding': 'gzip' } : {}), t0, t1);
+    done(await post('/tg/render', z || raw, z ? { 'Content-Encoding': 'gzip' } : {}, 180000), t0, t1);   // a year's statement: the server draws ~100 pages (0.57.1)
   }
   /* what the server answers when it did NOT send anything and the browser can make the file itself instead */
   /* …also when something on the way refuses the gzip body (a proxy, the Artifact page): that is answered before anything is sent */

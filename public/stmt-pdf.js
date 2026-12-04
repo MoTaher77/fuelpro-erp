@@ -126,10 +126,29 @@
        statement screen opens), so the first tap on a PDF button does not wait for it (0.56.4) */
     let faces = null;
     const warm = () => faces || (faces = Promise.resolve(env.warm(FONT)).catch(() => { /* draw with what is there */ }));
+    /* a context that draws nothing: the first pass only counts the pages (the breaks depend on heights, never on measured text) */
+    const blank = () => { const t = {}; return new Proxy(t, { get: (o, k) => (k in o ? o[k] : k === 'measureText' ? () => ({ width: 0 }) : () => {}), set: (o, k, v) => { o[k] = v; return true; } }); };
     async function statement(d) {
       await warm();
       const logo = await env.loadImg(d.brand && d.brand.logo);
-      const pages = []; let pg = newPage(); pages.push(pg);
+      const q = d.quality || 0.9;
+      /* two passes (0.57.1): count the pages, then draw them. Where the environment can encode at once (the server, jpegSync), each page
+         is finished and encoded as soon as the next one starts, so a 150-page statement holds one page of pixels, not all of them. */
+      const first = layout(d, logo, () => ({ cv: null, ctx: blank() }));
+      const N = first, jpegs = [], held = [];
+      let cur = null, n = 0;
+      const finish = (p, i) => { foot(p.ctx, d, i, N); if (env.jpegSync) { jpegs.push(env.jpegSync(p.cv, q)); p.cv = p.ctx = null; } else held.push(p); };
+      const drawn = layout(d, logo, () => { if (cur) finish(cur, n); cur = newPage(); n++; return cur; });
+      if (cur) finish(cur, n);
+      if (drawn !== N) throw new Error('page count changed between passes');
+      for (const p of held) { jpegs.push(await env.jpeg(p.cv, q)); p.cv = p.ctx = null; }
+      return pdf(jpegs);
+    }
+    /* the pages of the document; page() makes the next one. Returns how many pages there are. */
+    function layout(d, logo, page) {
+      let count = 0;
+      const next = () => { count++; return page(); };
+      let pg = next();
       const bottom = H - M - 40;
       /* a report can carry extra tables after the main one: d.sections = [{ title, cols, rows, total }] */
       const extra = (d.sections || []).filter(s => s.rows && s.rows.length);
@@ -141,12 +160,12 @@
       const endH0 = 50 + (d.words ? 76 : 0) + (d.note ? 60 : 0) + 20;
       d.rows.forEach((cells, i) => {
         const left = d.rows.length - i;   // keep at least 3 rows with the totals rather than a lonely totals page
-        if (y + 42 > bottom || (left === 3 && y + 3 * 42 + endH0 > bottom && y + 42 * 3 > bottom - 0)) { pg = newPage(); pages.push(pg); y = runHead(pg.ctx, d, pages.length); y = tableHead(pg.ctx, d, xs, y); }
+        if (y + 42 > bottom || (left === 3 && y + 3 * 42 + endH0 > bottom && y + 42 * 3 > bottom - 0)) { pg = next(); y = runHead(pg.ctx, d, count); y = tableHead(pg.ctx, d, xs, y); }
         y = row(pg.ctx, d, xs, y, cells.cells || cells, rowOpt(cells, i));
       });
       /* totals, amount in words and the objection note stay together */
       const endH = 50 + (d.words ? 76 : 0) + (d.note ? 60 : 0) + 20;
-      if (y + endH > bottom) { pg = newPage(); pages.push(pg); y = runHead(pg.ctx, d, pages.length); y = tableHead(pg.ctx, d, xs, y); }
+      if (y + endH > bottom) { pg = next(); y = runHead(pg.ctx, d, count); y = tableHead(pg.ctx, d, xs, y); }
       if (d.total) { pg.ctx.fillStyle = C.green; pg.ctx.fillRect(M, y, W - 2 * M, 3); y += 3;
         y = row(pg.ctx, d, xs, y, d.total, { h: 50, fill: C.soft, bold: true }); }
       if (d.words) {
@@ -157,20 +176,17 @@
       }
       for (const s of extra) {
         const ds = Object.assign({}, d, { cols: s.cols }), sx = colX(ds);
-        if (y + 40 + 48 + 42 * Math.min(3, s.rows.length) + 20 > bottom) { pg = newPage(); pages.push(pg); y = runHead(pg.ctx, d, pages.length); } else y += 22;
+        if (y + 40 + 48 + 42 * Math.min(3, s.rows.length) + 20 > bottom) { pg = next(); y = runHead(pg.ctx, d, count); } else y += 22;
         y = secTitle(pg.ctx, s.title, y); y = tableHead(pg.ctx, ds, sx, y);
         s.rows.forEach((cells, i) => {
-          if (y + 42 > bottom) { pg = newPage(); pages.push(pg); y = runHead(pg.ctx, d, pages.length); y = tableHead(pg.ctx, ds, sx, y); }
+          if (y + 42 > bottom) { pg = next(); y = runHead(pg.ctx, d, count); y = tableHead(pg.ctx, ds, sx, y); }
           y = row(pg.ctx, ds, sx, y, cells.cells || cells, rowOpt(cells, i));
         });
-        if (s.total) { if (y + 53 > bottom) { pg = newPage(); pages.push(pg); y = runHead(pg.ctx, d, pages.length); y = tableHead(pg.ctx, ds, sx, y); }
+        if (s.total) { if (y + 53 > bottom) { pg = next(); y = runHead(pg.ctx, d, count); y = tableHead(pg.ctx, ds, sx, y); }
           pg.ctx.fillStyle = C.green; pg.ctx.fillRect(M, y, W - 2 * M, 3); y += 3; y = row(pg.ctx, ds, sx, y, s.total, { h: 50, fill: C.soft, bold: true }); }
       }
       if (d.note) { pg.ctx.textAlign = 'center'; pg.ctx.fillStyle = C.ink; pg.ctx.font = f(20, 800); pg.ctx.fillText(fit(pg.ctx, d.note, W - 2 * M), W / 2, y + 40); }
-      pages.forEach((p, i) => foot(p.ctx, d, i + 1, pages.length));
-      const jpegs = [];
-      for (const p of pages) { jpegs.push(await env.jpeg(p.cv, d.quality || 0.9)); p.cv = p.ctx = null; }
-      return pdf(jpegs);
+      return count;
     }
 
     /* a minimal PDF: one full-page JPEG per A4 page */

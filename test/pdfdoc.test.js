@@ -70,6 +70,18 @@ test('clean(): a description without columns, or with too many rows, is refused 
   assert.equal(PD.clean(doc(PD.LIMITS.rows - 1), BRAND).rows.length, PD.LIMITS.rows, 'the limit itself is allowed');
 });
 
+test('a year\'s statement (0.57.1): thousands of rows are taken, drawn one page at a time, lighter above 1500 rows', async (t) => {
+  assert.ok(PD.LIMITS.rows >= 6000, 'a whole year of a busy customer fits');
+  assert.ok(PD.clean(doc(1499), BRAND).quality > 0.7, 'up to 1500 rows (doc(n) adds the opening row): the normal quality');
+  assert.equal(PD.clean(doc(1500), BRAND).quality, 0.7, 'above: lighter pages keep the file far under Telegram\'s 50 MB');
+  if (!HAS) return t.skip('@napi-rs/canvas is not installed here');
+  const buf = await PD.render(doc(3000), BRAND);
+  const pages = pagesOf(buf);
+  assert.ok(pages > 60, 'about 87 pages: ' + pages);
+  assert.ok(buf.length < 25e6, 'well under Telegram\'s limit: ' + buf.length);
+  assert.match(buf.toString('latin1'), new RegExp('/Count ' + pages + '\\b'), 'every page is in the page tree');
+});
+
 test('PDF_ENGINE=off: the engine reports itself unavailable and render says RENDER_OFF (nothing is drawn)', async () => {
   const was = process.env.PDF_ENGINE; process.env.PDF_ENGINE = 'off';
   try {
