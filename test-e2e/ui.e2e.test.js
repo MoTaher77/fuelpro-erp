@@ -448,3 +448,22 @@ test('messages (0.54): the templates screen previews an edit; a reminder opens w
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('PDF tables: rows given as plain arrays are not painted black (0.56.2)', async () => {
+  const { ctx, page, errors } = await signedIn();
+  await page.goto(base + '/'); await page.waitForSelector('main#main');
+  const dark = await page.evaluate(async () => {
+    const orig = HTMLCanvasElement.prototype.toBlob; let cv = null;
+    HTMLCanvasElement.prototype.toBlob = function (...a) { cv = this; return orig.apply(this, a); };
+    await window.FPPDF.statement({ brand: { name: 'x' }, title: 'T', periodText: 'p', summary: [{ k: 'a', v: '1' }], labels: { words: 'w' },
+      cols: [{ k: 'A', w: 50 }, { k: 'B', w: 50, num: true }],
+      rows: [['p1', '1'], ['p2', '2'], ['p3', '3'], ['p4', '4'], { cells: ['o1', '5'], fill: '#fdf8ea' }], total: ['t', '15'] });
+    HTMLCanvasElement.prototype.toBlob = orig;
+    const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] < 40 && d[i + 1] < 40 && d[i + 2] < 40) n++;
+    return n;
+  });
+  assert.ok(dark < 20000, 'only text is dark, no black bars (' + dark + ' dark pixels)');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

@@ -8,6 +8,9 @@
 (function () {
   const W = 1240, H = 1754, M = 64;                     // A4 at 150 dpi, page margin
   const C = { green: '#0a4d3c', gold: '#b08d3c', ink: '#14201c', muted: '#59635e', line: '#c9cfc9', zebra: '#f7f5ef', soft: '#f5eedd', white: '#ffffff' };   // the printed palette (print.css #print.p2, ADR-43)
+  /* a row is a plain array of cells or {cells, fill, color, bold}. An array has its own Array.prototype.fill, which is NOT a colour:
+     reading «cells.fill» on it handed a function to the canvas, which ignores it and paints with the last colour used (black rows, 0.56.2) */
+  const rowOpt = (cells, i) => { const o = Array.isArray(cells) ? {} : cells; return { fill: (typeof o.fill === 'string' && o.fill) || (i % 2 ? C.zebra : null), color: o.color, bold: o.bold }; };
   const FONT = "'FP Sans','FP Sans Open',sans-serif";   // the app's own face (public/print.css, ADR-43): Arial where the machine has it
   const f = (px, w) => `${w || 700} ${px}px ${FONT}`;   // bold, as the M7 statements
 
@@ -134,7 +137,7 @@
     d.rows.forEach((cells, i) => {
       const left = d.rows.length - i;   // keep at least 3 rows with the totals rather than a lonely totals page
       if (y + 42 > bottom || (left === 3 && y + 3 * 42 + endH0 > bottom && y + 42 * 3 > bottom - 0)) { pg = newPage(); pages.push(pg); y = runHead(pg.ctx, d, pages.length); y = tableHead(pg.ctx, d, xs, y); }
-      y = row(pg.ctx, d, xs, y, cells.cells || cells, { fill: (cells.fill) || (i % 2 ? C.zebra : null), color: cells.color, bold: cells.bold });
+      y = row(pg.ctx, d, xs, y, cells.cells || cells, rowOpt(cells, i));
     });
     /* totals, amount in words and the objection note stay together */
     const endH = 50 + (d.words ? 76 : 0) + (d.note ? 60 : 0) + 20;
@@ -153,7 +156,7 @@
       y = secTitle(pg.ctx, s.title, y); y = tableHead(pg.ctx, ds, sx, y);
       s.rows.forEach((cells, i) => {
         if (y + 42 > bottom) { pg = newPage(); pages.push(pg); y = runHead(pg.ctx, d, pages.length); y = tableHead(pg.ctx, ds, sx, y); }
-        y = row(pg.ctx, ds, sx, y, cells.cells || cells, { fill: cells.fill || (i % 2 ? C.zebra : null), color: cells.color, bold: cells.bold });
+        y = row(pg.ctx, ds, sx, y, cells.cells || cells, rowOpt(cells, i));
       });
       if (s.total) { if (y + 53 > bottom) { pg = newPage(); pages.push(pg); y = runHead(pg.ctx, d, pages.length); y = tableHead(pg.ctx, ds, sx, y); }
         pg.ctx.fillStyle = C.green; pg.ctx.fillRect(M, y, W - 2 * M, 3); y += 3; y = row(pg.ctx, ds, sx, y, s.total, { h: 50, fill: C.soft, bold: true }); }
