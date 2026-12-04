@@ -4,6 +4,7 @@ Updated 2026-12-01. No percentages: each line is VERIFIED (code + test), REPORTE
 ## Done
 | Area | Status | Evidence |
 |---|---|---|
+| **0.55.0** automatic WhatsApp (ADR-51): `src/wa.js` settings (sealed token), outbox + sender with retries, hooks after credit sale / voucher / payment / supplier payment, send-now and send-all, opt-out, owner day summary, hello_world test; settings + outbox on «الرسائل»; migration v26; guide `docs/WHATSAPP.md` | VERIFIED (fake Meta in tests; not yet against the real account) | unit 144+1 skip (`test/wa.test.js` 4), e2e 18, artifact 139 |
 | **0.54.0** WhatsApp / SMS phase 1 (ADR-50): templates + `compose()` + `msg_log` (migration v25), SMS button, message after credit sale / receipt / supplier payment, balance messages, reminders from the template, alerts to the owner, «الرسائل» screen; fixed «الإقفال الشهري» on every dialog's close button | VERIFIED | unit 140+1 skip (`test/messages.test.js` 3), e2e 18, artifact 135 |
 | **0.53.0** phase 1 of the new system map (ADR-49): menu = 5 sections / 13 hub lines, the hub's screens as tabs (`nav.subnav`), every `#hash` kept | VERIFIED | e2e 17 (the menu test now walks every hub's tabs), unit 137+1 skip; screenshots desktop + phone |
 | **0.52.0** G-18 per-user grants/refusals on top of roles (`user_perms`, v24, copy permissions, audited, immediate) + G-19 `doc.backdate` for vouchers/expenses/deliveries and below-cost warning/refusal (`sale.belowcost`) | VERIFIED | `test/perms.test.js`; unit 137+1 skip, e2e 17, artifact 132; v24 on a snapshot copy + check-books OK |

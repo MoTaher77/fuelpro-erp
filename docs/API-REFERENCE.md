@@ -345,6 +345,18 @@ Sales POST also accepts `discount` (minor units) or `discount_bp`; errors `DISCO
 | POST | `/api/stations/:sid/msg/log` `{kind, channel: wa\|sms, party_type, party_id, ref_id}` | messages.js logSent (no text kept) | read |
 | GET | `/api/stations/:sid/msg/log?from&to` | messages.js listLog | report.read |
 
+### automatic WhatsApp (0.55.0, `src/wa.js`)
+| Method | Path | Handler | |
+|---|---|---|---|
+| GET | `/api/wa/settings` | wa.js getSettings (no token, only `token_set`) | config.edit |
+| PUT | `/api/wa/settings` `{enabled, phone_id, token, lang, kinds, templates, owner_phone, day_hour}` | wa.js setSettings (token sealed) | config.edit + owner/admin, audited |
+| POST | `/api/wa/test` `{to}` | wa.js test (Meta's hello_world, en_US) | config.edit + owner/admin |
+| POST | `/api/stations/:sid/wa/send` `{kind, id, party_id, src, ids[]}` | wa.js sendNow → queued | as compose for that kind |
+| GET | `/api/stations/:sid/wa/outbox?status&from&to` | wa.js listOutbox | report.read |
+| POST | `/api/stations/:sid/wa/outbox/:id/retry` | wa.js retry | config.edit |
+| PUT | `/api/stations/:sid/wa/optout` `{party_type, party_id, off}` | wa.js optOut | customer.edit / supplier.manage, audited |
+`/api/me` also returns `wa: true|false` (automatic WhatsApp ready). `POST sales | vouchers | payments | supplier-payments` queue a message after the document when switched on.
+
 ### station: alerts (0.10.0)
 | Method | Path | Handler | |
 |---|---|---|---|

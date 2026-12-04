@@ -149,6 +149,16 @@ v2 is built beside v1; each module (sales & shifts → stock → parties → fin
 - **Vouchers print an «original» and a «copy» sheet** with four signatures and a stamp box; voided ones carry a black diagonal VOID stamp with the reason and the date. Conservative choice: two A4 sheets (the owner can print page 1 only); A5 / 80 mm voucher layouts are open (KI-29).
 - **Visual regression covers the design-system gallery, not live screens** (their dates and figures move daily); the baseline is tied to one Chromium build and skips elsewhere rather than failing on font anti-aliasing.
 
+### ADR-51 Automatic WhatsApp through Meta's Cloud API: templates, an outbox after the document, a sealed token (2026-12-04, owner: «ابدأ التطوير، الرقم جاهز»)
+- **Templates only.** A message the business starts is one of the org's Meta-approved templates: `fp_credit_sale`, `fp_receipt`, `fp_supp_pay`, `fp_balance`, `fp_remind`, `fp_owner_day` (texts in `docs/WHATSAPP.md`). Their `{{n}}` values come from `compose()`, so the same figures go to the screen, the SMS and the template.
+- **Outbox, not inline.** `WA.afterDoc` runs in the route after the document's own transaction. It never throws and never touches the books. It writes `wa_outbox`, and `WA.start` (every 15 s, real databases only) sends due rows.
+  - A transient error (network, 429, 5xx) is retried 5 times, waiting 1, 2, 4 and 8 minutes.
+  - A permanent error (400/401/403) fails at once, with Meta's reason.
+  - No phone, or `msg_off` (the party opted out) → `cancelled`.
+- **The token** is sealed with APP_SECRET (AES-GCM, like 2FA secrets), never returned, never audited. `WA_TOKEN` / `WA_PHONE_ID` in the environment win, for one-org servers. Only the owner or an admin changes the settings.
+- **Owner summary:** once per station per day, after `day_hour` in the station's time zone. It reads `dailyReport` as the org's owner.
+- **Not yet:** webhooks for replies and delivered/read status (need the VPS); sales made by the daily posting are not messaged.
+
 ### ADR-50 WhatsApp / SMS messages: written by the server from templates, sent by hand first, by a provider later (2026-12-04, owner: «develop WhatsApp and SMS messages», both manual and automatic, to customers, suppliers and the owner)
 - **One writer.** `src/messages.js` `compose()` writes every customer and supplier message from the org's template (`msg_templates`, or the default in `DEFAULTS`). The figures are read from the books at that moment. A line whose every `{var}` is empty is left out, and amounts are integer formatting, never floats. The future automatic sender will call the same function.
 - **Phase 1 (0.54.0), manual.** The screen opens `wa.me` or `sms:+…?&body=`, and the user presses Send. `msg_log` records that a message was opened (kind, channel, party, user, time), never its text.

@@ -14,6 +14,7 @@ const M7 = require('./m7archive');
 const AN = require('./analytics');
 const AL = require('./alerts');
 const MS = require('./messages');
+const WA = require('./wa');
 const BR = require('./bankrec');
 const PR = require('./payroll');
 const RD = require('./readings');
@@ -27,10 +28,12 @@ const zlib = require('node:zlib');
 const HAS_ZLIB = typeof zlib.gzip === 'function' && typeof zlib.brotliCompress === 'function';   // the Artifact page has no zlib
 const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.svg', '.json', '.webmanifest']);
 
-function createApp({ registration = String(process.env.REGISTRATION || 'open').toLowerCase(), dbPath = process.env.DB_PATH || path.join(__dirname, '..', 'data', 'fuelpro.db'), secureCookie = process.env.COOKIE_SECURE === '1', trustProxy = process.env.TRUST_PROXY === '1', mailer = createMailer(), appUrl = process.env.APP_URL || `http://localhost:${process.env.PORT || 3000}` } = {}) {
+function createApp({ registration = String(process.env.REGISTRATION || 'open').toLowerCase(), dbPath = process.env.DB_PATH || path.join(__dirname, '..', 'data', 'fuelpro.db'), secureCookie = process.env.COOKIE_SECURE === '1', trustProxy = process.env.TRUST_PROXY === '1', mailer = createMailer(), appUrl = process.env.APP_URL || `http://localhost:${process.env.PORT || 3000}`, waSender, waFetch } = {}) {
   const db = openDb(dbPath);
   const BK = require('./backup');
   const backupTimer = BK.schedule(db, dbPath);
+  /* the WhatsApp sender runs beside a real database (not the in-memory test ones unless a test asks) */
+  const stopWa = (waSender ?? dbPath !== ':memory:') ? WA.start(db, { fetchImpl: waFetch }) : null;
   appUrl = String(appUrl).replace(/\/+$/, '');   // reset links use this fixed address, never the request's Host header
   const routes = [];
   const route = (method, pattern, handler, opts = {}) => {
@@ -58,7 +61,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('POST', '/api/auth/2fa/enable', (c) => ({ body: S.twoFactorEnable(db, c.user, c.body) }));
   route('POST', '/api/auth/2fa/disable', (c) => ({ body: S.twoFactorDisable(db, c.user, c.body) }));
   route('POST', '/api/auth/2fa/recovery-codes', (c) => ({ body: S.twoFactorNewCodes(db, c.user, c.body) }));
-  route('GET', '/api/me', (c) => ({ body: { user: { ...c.user, sid: undefined, recovery_left: c.user.totp ? S.recoveryLeft(db, c.user) : 0 }, perms: auth.effectivePerms(c.user), stations: S.listStations(db, c.user) } }));
+  route('GET', '/api/me', (c) => ({ body: { user: { ...c.user, sid: undefined, recovery_left: c.user.totp ? S.recoveryLeft(db, c.user) : 0 }, perms: auth.effectivePerms(c.user), stations: S.listStations(db, c.user), wa: WA.ready(WA.config(db, c.user.org_id)) } }));
 
   /* ----- users & stations ----- */
   route('GET', '/api/users', (c) => ({ body: S.listUsers(db, c.user) }));
@@ -100,7 +103,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   /* ----- operations ----- */
   route('GET', '/api/stations/:sid/sales', (c) => ({ body: S.listSales(db, c.user, st(c), c.q) }));
   route('GET', '/api/stations/:sid/sales/export', (c) => ({ body: S.exportSales(db, c.user, st(c), c.q) }));
-  route('POST', '/api/stations/:sid/sales', (c) => { const r = S.createSale(db, c.user, st(c), c.body); return { status: r.duplicate ? 200 : 201, body: r }; });
+  route('POST', '/api/stations/:sid/sales', (c) => { const r = S.createSale(db, c.user, st(c), c.body); if (!r.duplicate) WA.afterDoc(db, c.user, st(c), 'sale', r.id); return { status: r.duplicate ? 200 : 201, body: r }; });
   route('POST', '/api/stations/:sid/sales/:id/void', (c) => ({ body: S.voidSale(db, c.user, st(c), id(c.p.id), c.body && c.body.reason) }));
   route('GET', '/api/stations/:sid/deliveries', (c) => ({ body: S.listDeliveries(db, c.user, st(c), c.q) }));
   route('POST', '/api/stations/:sid/deliveries', (c) => ({ status: 201, body: S.createDelivery(db, c.user, st(c), c.body) }));
@@ -109,7 +112,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('GET', '/api/stations/:sid/expenses', (c) => ({ body: S.listExpenses(db, c.user, st(c), c.q) }));
   route('POST', '/api/stations/:sid/expenses', (c) => ({ status: 201, body: S.createExpense(db, c.user, st(c), c.body) }));
   route('POST', '/api/stations/:sid/expenses/:id/void', (c) => ({ body: S.voidExpense(db, c.user, st(c), id(c.p.id), c.body && c.body.reason) }));
-  route('POST', '/api/stations/:sid/payments', (c) => ({ status: 201, body: S.createPayment(db, c.user, st(c), c.body) }));
+  route('POST', '/api/stations/:sid/payments', (c) => { const r = S.createPayment(db, c.user, st(c), c.body); WA.afterDoc(db, c.user, st(c), 'payment', r.id); return { status: 201, body: r }; });
   route('POST', '/api/stations/:sid/payments/:id/void', (c) => ({ body: S.voidPayment(db, c.user, st(c), id(c.p.id), c.body && c.body.reason) }));
 
   route('PATCH', '/api/stations/:sid/tanks/:tid', (c) => ({ body: O.updateTank(db, c.user, st(c), id(c.p.tid), c.body) }));
@@ -139,7 +142,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('POST', '/api/stations/:sid/suppliers', (c) => ({ status: 201, body: O.createSupplier(db, c.user, st(c), c.body) }));
   route('PATCH', '/api/stations/:sid/suppliers/:id', (c) => ({ body: O.updateSupplier(db, c.user, st(c), id(c.p.id), c.body) }));
   route('GET', '/api/stations/:sid/suppliers/:id/statement', (c) => ({ body: O.supplierStatement(db, c.user, st(c), id(c.p.id), c.q) }));
-  route('POST', '/api/stations/:sid/supplier-payments', (c) => ({ status: 201, body: O.supplierPayment(db, c.user, st(c), c.body) }));
+  route('POST', '/api/stations/:sid/supplier-payments', (c) => { const r = O.supplierPayment(db, c.user, st(c), c.body); WA.afterDoc(db, c.user, st(c), 'supplier_payment', r.id); return { status: 201, body: r }; });
   route('POST', '/api/stations/:sid/supplier-payments/:id/void', (c) => ({ body: O.voidSupplierPayment(db, c.user, st(c), id(c.p.id), c.body && c.body.reason) }));
   route('GET', '/api/stations/:sid/ageing', (c) => ({ body: O.ageing(db, c.user, st(c), c.q) }));
 
@@ -172,7 +175,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('GET', '/api/boxes', (c) => ({ body: B.boxes(db, c.user) }));
   route('GET', '/api/stations/:sid/vouchers', (c) => ({ body: B.listVouchers(db, c.user, st(c), c.q) }));
   route('GET', '/api/stations/:sid/vouchers/:id', (c) => ({ body: B.getVoucher(db, c.user, st(c), id(c.p.id)) }));
-  route('POST', '/api/stations/:sid/vouchers', (c) => ({ status: 201, body: B.createVoucher(db, c.user, st(c), c.body) }));
+  route('POST', '/api/stations/:sid/vouchers', (c) => { const r = B.createVoucher(db, c.user, st(c), c.body); WA.afterDoc(db, c.user, st(c), 'voucher', r.id); return { status: 201, body: r }; });
   route('POST', '/api/stations/:sid/vouchers/:id/void', (c) => ({ body: B.voidVoucher(db, c.user, st(c), id(c.p.id), c.body && c.body.reason) }));
   route('GET', '/api/stations/:sid/reports/boxes', (c) => ({ body: R.boxReport(db, c.user, st(c), c.q) }));
   route('GET', '/api/stations/:sid/reports/collections', (c) => ({ body: R.collections(db, c.user, st(c), c.q) }));
@@ -210,6 +213,14 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('GET', '/api/stations/:sid/msg/compose', (c) => ({ body: MS.compose(db, c.user, st(c), c.q) }));
   route('POST', '/api/stations/:sid/msg/log', (c) => ({ status: 201, body: MS.logSent(db, c.user, st(c), c.body || {}) }));
   route('GET', '/api/stations/:sid/msg/log', (c) => ({ body: MS.listLog(db, c.user, st(c), c.q) }));
+  /* automatic WhatsApp through Meta's Cloud API (0.55.0) */
+  route('GET', '/api/wa/settings', (c) => ({ body: WA.getSettings(db, c.user) }));
+  route('PUT', '/api/wa/settings', (c) => ({ body: WA.setSettings(db, c.user, c.body || {}) }));
+  route('POST', '/api/wa/test', async (c) => ({ body: await WA.test(db, c.user, c.body || {}, waFetch) }));
+  route('POST', '/api/stations/:sid/wa/send', (c) => ({ status: 201, body: WA.sendNow(db, c.user, st(c), c.body || {}) }));
+  route('GET', '/api/stations/:sid/wa/outbox', (c) => ({ body: WA.listOutbox(db, c.user, st(c), c.q) }));
+  route('POST', '/api/stations/:sid/wa/outbox/:id/retry', (c) => ({ body: WA.retry(db, c.user, st(c), id(c.p.id)) }));
+  route('PUT', '/api/stations/:sid/wa/optout', (c) => ({ body: WA.optOut(db, c.user, st(c), c.body || {}) }));
   route('GET', '/api/stations/:sid/alerts', (c) => ({ body: AL.alerts(db, c.user, st(c), { offsite: BK.offsite(dbPath) }) }));
   /* history carried over from the old M7 system */
   route('GET', '/api/stations/:sid/reports/old-results', (c) => ({ body: M7.oldResults(db, c.user, st(c), c.q) }));
@@ -376,7 +387,8 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
         clearSession: () => { out.headers['Set-Cookie'] = `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${secureCookie ? '; Secure' : ''}`; }
       };
       if (!r.public) ctx.user = auth.loadSession(db, token);
-      const result = r.handler(ctx);
+      let result = r.handler(ctx);
+      if (result && typeof result.then === 'function') result = await result;   // the WhatsApp test calls Meta
       if (result.file) {   // a download (backups): stream the file
         const st = fs.statSync(result.file);
         res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': st.size, 'Content-Disposition': `attachment; filename="${path.basename(result.file)}"`, 'Cache-Control': 'no-store', ...secHeaders() });
@@ -390,7 +402,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
       send(res, 500, { error: { code: 'INTERNAL', message: 'Internal error' } });
     }
   });
-  server.on('close', () => { if (backupTimer) clearInterval(backupTimer); });
+  server.on('close', () => { if (backupTimer) clearInterval(backupTimer); if (stopWa) stopWa(); });
   /* compress the app files once in the background, so the first visitor after a start does not wait for it (~0.7 s of brotli) */
   const warmStatic = () => { try { const ix = fs.statSync(INDEX); compressed(indexEntry(ix), INDEX, () => {});
     for (const n of fs.readdirSync(PUBLIC)) { const f = path.join(PUBLIC, n), st = fs.statSync(f); if (st.isFile() && COMPRESSIBLE.has(path.extname(f))) compressed(entrySync(f, st), f, () => {}); } } catch { /* optional */ } };

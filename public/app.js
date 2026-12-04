@@ -283,7 +283,7 @@ window.FPFMT = (function () {
   const num = (v, fn, err = 'err.BAD_NUMBER') => { const r = fn(v); if (r == null) { num.lastBad = String(v); throw new Error(T(err)); } return r; };   // lastBad: the form error box marks that field
 
   async function loadBase() {
-    const me = await api('GET', '/api/me'); S.user = me.user; S.stations = me.stations; S.perms = me.perms || [];
+    const me = await api('GET', '/api/me'); S.user = me.user; S.stations = me.stations; S.perms = me.perms || []; S.waReady = !!me.wa;
     if (!S.sid || !S.stations.find(s => s.id === S.sid)) S.sid = S.stations[0] && S.stations[0].id;
     S.st = S.stations.find(s => s.id === S.sid);
     let brand;   // the letterhead (name, activity, logo) heads the menu as it heads the printed pages: fetched with the rest, so the menu never changes after it is drawn

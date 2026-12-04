@@ -543,6 +543,28 @@ CREATE TABLE IF NOT EXISTS msg_log(
   party_type TEXT CHECK(party_type IN('customer','supplier')), party_id INTEGER, ref_id INTEGER
 );
 CREATE INDEX IF NOT EXISTS msg_log_st ON msg_log(station_id, at);
+`,
+/* v26 (0.55.0): automatic WhatsApp (Meta Cloud API) — the org's settings (token sealed with APP_SECRET), the outbox the
+   sender works through, and a per-party «no automatic messages» flag (ADR-51). */
+`
+CREATE TABLE IF NOT EXISTS wa_settings(
+  org_id INTEGER PRIMARY KEY REFERENCES orgs(id), enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN(0,1)),
+  phone_id TEXT, token TEXT, lang TEXT NOT NULL DEFAULT 'ar', kinds TEXT NOT NULL DEFAULT '{}', templates TEXT NOT NULL DEFAULT '{}',
+  owner_phone TEXT, day_hour INTEGER CHECK(day_hour IS NULL OR day_hour BETWEEN 0 AND 23),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')), updated_by INTEGER REFERENCES users(id)
+);
+CREATE TABLE IF NOT EXISTS wa_outbox(
+  id INTEGER PRIMARY KEY, org_id INTEGER NOT NULL REFERENCES orgs(id), station_id INTEGER NOT NULL REFERENCES stations(id),
+  kind TEXT NOT NULL, party_type TEXT CHECK(party_type IN('customer','supplier')), party_id INTEGER, ref_id INTEGER, ref_date TEXT,
+  to_number TEXT NOT NULL, template TEXT NOT NULL, lang TEXT NOT NULL, params TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN('queued','sent','failed','cancelled')),
+  tries INTEGER NOT NULL DEFAULT 0, next_at TEXT NOT NULL DEFAULT (datetime('now')), last_error TEXT, wa_id TEXT,
+  user_id INTEGER REFERENCES users(id), created_at TEXT NOT NULL DEFAULT (datetime('now')), sent_at TEXT
+);
+CREATE INDEX IF NOT EXISTS wa_outbox_due ON wa_outbox(status, next_at);
+CREATE INDEX IF NOT EXISTS wa_outbox_st ON wa_outbox(station_id, created_at);
+ALTER TABLE customers ADD COLUMN msg_off INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE suppliers ADD COLUMN msg_off INTEGER NOT NULL DEFAULT 0;
 `
 ];
 

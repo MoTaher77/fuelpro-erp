@@ -1,5 +1,12 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-04 — 0.55.0 automatic WhatsApp built (ADR-51)
+- **The owner** follows `docs/WHATSAPP.md`: station number, permanent System User token, the 6 templates (Utility, ar). Then in FuelPro → «الرسائل»: Phone Number ID + token, switches, hello_world test.
+- **Next:**
+  - webhooks for delivered/read status and replies (needs the VPS URL);
+  - messages for sales posted by the daily posting (`readings.js`);
+  - an SMS gateway fallback if the owner wants it.
+
 ## 2026-12-04 — 0.54.0 messages, phase 1 done (ADR-50)
 - **Messages phase 2, automatic sending:** waits for the owner to choose a provider. WhatsApp Cloud API is recommended; SMS gateway only as a fallback. Keys go through the environment's secrets. Plan:
   - `src/notify.js` provider adapter;
