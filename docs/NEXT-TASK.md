@@ -1,5 +1,10 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-04 — 0.57.1 a year's statement drawn by the server — PR open, NOT merged until the owner says «ادمج»
+- After merge: `sudo fuelpro-update`, and (if not done yet for 0.57.0) `sudo bash /opt/fuelpro/deploy/vps/engine.sh` — must print «PDF engine 1.2.1 … working». Without the engine every statement still goes the slow way.
+- Then the owner sends the same 2026/01/01→12/04 statement: the button must NOT show «(KB 15971)»; expect a few seconds with «رسم الملف» in the stages.
+- If it still uploads KBs of file: ask for `GET /api/stations/<sid>/tg/status` → `render` (engine missing or `PDF_ENGINE=off`).
+
 ## 2026-12-04 — 0.57.0 «تيليجرام PDF» drawn by the server (ADR-53) — PR open, NOT merged until the owner says «ادمج»
 - **After the merge, on the VPS** (the owner runs it; the agent has no SSH):
   ```

@@ -9,8 +9,8 @@
      as on the phone. The phone symbol is left out (a server has no symbol font).
    · The letterhead comes from the organisation's record (books.getBrand), never from the request: the description cannot make the
      server load an address or a file. Every field of the description is copied through a whitelist with caps (clean()).
-   · One document at a time (a page is 8.7 MB of pixels), at most LIMITS.rows rows; a bigger one is refused with DOC_TOO_BIG and
-     the browser makes it the old way.
+   · One document at a time; each page is encoded as soon as it is finished (a page is 8.7 MB of pixels), so a year's statement of
+     LIMITS.rows rows fits; a bigger one is refused with DOC_TOO_BIG and the browser makes it the old way.
    Nothing here touches the database. PDF_ENGINE=off in the environment switches it off without uninstalling anything. */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -19,7 +19,7 @@ const { HttpError, bad } = require('./errors');
 const FONT_DIR = path.join(__dirname, '..', 'public', 'fonts');
 const FACES = ['arimo-latin-400-normal.woff2', 'arimo-latin-700-normal.woff2', 'noto-sans-arabic-arabic-400-normal.woff2', 'noto-sans-arabic-arabic-700-normal.woff2'];
 const FAMILY = 'FP Sans Open';      // the family public/stmt-pdf.js asks for after the machine's own Arial
-const LIMITS = { rows: 700, cols: 10, sections: 5, summary: 6, short: 80, text: 300, long: 500, timeoutMs: 45000 };
+const LIMITS = { rows: 6000, cols: 10, sections: 5, summary: 6, short: 80, text: 300, long: 500, timeoutMs: 120000 };   // 6000 rows ≈ 170 pages (0.57.1: a year's statement)
 const QUALITY = 0.82;               // the file travels server → Telegram on a fast link, so it can be sharper than the phone's 0.72
 
 /* ---------------- the engine (loaded on first use, kept) ---------------- */
@@ -49,6 +49,7 @@ function envFor({ createCanvas, loadImage }) {
     },
     warm: async () => {},
     jpeg: (cv, q) => cv.encode('jpeg', Math.round(q * 100)),
+    jpegSync: (cv, q) => cv.encodeSync('jpeg', Math.round(q * 100)),   // each page is encoded as soon as it is finished: one page of pixels in memory
     blob: (parts) => Buffer.concat(parts),
   };
 }
@@ -79,7 +80,7 @@ const rows = (v, n) => arr(v, LIMITS.rows + 1).map((r) => (Array.isArray(r) ? ar
 function clean(doc, brand) {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw bad('BAD_DOC', 'The document description is missing');
   const c = cols(doc.cols), d = {
-    quality: QUALITY,
+    quality: QUALITY,   // lowered below for long documents
     brand: { name: str(brand && brand.name, 120), activity: str(brand && brand.activity, 160), address: str(brand && brand.address, 200), phones: str(brand && brand.phones, 120), logo: brand && brand.logo || null },
     title: str(doc.title, 200), periodText: str(doc.periodText, 200), tableTitle: str(doc.tableTitle, 200), words: str(doc.words, LIMITS.long), note: str(doc.note, LIMITS.long), stamp: str(doc.stamp, 40),
     labels: { party: str(doc.labels && doc.labels.party, LIMITS.short), acct: str(doc.labels && doc.labels.acct, LIMITS.short), currency: str(doc.labels && doc.labels.currency, LIMITS.short), words: str(doc.labels && doc.labels.words, LIMITS.short) },
@@ -88,7 +89,9 @@ function clean(doc, brand) {
     cols: c, rows: rows(doc.rows, c.length), total: Array.isArray(doc.total) ? arr(doc.total, c.length).map(cell) : null,
     sections: arr(doc.sections, LIMITS.sections).filter(x => x && typeof x === 'object').map((s) => { const sc = cols(s.cols); return { title: str(s.title, 200), cols: sc, rows: rows(s.rows, sc.length), total: Array.isArray(s.total) ? arr(s.total, sc.length).map(cell) : null }; }),
   };
-  if (d.rows.length + d.sections.reduce((n, s) => n + s.rows.length, 0) > LIMITS.rows) throw new HttpError(413, 'DOC_TOO_BIG', `More than ${LIMITS.rows} rows: the browser makes this one`);
+  const n = d.rows.length + d.sections.reduce((k, s) => k + s.rows.length, 0);
+  if (n > LIMITS.rows) throw new HttpError(413, 'DOC_TOO_BIG', `More than ${LIMITS.rows} rows: the browser makes this one`);
+  if (n > 1500) d.quality = 0.7;   // ≈ 45+ pages: lighter pages keep the file well under Telegram's 50 MB
   return d;
 }
 

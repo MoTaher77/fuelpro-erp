@@ -266,8 +266,11 @@ test('«تيليجرام PDF» by the server: gzip description in, the drawn PDF
   assert.equal((await s.c.post(`${s.p}/tg/render`, body({ party_id: 99999 }))).status, 404, 'a customer of another station or organisation is not found');
   const notGzip = await s.c.raw('POST', `${s.p}/tg/render`, GZ, Buffer.from('this is not gzip'));
   assert.deepEqual([notGzip.status, notGzip.body.error.code], [400, 'BAD_ENCODING']);
-  const bomb = await s.c.raw('POST', `${s.p}/tg/render`, GZ, zlib.gzipSync(Buffer.alloc(5_000_000, 32)));
+  const bomb = await s.c.raw('POST', `${s.p}/tg/render`, GZ, zlib.gzipSync(Buffer.alloc(20_000_000, 32)));
   assert.deepEqual([bomb.status, bomb.body.error.code], [413, 'PAYLOAD_TOO_LARGE'], 'a few KB of gzip cannot unpack past the route\'s limit');
+  const realRender = PD.render; PD.render = async () => Buffer.alloc(50_000_001);   // a file Telegram would refuse (0.57.1)
+  try { const big = await s.c.post(`${s.p}/tg/render`, body()); assert.deepEqual([big.status, big.body.error.code], [413, 'PDF_TOO_BIG'], 'not a code that makes the browser retry the slow way'); }
+  finally { PD.render = realRender; }
   assert.equal(sent(from).length, 0, 'none of the refused requests reached Telegram');
 
   /* Telegram refusing the file is reported, not hidden */
