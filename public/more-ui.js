@@ -338,7 +338,7 @@
     });
     const tTo = h('input', { type: 'tel', dir: 'ltr', placeholder: '7XXXXXXXX', 'aria-label': T('waTestTo') }), tOut = h('p', { class: 'hint', style: 'margin:0' });
     const testBtn = h('button', { class: 'btn ghost', type: 'button', onclick: guard(async () => {
-      const r = await api('POST', '/api/wa/test', { to: tTo.value.trim() }); tOut.textContent = r.ok ? T('waTestOk', { to: r.to }) : T('waTestBad') + ' ' + (r.error || ''); tOut.className = 'hint ' + (r.ok ? 'good' : 'bad'); }) }, F.waIcon(), ' ', T('waTest'));
+      const r = await api('POST', '/api/wa/test', { to: tTo.value.trim() }); tOut.textContent = r.ok ? T('waTestOk', { to: r.to }) : r.hint === 'window' ? T('waTestWindow', { to: r.to }) : T('waTestBad') + ' ' + (r.error || ''); tOut.className = 'hint ' + (r.ok ? 'good' : 'bad'); }) }, F.waIcon(), ' ', T('waTest'));
     const kindRow = h('div', { class: 'msg-vars' }, w.auto_kinds.map(k => h('label', { class: 'chk' }, kinds[k], ' ', T('mk.' + (k === 'owner_day' ? 'owner_day' : k)))));
     const dis = !own; for (const el of [en, pid, tok, owner, hour, lang, ...Object.values(kinds), ...Object.values(tpl)]) el.disabled = dis;
     return sec(null, head, h('p', { class: 'hint' }, T('waAutoHelp')),

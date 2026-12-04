@@ -152,9 +152,15 @@ async function test(db, user, b, fetchImpl) {
   const cfg = config(db, user.org_id); if (!cfg || !cfg.phoneId || !cfg.token) throw conflict('WA_OFF', 'Type the Phone Number ID and the token first');
   const st = db.prepare('SELECT currency FROM stations WHERE org_id=? ORDER BY id LIMIT 1').get(user.org_id) || {};
   const to = MS.intlNumber(V.str(b && b.to, 'to', { max: 40 }), st.currency);
-  const r = await post(cfg, payload(to, (b && b.template) || 'hello_world', (b && b.lang) || 'en_US', []), fetchImpl);
-  S.audit(db, user, null, 'wa.test', 'wa_settings', null, { ok: r.ok });
-  return { ok: r.ok, to, id: r.id || null, error: r.error || null };
+  let r = await post(cfg, payload(to, (b && b.template) || 'hello_world', (b && b.lang) || 'en_US', []), fetchImpl), via = 'template', hint = null;
+  /* 131058: Meta's sample hello_world goes out only from its public test numbers; a real number is tested with a plain text,
+     which Meta delivers only inside the 24-hour window that opens when that phone writes to the station number first (131047) */
+  if (!r.ok && !(b && b.template) && /^131058\b/.test(r.error || '')) {
+    via = 'text'; r = await post(cfg, { messaging_product: 'whatsapp', to, type: 'text', text: { body: 'FuelPro ✓' } }, fetchImpl);
+    if (!r.ok && /^131047\b/.test(r.error || '')) hint = 'window';
+  }
+  S.audit(db, user, null, 'wa.test', 'wa_settings', null, { ok: r.ok, via });
+  return { ok: r.ok, to, id: r.id || null, error: r.error || null, via, hint };
 }
 
 function listOutbox(db, user, sid, q) {
