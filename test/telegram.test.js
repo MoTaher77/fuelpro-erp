@@ -7,6 +7,8 @@ const assert = require('node:assert/strict');
 const { createApp } = require('../src/server');
 const WA = require('../src/wa');
 const TG = require('../src/telegram');
+const PD = require('../src/pdfdoc');
+const zlib = require('node:zlib');
 
 const TOKEN = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw';
 const calls = [];                  // every call to Telegram / Meta
@@ -43,7 +45,13 @@ function client() {
     const t = await res.text(); seen.push(t); let j; try { j = t ? JSON.parse(t) : undefined; } catch { j = t; }
     return { status: res.status, body: j };
   };
-  return { get: (p) => call('GET', p), post: (p, b) => call('POST', p, b ?? {}), put: (p, b) => call('PUT', p, b) };
+  /* own headers and bytes (a gzip body) */
+  const raw = async (method, p, headers, body) => {
+    const res = await fetch(base + p, { method, headers: { ...(cookie ? { Cookie: cookie } : {}), ...headers }, body });
+    const t = await res.text(); seen.push(t); let j; try { j = t ? JSON.parse(t) : undefined; } catch { j = t; }
+    return { status: res.status, body: j };
+  };
+  return { get: (p) => call('GET', p), post: (p, b) => call('POST', p, b ?? {}), put: (p, b) => call('PUT', p, b), raw };
 }
 const ok = (r, code = 200) => { assert.equal(r.status, code, JSON.stringify(r.body)); return r.body; };
 async function org() {
@@ -205,4 +213,86 @@ test('a Telegram error message never carries the token', async () => {
   const s = await org(); await withBot(s);
   const boom = async (url) => { throw new Error('connect ECONNREFUSED ' + url); };
   await assert.rejects(TG.pollOnce(db, boom), (e) => !String(e.message).includes(TOKEN) && /bot\*\*\*/.test(e.message));
+});
+
+/* ---- 0.57.0: «تيليجرام PDF» drawn by the server (ADR-53): the phone sends the rows and totals (gzip), not the file ---- */
+const rcols = [{ k: 'التاريخ', w: 15, center: true }, { k: 'البيان', w: 40 }, { k: 'مدين', w: 15, num: true }, { k: 'دائن', w: 15, num: true }, { k: 'الرصيد', w: 20, num: true, bold: true }];
+const rdoc = (n = 4, extra = {}) => ({ title: 'كشف حساب عميل', periodText: 'من 01/01/2026   إلى 31/12/2026', party: { name: 'Client R', ref: '7', currency: 'ريال' }, labels: { party: 'العميل', acct: 'رقم الحساب', currency: 'العملة', words: 'المبلغ كتابةً' },
+  summary: [{ k: 'مدين', v: '480.00' }, { k: 'الرصيد الختامي', v: '480.00 مدين', main: true }],
+  cols: rcols, rows: Array.from({ length: n }, (_, i) => ({ cells: ['0' + (1 + i % 9) + '/03/2026', 'فاتورة رقم ' + (100 + i), '120.00', '', { t: String(120 * (i + 1)), pill: 'مدين', kind: 'dr' }], color: [null, null, null, null, '#0b5a44'] })),
+  total: ['الإجمالي', n + ' حركة', '480.00', '0', { t: '480.00', pill: 'مدين', kind: 'dr' }], note: 'n', stamp: '04/12/2026', ...extra });
+const gz = (o) => zlib.gzipSync(Buffer.from(JSON.stringify(o)));
+const sent = (from) => calls.slice(from).filter(c => c.method === 'sendDocument');
+const GZ = { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' };
+
+test('«تيليجرام PDF» by the server: gzip description in, the drawn PDF to the linked chat; nothing is sent when the request is refused', { skip: PD.available() ? false : 'optional PDF engine (@napi-rs/canvas) is not installed' }, async () => {
+  const s = await org(); await withBot(s);
+  const cust = ok(await s.c.post(`${s.p}/customers`, { name: 'Client R', phone: '773333334' }), 201).id;
+  const body = (o) => ({ party_type: 'customer', party_id: cust, file_name: 'كشف حساب - Client R.pdf', caption: 'الرصيد', doc: rdoc(), ...o });
+  /* nothing is drawn or sent for a party that is not linked */
+  let from = calls.length;
+  assert.equal((await s.c.post(`${s.p}/tg/render`, body())).body.error.code, 'TG_NOT_LINKED'); assert.equal(sent(from).length, 0);
+  await linkParty(s, 'customer', cust, 8101);
+  const st = ok(await s.c.get(`${s.p}/tg/status?party_type=customer&party_id=${cust}`)); assert.deepEqual([st.ready, st.linked, st.render], [true, true, true], 'the buttons learn the server can draw');
+
+  /* a gzip body, as the phone sends it */
+  from = calls.length;
+  const r = ok(await s.c.raw('POST', `${s.p}/tg/render`, GZ, gz(body())), 201);
+  assert.equal(r.ok, true); assert.equal(r.sent, 1); assert.ok(Number.isInteger(r.tg_ms) && Number.isInteger(r.render_ms), 'the answer tells the drawing time and Telegram\'s time apart');
+  const doc = sent(from); assert.equal(doc.length, 1);
+  assert.equal(doc[0].body.chat_id, '8101'); assert.equal(doc[0].body.file.name, 'كشف حساب - Client R.pdf'); assert.equal(doc[0].body.caption, 'الرصيد');
+  const pdf = Buffer.from(await doc[0].body.file.arrayBuffer());
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-'); assert.match(pdf.toString('latin1'), /\/Type \/Page /);
+  assert.ok(pdf.length < 400_000, 'a one-page statement is far below Telegram\'s limit (' + pdf.length + ' bytes)');
+  const audit = db.prepare("SELECT detail FROM audit WHERE action='tg.pdf' ORDER BY id DESC LIMIT 1").get();
+  assert.equal(JSON.parse(audit.detail).via, 'server', 'the audit line says the server drew it'); assert.equal(JSON.parse(audit.detail).sent, 1);
+  assert.ok(db.prepare("SELECT 1 FROM msg_attempts WHERE kind='pdf' AND ok=1 AND file_name LIKE 'كشف حساب - Client R%'").get(), 'the try is recorded like the other PDF path');
+
+  /* plain JSON works too (a browser without CompressionStream) */
+  from = calls.length; ok(await s.c.post(`${s.p}/tg/render`, body()), 201); assert.equal(sent(from).length, 1);
+  /* a report goes to the linked owner */
+  assert.equal((await s.c.post(`${s.p}/tg/render`, { party_type: 'owner', file_name: 'r.pdf', doc: rdoc(2, { party: null }) })).body.error.code, 'TG_NOT_LINKED');
+  await linkParty(s, 'owner', null, 9101);
+  from = calls.length; ok(await s.c.post(`${s.p}/tg/render`, { party_type: 'owner', file_name: 'التقرير اليومي.pdf', doc: rdoc(2, { party: null, title: 'التقرير اليومي' }) }), 201);
+  assert.equal(sent(from)[0].body.chat_id, '9101');
+
+  /* refusals: nothing is sent, and the code tells the browser whether to make the file itself */
+  from = calls.length;
+  const code = async (p) => (await s.c.post(`${s.p}/tg/render`, p)).body.error.code;
+  assert.equal(await code(body({ doc: undefined })), 'BAD_DOC');
+  assert.equal(await code(body({ doc: { cols: [], rows: [] } })), 'BAD_DOC');
+  assert.equal(await code(body({ doc: rdoc(PD.LIMITS.rows + 1) })), 'DOC_TOO_BIG');
+  assert.equal(await code(body({ party_type: 'nobody' })), 'VALIDATION');
+  assert.equal((await s.c.post(`${s.p}/tg/render`, body({ party_id: 99999 }))).status, 404, 'a customer of another station or organisation is not found');
+  const notGzip = await s.c.raw('POST', `${s.p}/tg/render`, GZ, Buffer.from('this is not gzip'));
+  assert.deepEqual([notGzip.status, notGzip.body.error.code], [400, 'BAD_ENCODING']);
+  const bomb = await s.c.raw('POST', `${s.p}/tg/render`, GZ, zlib.gzipSync(Buffer.alloc(5_000_000, 32)));
+  assert.deepEqual([bomb.status, bomb.body.error.code], [413, 'PAYLOAD_TOO_LARGE'], 'a few KB of gzip cannot unpack past the route\'s limit');
+  assert.equal(sent(from).length, 0, 'none of the refused requests reached Telegram');
+
+  /* Telegram refusing the file is reported, not hidden */
+  tgSend = () => ({ ok: false, error_code: 400, description: 'Bad Request: chat not found' });
+  const bad = await s.c.post(`${s.p}/tg/render`, body()); assert.deepEqual([bad.status, bad.body.error.code], [502, 'TG_FAILED']);
+  tgSend = () => ({ ok: true, result: { message_id: 7 } });
+});
+
+test('no PDF engine (or PDF_ENGINE=off): the buttons are told, the route refuses with RENDER_OFF and sends nothing, the browser-made file still goes', async () => {
+  const was = process.env.PDF_ENGINE; process.env.PDF_ENGINE = 'off';
+  try {
+    const s = await org(); await withBot(s);
+    const cust = ok(await s.c.post(`${s.p}/customers`, { name: 'Client Q', phone: '773333335' }), 201).id; await linkParty(s, 'customer', cust, 8102);
+    const st = ok(await s.c.get(`${s.p}/tg/status?party_type=customer&party_id=${cust}`)); assert.deepEqual([st.ready, st.linked, st.render], [true, true, false]);
+    const from = calls.length;
+    const r = await s.c.post(`${s.p}/tg/render`, { party_type: 'customer', party_id: cust, file_name: 'x.pdf', doc: rdoc() });
+    assert.deepEqual([r.status, r.body.error.code], [409, 'RENDER_OFF']); assert.equal(sent(from).length, 0);
+    const pdf = Buffer.from('%PDF-1.4\n% made by the browser\n%%EOF\n').toString('base64');
+    ok(await s.c.post(`${s.p}/tg/document`, { party_type: 'customer', party_id: cust, file_name: 'x.pdf', data: pdf }), 201);   // the old way keeps working
+    assert.equal(sent(from).length, 1);
+  } finally { if (was === undefined) delete process.env.PDF_ENGINE; else process.env.PDF_ENGINE = was; }
+});
+
+test('the render flag needs a ready bot: with no token the status says render:false', async () => {
+  const s = await org();
+  const cust = ok(await s.c.post(`${s.p}/customers`, { name: 'Client S', phone: '773333336' }), 201).id;
+  const st = ok(await s.c.get(`${s.p}/tg/status?party_type=customer&party_id=${cust}`)); assert.deepEqual([st.ready, st.render], [false, false]);
 });

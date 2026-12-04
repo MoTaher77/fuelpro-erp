@@ -105,9 +105,10 @@ function enqueue(db, user, sid, kind, m, extra = {}) {
   /* a channel that can carry it: WhatsApp (set up, and a phone number) or Telegram (set up, and the party linked to the bot) */
   const can = { wa: ready(cfg) && !!m.to, tg: TG.ready(db, user.org_id) && TG.chatsFor(db, { org_id: user.org_id, kind, party_type: m.party_type, party_id: m.party_id }).length > 0 };
   const skip = off && off.msg_off ? 'OPTED_OUT' : TG.order(db, user.org_id).some(ch => can[ch]) ? null : (!m.to && !can.tg ? 'NO_PHONE' : 'TG_NOT_LINKED');
-  const r = db.prepare(`INSERT INTO wa_outbox(org_id,station_id,kind,party_type,party_id,ref_id,ref_date,to_number,template,lang,params,status,last_error,user_id,text)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(user.org_id, sid, kind, m.party_type || null, m.party_id || null, extra.ref_id || null, extra.ref_date || null,
-    m.to || '-', template, lang, JSON.stringify(params), skip ? 'cancelled' : 'queued', skip, user.id || null, m.text || null);
+  /* next_at: now, unless the caller says when it is due (the pass that queues the owner's summary: see ownerDays) */
+  const r = db.prepare(`INSERT INTO wa_outbox(org_id,station_id,kind,party_type,party_id,ref_id,ref_date,to_number,template,lang,params,status,last_error,user_id,text,next_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,COALESCE(?, datetime('now')))`).run(user.org_id, sid, kind, m.party_type || null, m.party_id || null, extra.ref_id || null, extra.ref_date || null,
+    m.to || '-', template, lang, JSON.stringify(params), skip ? 'cancelled' : 'queued', skip, user.id || null, m.text || null, extra.next_at || null);
   return { id: Number(r.lastInsertRowid), status: skip ? 'cancelled' : 'queued', reason: skip };
 }
 
@@ -244,7 +245,9 @@ function ownerDays(db, now) {
         const v = { date: today.split('-').reverse().join('/') + ' — ' + st.name,
           sales: MS.money(st, wl(cfg), t.amount), cash: MS.money(st, wl(cfg), t.cash), credit: MS.money(st, wl(cfg), t.credit), expenses: MS.money(st, wl(cfg), t.expenses || 0) };
         const m = { to: cfg.ownerPhone ? MS.intlNumber(cfg.ownerPhone, st.currency) : '', vars: v, text: dayText(wl(cfg), v) };
-        enqueue(db, sys, st.id, 'owner_day', m, { ref_date: today });
+        /* due at the pass's own clock: the report above can take longer than the second the pass started in, and a row stamped
+           a second later than that clock was left for the next pass (a rare miss, seen once in the whole suite on the slower page engine) */
+        enqueue(db, sys, st.id, 'owner_day', m, { ref_date: today, next_at: now.toISOString().slice(0, 19).replace('T', ' ') });
       } catch (e) { console.warn('[wa] owner summary:', e && e.message); }
     }
   }

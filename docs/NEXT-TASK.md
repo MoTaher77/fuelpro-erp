@@ -1,5 +1,17 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-04 — 0.57.0 «تيليجرام PDF» drawn by the server (ADR-53) — PR open, NOT merged until the owner says «ادمج»
+- **After the merge, on the VPS** (the owner runs it; the agent has no SSH):
+  ```
+  sudo fuelpro-update
+  sudo bash /opt/fuelpro/deploy/vps/engine.sh
+  ```
+  The second command is needed once: the first update after this release still runs the OLD `fuelpro-update`. It prints «PDF engine 1.2.1 installed and working» or the reason. Later updates do it by themselves.
+- **Then the owner checks** «تيليجرام PDF» on the phone: the toast should read about 2 s and include «رسم الملف». If it still shows ~28 s without «رسم الملف», the engine is not installed or is off (`docs/TELEGRAM.md` §6).
+- **Open (KI-36):** server-drawn files are not pixel-identical (no ☎, Arabic ≈ 6.5 % larger); above 700 rows the browser path stays. Ask the owner to compare one printed statement from each path.
+- **Next speed ideas, only if the owner still finds anything slow:** measure each screen on the phone (the 0.56.4 toast pattern), look at the first load over the weak network (service-worker shell, compressed files, a lighter first screen), consider Cloudflare in front of fuelpro-ye.com or a Gulf-region VPS (helps the route, not the uplink).
+- Still waiting on the owner: Meta display-name approval, the station number, the 6 Arabic WhatsApp templates (`docs/WHATSAPP.md`), the 6 shift-close questions (ADR-49).
+
 ## 2026-12-04 — 0.56.0 Telegram, second channel (ADR-52) — PR open, NOT merged (owner's instruction)
 - **The owner** tries it from the PR description: BotFather → paste the token → link himself → test message.
 - **Then:**

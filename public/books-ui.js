@@ -188,6 +188,12 @@
   /* ================================ LETTERHEAD ================================ */
   async function loadBrand() { try { S.brand = await api('GET', '/api/brand'); } catch { S.brand = S.brand || null; } return S.brand; }
   F.loadBrand = loadBrand;
+  /* the letterhead the browser draws with (the server uses the organisation's own record and never reads one from a request) */
+  const pdfBrand = (b) => ({ name: b.name || (S.st && S.st.name) || 'FuelPro', activity: b.activity, phones: b.phones, address: b.address, logo: b.logo });
+  /* the old way, kept for when the server cannot draw the PDF (no engine, a huge table): the browser draws the file and «تيليجرام PDF» uploads it */
+  const localPdf = (doc) => async () => { if (!S.brand) await loadBrand(); return window.FPPDF.statement({ ...doc, brand: pdfBrand(S.brand || {}), quality: 0.72 }); };
+  /* load the letterhead and the fonts early, for the old way only (the server draws without them, and they would share a weak connection with the send) */
+  F.warmPdf = () => { if (!S.brand) loadBrand(); if (window.FPPDF && window.FPPDF.warm) window.FPPDF.warm(); };
   /** The printed head of every document: logo, name and activity, address and phones, then the document title band. */
   function letterhead(title, sub) {
     const b = S.brand || { name: S.st ? S.st.name : 'FuelPro' };
@@ -303,11 +309,12 @@
   /** a report as an A4 PDF (same look as the statement): cols [{k,w,num?,center?,bold?}], rows [[cells]] or [{cells,...}], total [cells] */
   async function reportPdf({ title, periodText, summary, cols, rows, total, note, key, text, phone, sections, tableTitle, tg }) {
     if (!window.FPPDF) return;
+    const doc = { title, periodText, summary, cols, rows, total, note, sections, tableTitle, stamp: dmy(todayIso()), labels: { words: T('amountWords') } };
+    /* «تيليجرام PDF»: only the description is made here; the server draws the file (0.57.0), local() is the old way (0.56.1) when it cannot */
+    if (tg === true) return { doc, fileName: `${title} - ${periodText}.pdf`.replace(/[\\/:*?"<>|]+/g, '-'), caption: text || `${title} — ${periodText}`, local: localPdf(doc) };
     if (!S.brand) await loadBrand();
-    const b = S.brand || {}; toast(T('pdfMaking'));
-    const blob = await window.FPPDF.statement({ quality: tg === true ? 0.72 : undefined, brand: { name: b.name || (S.st && S.st.name) || 'FuelPro', activity: b.activity, phones: b.phones, address: b.address, logo: b.logo },
-      title, periodText, summary, cols, rows, total, note, sections, tableTitle, stamp: dmy(todayIso()), labels: { words: T('amountWords') } });
-    if (tg === true) return { blob, fileName: `${title} - ${periodText}.pdf`.replace(/[\\/:*?"<>|]+/g, '-'), caption: text || `${title} — ${periodText}` };   // «تيليجرام PDF» (0.56.1)
+    toast(T('pdfMaking'));
+    const blob = await window.FPPDF.statement({ ...doc, brand: pdfBrand(S.brand || {}) });
     return pdfShare({ blob, title, subtitle: periodText, fileName: `${title} - ${periodText}.pdf`, asciiName: `FuelPro-${key}-${todayIso()}.pdf`, text: text || `${title} — ${periodText}`, phone });
   }
   F.reportPdf = reportPdf;
@@ -357,26 +364,26 @@
        otherwise the file is saved and WhatsApp opens on the customer's chat to attach it */
     const makePdf = async (mode) => {
       if (!r || !window.FPPDF) return;
-      if (!S.brand) await loadBrand();
+      if (mode !== 'tg' && !S.brand) await loadBrand();   // «تيليجرام PDF» needs no letterhead here: the server has its own
       const b = S.brand || {}, cw = curWord(), bal = (v) => v ? `${amt(v)} ${natS(v)}` : '0';
       /* balance cell for the PDF: the amount, and Dr/Cr as its own badge */
       const balCell = (v) => v ? { t: amt(v), pill: nature(v), kind: nature(v) === T('natCr') ? 'cr' : 'dr' } : { t: '0' };
-      toast(T('pdfMaking'));
       const live = shown;
       const rows = [{ cells: [dmy(r.from), '', T('openingCol'), '', '', balCell(r.opening)], fill: '#fdf8ea', bold: true },
         ...live.map(e => ({ cells: [dmy(e.date), e.kind || '', e.desc || '', e.debit ? nf(e.debit) : '', e.credit ? nf(e.credit) : '', e.voided ? T('voided') : balCell(e.balance)], color: [null, null, null, null, '#0b5a44', null] }))];
-      const blob = await window.FPPDF.statement({ quality: mode === 'tg' ? 0.72 : undefined,
-        brand: { name: b.name || (S.st && S.st.name) || 'FuelPro', activity: b.activity, phones: b.phones, address: b.address, logo: b.logo },
+      const doc = {
         title: cfg.title, periodText: `${T('fromDate')} ${dmy(r.from)}   ${T('toDate')} ${dmy(r.to)}`,
         party: { name: r.name, ref: r.ref, currency: cw }, labels: { party: cfg.who, acct: T('acctNo'), currency: T('currency'), words: T('amountWords') },
         summary: [{ k: T('prevBalance'), v: bal(r.opening) }, { k: T('debit'), v: nf(r.total_debit) }, { k: T('creditCol'), v: nf(r.total_credit) }, { k: T('closingBal'), v: bal(r.balance), main: true }],
         cols: [{ k: T('date'), w: 13.5, center: true, nowrap: true }, { k: T('mvType'), w: 11.5, center: true }, { k: T('desc'), w: 28 }, { k: T('debit'), w: 13.5, num: true }, { k: T('creditCol'), w: 13.5, num: true }, { k: T('balance'), w: 20, num: true, bold: true }],
         rows, total: [T('total'), '', `${live.length} ${T('rowsN')}`, nf(r.total_debit), nf(r.total_credit), balCell(r.balance)],
-        words: F.tafqeet ? F.tafqeet(Math.abs(r.balance)) : '', note: (S.brand && S.brand.footer) || T('stmtObjection'), stamp: dmy(todayIso()) });
+        words: F.tafqeet ? F.tafqeet(Math.abs(r.balance)) : '', note: (S.brand && S.brand.footer) || T('stmtObjection'), stamp: dmy(todayIso()) };
       const name = `${cfg.title} - ${r.name} - ${r.to}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
-      const file = new File([blob], name, { type: 'application/pdf' });
       const text = `${cfg.title}: ${r.name}\n${T('closingBal')}: ${amt(r.balance)} ${cw} ${nature(r.balance)}`;
-      if (mode === 'tg') return { blob, fileName: name, caption: text };   // «تيليجرام PDF» (0.56.1)
+      if (mode === 'tg') return { doc, fileName: name, caption: text, local: localPdf(doc) };   // «تيليجرام PDF»: the server draws it (0.57.0); local() = the old way (0.56.1)
+      toast(T('pdfMaking'));
+      const blob = await window.FPPDF.statement({ ...doc, brand: pdfBrand(b) });
+      const file = new File([blob], name, { type: 'application/pdf' });
       const dlName = `FuelPro-statement-${String(r.ref || '').replace(/[^\w-]+/g, '')}-${r.to}.pdf`;
       /* every action below runs from its own click, so the browser (or Claude's download prompt) always accepts it */
       const inClaude = !!(window.claude && window.claude.use);
@@ -412,7 +419,7 @@
         h('button', { class: 'btn ghost sm', 'data-expand': '1', onclick: () => { showN = Infinity; draw(); } }, T('showAllN', { n: shown.length }))) : null;
       out.replaceChildren(h('div', { class: 'stmt-screen' }, infoBox(), summary(), tableFor(rest > 0 ? shown.slice(0, showN) : shown, false), more, r.truncated ? h('p', { class: 'hint' }, T('stmtTruncated')) : null));
     };
-    const run = guard(async () => { S.psFrom = from.value; S.psTo = to.value; showN = STEP; r = await cfg.load(from.value, to.value); r.from = r.from || from.value; r.to = r.to || to.value; draw(); drawOpt(); if (F.tgSlot) { F.tgSlot(tgSlot, r, () => makePdf('tg')); if (!S.brand) loadBrand(); if (window.FPPDF && window.FPPDF.warm) window.FPPDF.warm(); } /* ready before the tap (0.56.4) */ title.lastChild.textContent = r.name; });
+    const run = guard(async () => { S.psFrom = from.value; S.psTo = to.value; showN = STEP; r = await cfg.load(from.value, to.value); r.from = r.from || from.value; r.to = r.to || to.value; draw(); drawOpt(); if (F.tgSlot) F.tgSlot(tgSlot, r, () => makePdf('tg')); /* the letterhead and fonts are warmed only when the server cannot draw the file (telegram-ui.js, 0.57.0) */ title.lastChild.textContent = r.name; });
     q.addEventListener('input', () => { S.psQ = q.value; if (r) draw(); });
     const doPrint = () => { if (!r) return; if (F.P2) return F.P2.statement(cfg, r, shown, nature); printDoc(`${cfg.title} - ${r.name} - ${r.from} - ${r.to}`, classicStatement(cfg, r, shown, nature)); };
     const exp = h('button', { class: 'btn ghost sm', onclick: () => r && csv(`statement-${r.name}-${r.from}_${r.to}.csv`, ['date', 'doc_no', 'description', 'debit', 'credit', 'balance'],

@@ -131,6 +131,15 @@ test('send now from a dialog, the owner day summary once a day after the hour, a
   reply = keep;
 });
 
+test('the owner day summary is due in the very pass that queues it, however slowly the report was made (it was left for the next pass when the clock moved a second meanwhile)', async () => {
+  const s = await org(); calls.length = 0;
+  ok(await s.c.put('/api/wa/settings', { enabled: true, phone_id: '123456789', token: 'EAAG-4', kinds: { owner_day: true }, owner_phone: '777000111', day_hour: 0 }));
+  /* a pass that started 5 s ago: the summary is queued now, i.e. later than the pass's own clock */
+  await WA.tick(db, fakeFetch, new Date(Date.now() - 5000));
+  const row = ok(await s.c.get(`${s.p}/wa/outbox`)).find(o => o.kind === 'owner_day');
+  assert.ok(row, 'the summary was queued'); assert.equal(row.status, 'sent', 'and sent in that same pass');
+});
+
 test('template parameters are one line and never empty', () => {
   assert.equal(WA.param('a\nb\tc'), 'a b c'); assert.equal(WA.param(''), '-'); assert.equal(WA.param(null), '-'); assert.equal(WA.param('a      b'), 'a   b');
 });

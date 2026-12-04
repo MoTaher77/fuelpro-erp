@@ -3,6 +3,8 @@
 #   sudo fuelpro-update [branch]        (default: main)
 # 1) consistent backup of the database  2) fetch the code  3) run the test suite on the new code (in-memory DBs only)
 # 4) restart  5) health check — if the tests or the health check fail, the previous code is put back and restarted.
+# 6) the optional PDF engine (deploy/vps/engine.sh, ADR-53): installed or checked at the end, on every run, even when there is
+#    nothing new to fetch; it never fails the update (without it «تيليجرام PDF» is made by the browser, slower on a weak connection).
 # Migrations only add (indexes, columns), so the previous code still opens a database the new code has opened.
 set -euo pipefail
 # keep going if the SSH window is closed meanwhile (a restore stopped half-way left FuelPro stopped on 2026-11-24)
@@ -12,6 +14,10 @@ BRANCH="${1:-main}"; APP=/opt/fuelpro; DATA=/var/lib/fuelpro
 cd "$APP"
 say() { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
 PREV=$(git rev-parse HEAD)
+engine() {
+  say "PDF engine (optional)"
+  timeout 600 bash "$APP/deploy/vps/engine.sh" || echo "   (optional: «تيليجرام PDF» keeps using the browser's own way; nothing else is affected)"
+}
 
 say "backup"
 if [ -f "$DATA/fuelpro.db" ]; then
@@ -22,7 +28,7 @@ fi
 say "code ($BRANCH)"
 git fetch -q origin "$BRANCH"
 NEW=$(git rev-parse "origin/$BRANCH")
-if [ "$NEW" = "$PREV" ]; then echo "already up to date ($(git log --oneline -1))"; exit 0; fi
+if [ "$NEW" = "$PREV" ]; then echo "already up to date ($(git log --oneline -1))"; engine; exit 0; fi
 git checkout -q --detach "$NEW"
 git log --oneline "$PREV..$NEW" | head -20
 
@@ -72,4 +78,5 @@ else echo "Caddy running"; fi
 
 say "books"
 sudo -u fuelpro node --disable-warning=ExperimentalWarning scripts/check-books.js "$DATA/fuelpro.db" | tail -3 || echo "!! check the books: node scripts/check-books.js $DATA/fuelpro.db"
+engine
 echo; echo "updated to $(git log --oneline -1)"

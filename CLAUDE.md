@@ -17,8 +17,8 @@ In real use at **محطة التميز** with one year of data imported from the
   **on every start**. If you edit files in place, rebuild or remove that zip, or your edits are reverted (KI-02).
 
 ## 3. Stack (verified)
-Node.js ≥ 22.5, built-in `node:sqlite` (WAL). **Libraries are allowed (owner, 2026-11-23, ADR-22)** but the SQLite mode must keep running with nothing installed: the runtime dependency `pg` (PostgreSQL, Phase 2) is `require`d lazily, only when a PostgreSQL URL is configured. Dev tools (`npm ci`): `eslint`, `sql.js` (pinned 1.10.3 = the page engine), `playwright`, `typescript` (type check only, no build). Plain HTTP server `src/server.js`
-(190 routes). Front end: vanilla JS SPA in `public/` (no framework, no build step), PWA service worker.
+Node.js ≥ 22.5, built-in `node:sqlite` (WAL). **Libraries are allowed (owner, 2026-11-23, ADR-22)** but the SQLite mode must keep running with nothing installed: the runtime dependency `pg` (PostgreSQL, Phase 2) is `require`d lazily, only when a PostgreSQL URL is configured, and the OPTIONAL `@napi-rs/canvas` (`optionalDependencies`, pinned, 0.57.0, ADR-53) is `require`d lazily by `src/pdfdoc.js` so the server draws «تيليجرام PDF» itself from a few KB the phone sends (`POST …/tg/render`; absent or `PDF_ENGINE=off` → the browser makes and uploads the file as before). Dev tools (`npm ci`): `eslint`, `sql.js` (pinned 1.10.3 = the page engine), `playwright`, `typescript` (type check only, no build). Plain HTTP server `src/server.js`
+(191 routes). Front end: vanilla JS SPA in `public/` (no framework, no build step), PWA service worker.
 Schema migrations in `src/db.js` (`PRAGMA user_version`, currently 27 = Telegram second channel (`tg_links`, `msg_attempts`, `wa_outbox.text/channel`; `src/telegram.js`, token in `data/telegram.json`, ADR-52, `docs/TELEGRAM.md`); 26 = automatic WhatsApp (`wa_settings`, `wa_outbox`, `msg_off`; `src/wa.js`, ADR-51, `docs/WHATSAPP.md`); 25 = WhatsApp/SMS templates + log (`msg_templates`, `msg_log`, `src/messages.js`, ADR-50); 24 = per-user own permissions `user_perms` (G-18, ADR-48); 23 = customer card fields + currency rate range (G-20, G-15); 22 = month-end close cycle (`period_closes`, `orgs.close_start`; `src/close.js`); 21 = `sales.paper_no` (paper invoice number, G-02); 20 = meter readings + daily posting (`meter_readings`, `meter_reading_lines`, `daily_postings`, `pumps.machine_no/counter_no`, `sales.posting_id`); `openDb` also runs `PRAGMA optimize`).
 Front end stays vanilla JS, no framework/build (ADR-24); SQLite stays the engine, PostgreSQL = Phase 2 (ADR-25). Speed work: `docs/PERFORMANCE.md`.
 
@@ -38,17 +38,17 @@ Front end stays vanilla JS, no framework/build (ADR-24); SQLite stays the engine
 - Never print/store passwords. `بيانات-الدخول.txt` and `.env` hold secrets: do not read or copy them.
 - Customer/supplier names and balances are private: never publish, upload, or paste them into docs.
 - **Demo Artifact page deleted 2026-11-23 (owner); only the station page below remains.**
-- **Own VPS allowed (owner, 2026-11-24, ADR-26):** `deploy/vps/` + `docs/VPS.md` (Ubuntu/Debian, systemd, Caddy HTTPS, `REGISTRATION=first`). The agent has no SSH access: it ships code and scripts; the owner runs them. Real data reaches the VPS only through the owner's own `laptop-send-data.ps1` → `sudo fuelpro-restore` (books checked first, old DB kept); afterwards data is entered on one system only.
+- **Own VPS allowed (owner, 2026-11-24, ADR-26):** `deploy/vps/` + `docs/VPS.md` (Ubuntu/Debian, systemd, Caddy HTTPS, `REGISTRATION=first`; `deploy/vps/engine.sh` installs and proves the optional PDF engine, run by install/update and never fatal; after the 0.57.0 merge run it once by hand: `sudo bash /opt/fuelpro/deploy/vps/engine.sh`). The agent has no SSH access: it ships code and scripts; the owner runs them. Real data reaches the VPS only through the owner's own `laptop-send-data.ps1` → `sudo fuelpro-restore` (books checked first, old DB kept); afterwards data is entered on one system only.
 - **Online demo = Claude Artifact only (owner, 2026-11-23, ADR-20):** the Artifact edition (`web/`, `docs/ARTIFACT-EDITION.md`) runs the unchanged `src/` in a claude.ai page on **demo data only**, saved in the Artifact's own storage. Do **not** use Render, Railway, ChatGPT Sites or Codex (owner's instruction; supersedes the Render plan in ADR-19). Real station data is allowed **only** in the owner's separate private page «FuelPro المحطة» (https://claude.ai/artifact/Dbe4L4cWnvRSbeswvYAENF, owner's explicit OK 2026-11-23), built from the password-free snapshot with `web/build.js --seed-db` and a throwaway admin from `scripts/dev-admin.js`, and refreshed by the owner himself from a laptop backup (chip menu → «تحديث البيانات من نسخة اللابتوب», 0.17; the file then carries the users' password hashes, which stay in the owner's private page storage); never in the demo page, never shared or made public, never re-seeded over saved data without the owner. It is a copy: it does not sync with the laptop. **Moving real data anywhere off the laptop needs the owner's separate OK each time** (backup first, then `--dry-run`). Never commit or print passwords, keys, `APP_SECRET`, SMTP credentials or real customer/financial data; verify a deployment with `node scripts/smoke-online.js <url> <email> <password>`.
-- Any front-end change: bump `CACHE` in `public/sw.js` (now `fuelpro-shell-v81`) or users keep the old UI.
+- Any front-end change: bump `CACHE` in `public/sw.js` (now `fuelpro-shell-v82`) or users keep the old UI.
 - **Never cache balances or report totals** (ADR-23). A query rewrite must be proved with `scripts/compare-dump.js` (all responses identical).
 
 ## 6. Commands (verified 2026-11-24)
 ```
 npm ci                   # installs pg + dev tools (lock file committed); not needed just to run the SQLite app
 npm run lint             # eslint (errors fail CI)
-npm test                 # node:test, 149 pass + 1 skipped (PostgreSQL), ~7 s, in-memory DBs — must stay green
-npm run test:e2e         # Playwright on a seeded demo DB, 18 tests, ~60 s
+npm test                 # node:test, 166 pass + 1 skipped (PostgreSQL), ~8 s, in-memory DBs — must stay green (the PDF-drawing tests skip where @napi-rs/canvas is not installed)
+npm run test:e2e         # Playwright on a seeded demo DB, 20 tests, ~70 s
 npm run typecheck        # tsc on files marked // @ts-check
 npm start                # PORT=3000, DB_PATH=./data/fuelpro.db by default
 DB_PATH=/tmp/demo.db DEMO_PASSWORD=... node scripts/seed-demo.js --days 365   # throwaway demo DB
@@ -60,7 +60,7 @@ node scripts/stress-api.js --db <demo copy> --password <pw>            # 20 conc
 node scripts/print-check.js [--docs receipt,stmt,jbook] [--out dir]           # printed documents on demo data → PDF + PNG + checks (docs/PRINT-CHECKLIST.md)
 node scripts/check-books.js <db file>                                   # read-only: SQLite integrity + the books' self-check
 node scripts/new-org.js --db <db> --email <e>                           # a new EMPTY organisation + owner (trial user); prints a random password once
-sudo bash deploy/vps/install.sh --domain <d> | sudo fuelpro-update | sudo fuelpro-restore <file> | sudo fuelpro-offsite setup   # on the VPS (docs/VPS.md; offsite = daily Google Drive copy)
+sudo bash deploy/vps/install.sh --domain <d> | sudo fuelpro-update | sudo fuelpro-restore <file> | sudo fuelpro-offsite setup | sudo bash /opt/fuelpro/deploy/vps/engine.sh   # on the VPS (docs/VPS.md; offsite = daily Google Drive copy; engine = optional PDF engine)
 ```
 Windows: `start-fuelpro-online.bat` (project root, online via Cloudflare tunnel), `start-fuelpro.bat` / `start-fuelpro.ps1` in `Downloads` (real data), `start-fuelpro-demo.bat` (demo).
 
