@@ -428,3 +428,20 @@ test('batch statements (G-08): the customers shown print as one document, one st
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('messages (0.54): the templates screen previews an edit; a reminder opens with WhatsApp and SMS ready, and opening it is logged', async () => {
+  const { ctx, page, errors } = await signedIn();
+  await openTab(page, 'msgs'); await page.waitForSelector('main#main .msg-card textarea');
+  const ta = page.locator('main#main .msg-card textarea').first();
+  await ta.fill('Test {name}'); await page.waitForFunction(() => /^Test /.test(document.querySelector('main#main .msg-pv').textContent));
+  await openTab(page, 'col'); await page.waitForSelector('main#main table');
+  await page.locator('main#main button.wa-btn').first().click(); await page.waitForSelector('.modal .qlist');
+  const sms = await page.locator('.modal .qlist a[href^="sms:"]').first().getAttribute('href');
+  assert.match(decodeURIComponent(sms), /^sms:\+967\d+\?&body=/);
+  await page.evaluate(() => { const a = document.querySelector('.modal .qlist a[href^="sms:"]'); a.addEventListener('click', (e) => e.preventDefault()); a.click(); });
+  await page.waitForFunction(() => document.querySelector('.modal .qrow.sent'));
+  await openTab(page, 'msgs'); await page.waitForSelector('main#main .tw table');
+  assert.ok(await page.locator('main#main .tw table tbody tr').count() >= 1, 'the opened reminder is in the log');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

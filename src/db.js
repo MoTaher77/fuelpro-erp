@@ -528,6 +528,21 @@ CREATE TABLE IF NOT EXISTS user_perms(
   user_id INTEGER NOT NULL REFERENCES users(id), perm TEXT NOT NULL, allow INTEGER NOT NULL CHECK(allow IN(0,1)),
   PRIMARY KEY(user_id, perm)
 ) WITHOUT ROWID;
+`,
+/* v25 (0.54.0): WhatsApp / SMS messages — the org's own templates, and a log of messages opened (no text kept). */
+`
+CREATE TABLE IF NOT EXISTS msg_templates(
+  org_id INTEGER NOT NULL REFERENCES orgs(id), key TEXT NOT NULL, body TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')), updated_by INTEGER REFERENCES users(id),
+  PRIMARY KEY(org_id, key)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS msg_log(
+  id INTEGER PRIMARY KEY, org_id INTEGER NOT NULL REFERENCES orgs(id), station_id INTEGER NOT NULL REFERENCES stations(id),
+  user_id INTEGER REFERENCES users(id), at TEXT NOT NULL DEFAULT (datetime('now')),
+  kind TEXT NOT NULL, channel TEXT NOT NULL CHECK(channel IN('wa','sms')),
+  party_type TEXT CHECK(party_type IN('customer','supplier')), party_id INTEGER, ref_id INTEGER
+);
+CREATE INDEX IF NOT EXISTS msg_log_st ON msg_log(station_id, at);
 `
 ];
 

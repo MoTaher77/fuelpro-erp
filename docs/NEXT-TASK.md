@@ -1,5 +1,14 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-04 — 0.54.0 messages, phase 1 done (ADR-50)
+- **Messages phase 2, automatic sending:** waits for the owner to choose a provider. WhatsApp Cloud API is recommended; SMS gateway only as a fallback. Keys go through the environment's secrets. Plan:
+  - `src/notify.js` provider adapter;
+  - a per-customer «send automatically» flag;
+  - a send queue with retries in `msg_log` (add a status column);
+  - a daily owner summary.
+  - It needs the VPS (always on).
+- Phase 2 of the system map (ADR-49) still waits for the owner's answers on the shift close.
+
 ## 2026-12-04 — new direction (ADR-49): phase 1 done (0.53.0, the new menu)
 - The plan is in the owner's doc «FuelPro — خريطة النظام الجديد» (https://claude.ai/artifact/8wDXURnjHHiW7o6fzNtSL1).
 - Next is **phase 2, one shift-close screen.** It needs the owner's answers to the doc's questions first: who closes the shift; whether tanks are dipped every shift or once a day; the loss tolerance (0.3–0.5% is usual); and who types the credit slips.

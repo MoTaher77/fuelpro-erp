@@ -303,7 +303,7 @@ window.FPFMT = (function () {
   }
   const isDark = () => P.theme === 'dark' || (P.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   function modal(title, body, { closable = true } = {}) {
-    const m = h('div', { class: 'modal', onclick: (e) => { if (closable && e.target === m) m.remove(); } }, h('div', { class: 'card' }, h('h2', null, title), body, closable && h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => m.remove() }, T('close')))));
+    const m = h('div', { class: 'modal', onclick: (e) => { if (closable && e.target === m) m.remove(); } }, h('div', { class: 'card' }, h('h2', null, title), body, closable && h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => m.remove() }, T('closeBtn')))));
     if (!closable) m.dataset.lock = '1';
     document.body.append(m); return m;
   }
@@ -433,7 +433,7 @@ window.FPFMT = (function () {
     cnt: ['report.read'], prc: ['read'], cust: ['read'], col: ['report.read'], supp: ['supplier.manage', 'supplier.pay', 'report.read'], emp: ['payroll.manage', 'payroll.pay', 'report.read'],
     exp: ['expense.create'], vch: ['journal.read'], box: ['report.read'], bank: ['report.read'], stm: ['report.read'], acct: ['journal.read'], jbook: ['journal.read'],
     cur: ['report.read'], fa: ['report.read'], fin: ['report.read'], rep: ['report.read'], revrep: ['report.read'], close: ['period.lock', 'report.read'], yc: ['period.lock'],
-    setup: ['config.edit', 'users.manage'], users: ['users.manage'], audit: ['audit.read']
+    setup: ['config.edit', 'users.manage'], msgs: ['config.edit', 'report.read'], users: ['users.manage'], audit: ['audit.read']
   };
   /* 0.53 (ADR-49, docs «خريطة النظام الجديد», phase 1): five sections; each menu line is a hub whose screens open as tabs under the
      title. Every screen keeps its own address (#sreg, #fa…), so links, bookmarks and tests still land on it. [hub key, screens, label key] */
@@ -442,7 +442,7 @@ window.FPFMT = (function () {
     ['gStock', [['inv', ['inv', 'prc'], 'hubTanks'], ['stock', ['stock', 'pur', 'cnt'], 'hubStock']]],
     ['gParties', [['cust', ['cust', 'col'], 'hubCust'], ['supp', ['supp'], 'supp'], ['emp', ['emp'], 'emp']]],
     ['gBooks', [['vch', ['vch', 'exp'], 'hubVch'], ['box', ['box', 'bank'], 'hubBox'], ['acct', ['acct', 'jbook', 'stm', 'fa'], 'hubAcct'], ['reports', ['fin', 'rep', 'sreg', 'revrep'], 'hubReports'], ['close', ['close', 'yc'], 'hubClose']]],
-    ['gAdmin', [['setup', ['setup', 'users', 'cur', 'audit'], 'hubSetup']]]
+    ['gAdmin', [['setup', ['setup', 'users', 'msgs', 'cur', 'audit'], 'hubSetup']]]
   ];
   const canOpen = (k) => !!VIEWS[k] && cd(...(SCREEN_PERMS[k] || ['read']));
   const allowedTabs = () => NAV.flatMap(([, hubs]) => hubs.flatMap(([, ks]) => ks.filter(canOpen)));
@@ -630,7 +630,10 @@ window.FPFMT = (function () {
         if (type.value === 'credit' && paper.value.trim()) body.paper_no = paper.value.trim();
         let saved; try { saved = await askChecks((flags) => api('POST', sp('/sales'), { ...body, ...flags })); } catch (er) { if (er.code === 'METER_MISMATCH') await loadBase(); throw er; }
         if (!saved) { paper.focus(); return; }
-        cid = crypto.randomUUID(); disc.value = ''; paper.value = ''; toast(T('saved')); await refresh();
+        cid = crypto.randomUUID(); disc.value = ''; paper.value = '';
+        /* a credit sale: one tap tells the customer (WhatsApp or SMS) the amount and the new balance */
+        toast(body.pay_type === 'credit' && saved.id && window.FP.sendMsg ? h('span', null, T('saved'), ' ', h('button', { class: 'btn wa-btn sm', type: 'button', onclick: () => window.FP.sendMsg('sale', saved.id) }, window.FP.waIcon(), ' ', T('msgCustomer'))) : T('saved'));
+        await refresh();
       }) }, h('h2', null, T('newSale')), h('div', { class: 'grid' }, field(T('pump'), pump), field(T('prevMeter', { u: uLbl() }), open), field(T('closeMeter', { u: uLbl() }), close), field(T('qtyOr', { u: uLbl() }), qty), field(T('payType'), type), custW, paperW, discW), preview, h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save'))));
       const list = sec(null); main.append(form, list); sync(); await salesList(list);
     },
@@ -667,7 +670,7 @@ window.FPFMT = (function () {
       const stm = '';   // the old inline statement is shown by F_STMT now ('' appends nothing; null used to print «null»)
       main.append(S.customers.length && window.FP.partyList ? window.FP.partyList('customer', S.customers, (id) => { S.stmt = id; render(); }) : sec(T('cust'), h('p', { class: 'muted' }, T('noData'))),
         stm && sec(T('stmt') + ': ' + stm.customer.name, table([T('date'), T('desc'), T('debit'), T('creditCol'), T('balance'), ''], stm.entries.map(e => [fdate(e.date), e.kind === 'opening' ? T('openingBal') : e.kind === 'sale' ? T('saleRow', { f: e.fuel_name, q: vol(e.quantity_ml) }) : e.kind === 'journal' ? T('src.' + e.source) + (e.ref_no ? ' ' + e.ref_no : '') + (e.note ? ' — ' + e.note : '') : T('payRow') + (e.note ? ' — ' + e.note : ''), e.debit ? money(e.debit) : '', e.credit ? money(e.credit) : '',
-          e.voided ? h('span', { class: 'muted' }, T('voided')) : h('b', null, money(e.balance)), e.kind === 'payment' && !e.voided && cd('payment.void') ? voidBtn(() => `/payments/${e.id}/void`) : ''])), h('div', { class: 'row' }, h('b', null, T('totalDue'), ': ', money(stm.balance)), h('button', { class: 'btn gold-btn', onclick: (ev) => printNode(T('stmt') + ': ' + stm.customer.name, ev.target.closest('section')) }, '⎙ ', T('printPdf')), h('button', { class: 'btn ghost sm', onclick: () => { S.stmt = null; render(); } }, T('close')))),
+          e.voided ? h('span', { class: 'muted' }, T('voided')) : h('b', null, money(e.balance)), e.kind === 'payment' && !e.voided && cd('payment.void') ? voidBtn(() => `/payments/${e.id}/void`) : ''])), h('div', { class: 'row' }, h('b', null, T('totalDue'), ': ', money(stm.balance)), h('button', { class: 'btn gold-btn', onclick: (ev) => printNode(T('stmt') + ': ' + stm.customer.name, ev.target.closest('section')) }, '⎙ ', T('printPdf')), h('button', { class: 'btn ghost sm', onclick: () => { S.stmt = null; render(); } }, T('closeBtn')))),
         h('div', { class: 'grid2' }, h('form', { class: 'card', autocomplete: 'off', onsubmit: guard(async (e) => { e.preventDefault(); await api('POST', sp('/customers'), { name: nm.value, phone: ph.value || undefined, kind: ck.value || undefined, region: cr.value || undefined, ...(cl.value.trim() ? { credit_limit: num(cl.value, (v) => parseDec(v, dec())) } : {}), terms_days: +ct.value || 0, ...(co.value.trim() ? { opening_balance: num(co.value, (v) => parseDec(v, dec())) } : {}) }); await refresh(); }) }, h('h2', null, T('addCust')), h('div', { class: 'grid' }, field(T('name'), nm), field(T('phone'), ph), cd('customer.edit') && field(T('creditLimit'), cl), field(T('termsDays'), ct), cd('customer.edit') && field(T('openingBal'), co), field(T('custKind'), ck), field(T('custRegion'), cr),
             h('datalist', { id: 'dlCustKind' }, [...new Set(S.customers.map((c) => c.kind).filter(Boolean))].map((k) => h('option', { value: k })))), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('add')))),
           S.customers.length ? h('form', { class: 'card', autocomplete: 'off', onsubmit: guard(async (e) => { e.preventDefault(); if (!pc.value) throw new Error(T('pickCustomer')); await api('POST', sp('/payments'), { customer_id: +pc.value, amount: num(pa.value, (v) => parseDec(v, dec())), method: pm.value }); toast(T('saved')); await refresh(); }) }, h('h2', null, T('pay')), h('div', { class: 'grid' }, field(T('customer'), pc), field(T('amount'), pa), field(T('method'), pm)), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save')))) : null));
@@ -868,7 +871,9 @@ window.FPFMT = (function () {
     const rows = await api('GET', sp(`/sales?date=${S.salesDate}&limit=200`)); const live = rows.filter(r => !r.voided_at);
     box.replaceChildren(h('div', { class: 'row' }, h('h2', null, T('sales') + ' — ' + fdate(S.salesDate)), field(T('date'), day)),
       rows.length ? table([T('time'), T('pump'), T('fuel'), T('qty') + ` (${uLbl()})`, T('price', { u: uLbl() }), T('vat'), T('total'), T('payType'), ''], rows.map(s => [ftime(s.created_at), s.pump_name, s.fuel_name, volNum(s.quantity_ml), priceShow(s.price_e4), money(s.vat),
-        s.voided_at ? h('span', { class: 'struck' }, money(s.gross)) : h('b', null, money(s.gross), s.discount ? h('small', { class: 'muted' }, ' (' + T('discount') + ' ' + money(s.discount) + ')') : ''), s.voided_at ? h('span', { class: 'muted' }, T('voided')) : h('span', { class: 'pill ' + s.pay_type }, T(s.pay_type) + (s.customer_name ? ' · ' + s.customer_name : '')), h('div', { class: 'row' }, h('button', { class: 'btn ghost sm', onclick: () => printReceipt(s) }, T('receipt')), !s.voided_at && cd('sale.void') ? voidBtn(() => `/sales/${s.id}/void`) : '')])) : h('p', { class: 'muted' }, T('noData')),
+        s.voided_at ? h('span', { class: 'struck' }, money(s.gross)) : h('b', null, money(s.gross), s.discount ? h('small', { class: 'muted' }, ' (' + T('discount') + ' ' + money(s.discount) + ')') : ''), s.voided_at ? h('span', { class: 'muted' }, T('voided')) : h('span', { class: 'pill ' + s.pay_type }, T(s.pay_type) + (s.customer_name ? ' · ' + s.customer_name : '')), h('div', { class: 'row' }, h('button', { class: 'btn ghost sm', onclick: () => printReceipt(s) }, T('receipt')),
+        !s.voided_at && s.pay_type === 'credit' && s.customer_id && window.FP.sendMsg ? h('button', { class: 'btn ghost sm wa-mini', title: T('msgCustomer'), 'aria-label': T('msgCustomer'), onclick: () => window.FP.sendMsg('sale', s.id) }, window.FP.waIcon()) : '',
+        !s.voided_at && cd('sale.void') ? voidBtn(() => `/sales/${s.id}/void`) : '')])) : h('p', { class: 'muted' }, T('noData')),
       rows.length ? h('p', { class: 'hint' }, T('total'), ': ', h('b', null, money(live.reduce((a, r) => a + r.gross, 0))), ' · ', vol(live.reduce((a, r) => a + r.quantity_ml, 0))) : '');
   }
 
@@ -898,7 +903,7 @@ window.FPFMT = (function () {
     const printBtn = (box) => [...box.querySelectorAll('button')].filter(shown).find(b => { const t = b.textContent.trim(); return t.startsWith('⎙') || t === T('print') || b.dataset.print != null; });
     function closeTop(m) {
       if (m.dataset.lock) return;
-      const words = [T('close'), T('cancel'), D.cancel2 ? T('cancel2') : ''].filter(Boolean);
+      const words = [T('closeBtn'), T('cancel'), D.cancel2 ? T('cancel2') : ''].filter(Boolean);
       const b = [...m.querySelectorAll('button')].filter(shown).find(x => words.includes(x.textContent.trim()));
       if (b) b.click(); else m.remove();
     }

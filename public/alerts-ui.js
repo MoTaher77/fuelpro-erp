@@ -50,6 +50,13 @@
     const body = !last || !last.alerts.length ? h('p', { class: 'note good' }, T('alNone'))
       : h('div', { class: 'stack' }, last.alerts.map(a => h('a', { class: 'al al-' + a.severity, href: '#' + a.tab, onclick: () => m.remove() },
         h('span', { class: 'al-dot' }), h('div', null, h('b', null, T('al.' + a.kind), a.n > 1 ? ` (${a.n})` : ''), h('div', { class: 'muted small' }, line(a))))));
-    const m = modal(T('alerts'), body);
+    /* the list as one WhatsApp / SMS message to the owner (his number is remembered on this device) */
+    const toOwner = () => {
+      const b = S.brand || {}, L = [`*${b.name || (S.st && S.st.name) || 'FuelPro'}*`, `${T('alerts')} — ${fdate(F.todayIso())}`, ''];
+      for (const a of last.alerts) { const d = line(a); L.push(`${a.severity === 'critical' ? '🔴' : a.severity === 'warning' ? '🟠' : '🔵'} ${T('al.' + a.kind)}${a.n > 1 ? ` (${a.n})` : ''}`); if (d) L.push('   ' + d); }
+      m.remove(); F.waDialog('', L.join('\n'), T('alOwnerHint'), 'fp.waOwner', { kind: 'owner_alerts' });
+    };
+    const send = last && last.alerts.length && F.waDialog ? h('div', { class: 'row' }, h('button', { class: 'btn wa-btn', type: 'button', onclick: toOwner }, F.waIcon(), ' ', T('alToOwner'))) : null;
+    const m = modal(T('alerts'), h('div', { class: 'stack' }, body, send));
   };
 })();

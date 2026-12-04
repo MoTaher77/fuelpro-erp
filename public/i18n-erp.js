@@ -24,7 +24,7 @@ window.FP_I18N = {
   pdfSaveHint: ['نزّل الملف أولاً، ثم «فتح واتساب» وأرفقه في المحادثة (📎).', 'Download the file, then Open WhatsApp and attach it (📎).', 'Téléchargez le fichier, puis ouvrez WhatsApp et joignez-le (📎).'],
   dlUnavailable: ['التنزيل غير متاح في هذا العرض.', 'Downloads are not available in this view.', 'Téléchargement indisponible ici.'], dlFailed: ['لم يتم التنزيل', 'Download failed', 'Échec du téléchargement'],
   waAttach: ['مرفق كشف الحساب (PDF).', 'Statement attached (PDF).', 'Relevé joint (PDF).'],
-  waPdfHint: ['نُزّل ملف PDF للكشف على جهازك. اضغط «فتح واتساب» ثم أرفق الملف في المحادثة (📎).', 'The statement PDF was saved on this device. Press Open WhatsApp and attach the file (📎).', 'Le PDF a été enregistré. Ouvrez WhatsApp et joignez le fichier (📎).'], waTitle: ['إرسال عبر واتساب', 'Send on WhatsApp', 'Envoyer sur WhatsApp'], waPhone: ['رقم واتساب (مع رمز الدولة)', 'WhatsApp number (with country code)', 'Numéro WhatsApp (avec indicatif)'],
+  waPdfHint: ['نُزّل ملف PDF للكشف على جهازك. اضغط «فتح واتساب» ثم أرفق الملف في المحادثة (📎).', 'The statement PDF was saved on this device. Press Open WhatsApp and attach the file (📎).', 'Le PDF a été enregistré. Ouvrez WhatsApp et joignez le fichier (📎).'], waTitle: ['إرسال رسالة (واتساب أو SMS)', 'Send a message (WhatsApp or SMS)', 'Envoyer un message (WhatsApp ou SMS)'], waPhone: ['رقم الهاتف (مع رمز الدولة)', 'Phone number (with country code)', 'Numéro de téléphone (avec indicatif)'],
   waMsg: ['نص الرسالة (يمكنك تعديله)', 'Message (you can edit it)', 'Message (modifiable)'], waOpen: ['فتح واتساب', 'Open WhatsApp', 'Ouvrir WhatsApp'], waCopy: ['نسخ النص', 'Copy text', 'Copier le texte'],
   waCopied: ['نُسخ النص', 'Text copied', 'Texte copié'], waShare: ['مشاركة…', 'Share…', 'Partager…'],
   waHint: ['يفتح واتساب والرسالة جاهزة؛ راجعها ثم اضغط إرسال. لإرسال الكشف كاملاً كملف، احفظه PDF من زر الطباعة ثم أرسله.', 'WhatsApp opens with the message ready; check it and press Send. To send the full statement as a file, save it as PDF from Print and attach it.', 'WhatsApp s’ouvre avec le message prêt ; vérifiez puis envoyez. Pour le relevé complet, enregistrez-le en PDF puis joignez-le.'],
@@ -520,7 +520,7 @@ window.FP_I18N = {
   'au.readings.cancel': ['إلغاء قراءات', 'Readings cancelled', 'Relevés annulés'], 'au.posting.create': ['ترحيل مبيعات المحطة', 'Daily posting', 'Report journalier'],
   'au.posting.void': ['إلغاء ترحيل', 'Posting undone', 'Report annulé'],
   /* 0.47 month-end close (public/close-ui.js) */
-  close: ['الإقفال الشهري', 'Month-end close', 'Clôture mensuelle'],
+  close: ['الإقفال الشهري', 'Month-end close', 'Clôture mensuelle'], closeBtn: ['إغلاق', 'Close', 'Fermer'],   /* the dialogs' button: «close» is the month-end screen's name */
   clHelp: ['تُقفل الأشهر بالترتيب بعد فحصها، ويُحفظ تقرير كل شهر مع إقفاله، ولا يُفتح شهر مقفل إلا بسبب مكتوب.', 'Months close in order after their checks; each close keeps the month report; a closed month reopens only with a written reason.', 'Les mois se clôturent dans l’ordre après contrôle ; chaque clôture garde le rapport du mois ; un mois clôturé ne se rouvre qu’avec un motif écrit.'],
   clStartTitle: ['بدء دورة الإقفال', 'Start the close cycle', 'Démarrer le cycle de clôture'],
   clStartHelp: ['اختر أول شهر يُقفل بالفحص الكامل. الأشهر التي قبله تُعلَّم «مقفلة قبل بدء الدورة» باسمك، دون فحص.', 'Choose the first month to close with the full checks. Earlier months are marked «closed before the cycle» in your name, without checks.', 'Choisissez le premier mois à clôturer avec tous les contrôles. Les mois précédents sont marqués « clôturés avant le cycle » à votre nom, sans contrôle.'],
@@ -772,5 +772,23 @@ window.FP_I18N = {
   'pm.shift.open': ['فتح وردية', 'Open a shift', 'Ouvrir un poste'], 'pm.supplier.manage': ['إدارة الموردين', 'Manage suppliers', 'Gérer les fournisseurs'],
   'pm.supplier.pay': ['السداد للموردين', 'Pay suppliers', 'Payer les fournisseurs'], 'pm.transfer.create': ['تحويل بين الصناديق', 'Transfer between boxes', 'Virement entre caisses'],
   'pm.transfer.void': ['إلغاء تحويل', 'Void a transfer', 'Annuler un virement'], 'pm.voucher.create': ['سند قبض أو صرف', 'Receipt or payment voucher', 'Bon de recette ou de paiement'],
-  'pm.voucher.void': ['إلغاء سند', 'Void a voucher', 'Annuler un bon']
+  'pm.voucher.void': ['إلغاء سند', 'Void a voucher', 'Annuler un bon'],
+  /* 0.54.0 WhatsApp / SMS messages */
+  smsOpen: ['رسالة SMS', 'SMS', 'SMS'], msgHint: ['النص مكتوب من القالب في شاشة «الرسائل». راجعه ثم اضغط إرسال في واتساب أو في تطبيق الرسائل.', 'The text comes from the template in «Messages». Check it, then press Send in WhatsApp or in the messages app.', 'Le texte vient du modèle dans « Messages ». Vérifiez-le puis appuyez sur Envoyer dans WhatsApp ou dans l’application SMS.'],
+  noPhoneMsg: ['لا يوجد رقم هاتف في بطاقته — اكتبه هنا.', 'No phone number on the card — type it here.', 'Pas de numéro sur la fiche — saisissez-le ici.'],
+  msgTo: ['رسالة إلى', 'Message to', 'Message à'], msgBalance: ['رسالة الرصيد', 'Balance message', 'Message de solde'], msgCustomer: ['أرسل للعميل', 'Tell the customer', 'Prévenir le client'],
+  alToOwner: ['أرسل التنبيهات للمالك', 'Send the alerts to the owner', 'Envoyer les alertes au propriétaire'], alOwnerHint: ['رقم المالك يُحفظ على هذا الجهاز.', 'The owner\'s number is kept on this device.', 'Le numéro du propriétaire est gardé sur cet appareil.'],
+  msgs: ['الرسائل', 'Messages', 'Messages'], msgsHelp: ['هنا تكتب نص كل رسالة تُرسل للعملاء والموردين عبر واتساب أو SMS. ما بين القوسين {} يُستبدل بالأرقام من الدفاتر عند الإرسال، والسطر الذي تكون كل قيمه فارغة لا يظهر.', 'Write here the text of every message sent to customers and suppliers by WhatsApp or SMS. Words in {} are replaced with figures from the books when sending; a line whose values are all empty is left out.', 'Rédigez ici le texte de chaque message envoyé aux clients et fournisseurs par WhatsApp ou SMS. Les mots entre {} sont remplacés par les chiffres des livres ; une ligne dont toutes les valeurs sont vides est omise.'],
+  msgTpl: ['قوالب الرسائل', 'Message templates', 'Modèles de messages'], msgLog: ['سجل الرسائل المرسلة', 'Messages sent', 'Messages envoyés'], msgVars: ['أضف قيمة:', 'Insert a value:', 'Insérer une valeur :'],
+  msgPreview: ['معاينة', 'Preview', 'Aperçu'], msgReset: ['إرجاع النص الأصلي', 'Back to the default text', 'Revenir au texte par défaut'], msgCustom: ['نص معدَّل', 'Own text', 'Texte personnalisé'], msgDefault: ['النص الأصلي', 'Default text', 'Texte par défaut'],
+  msgChannel: ['الطريقة', 'Channel', 'Canal'], msgKind: ['الرسالة', 'Message', 'Message'], msgsNone: ['لم تُرسل رسائل في هذه الفترة.', 'No messages in this period.', 'Aucun message sur cette période.'],
+  msgLogHint: ['يُسجَّل فتح الرسالة في واتساب أو تطبيق الرسائل، ولا يُحفظ نصها.', 'Opening a message in WhatsApp or the messages app is recorded; its text is not kept.', 'L’ouverture d’un message est enregistrée ; son texte n’est pas conservé.'],
+  'mch.wa': ['واتساب', 'WhatsApp', 'WhatsApp'], 'mch.sms': ['SMS', 'SMS', 'SMS'],
+  'mk.sale': ['فاتورة آجلة للعميل', 'Credit sale to the customer', 'Vente à crédit au client'], 'mk.receipt': ['سند قبض من العميل', 'Receipt from a customer', 'Reçu d’un client'],
+  'mk.balance': ['رصيد العميل', 'Customer balance', 'Solde client'], 'mk.remind': ['تذكير بالسداد', 'Payment reminder', 'Rappel de paiement'],
+  'mk.supp_pay': ['سند صرف للمورد', 'Payment to a supplier', 'Paiement fournisseur'], 'mk.supp_balance': ['رصيد المورد', 'Supplier balance', 'Solde fournisseur'],
+  'mk.owner_day': ['ملخص اليوم للمالك', 'Day summary to the owner', 'Résumé du jour au propriétaire'], 'mk.owner_alerts': ['التنبيهات للمالك', 'Alerts to the owner', 'Alertes au propriétaire'], 'mk.other': ['أخرى', 'Other', 'Autre'],
+  'mv.name': ['الاسم', 'name', 'nom'], 'mv.date': ['التاريخ', 'date', 'date'], 'mv.fuel': ['الصنف', 'fuel', 'carburant'], 'mv.qty': ['الكمية', 'quantity', 'quantité'], 'mv.price': ['السعر', 'price', 'prix'],
+  'mv.amount': ['المبلغ', 'amount', 'montant'], 'mv.paper_no': ['رقم الفاتورة', 'invoice no.', 'n° facture'], 'mv.balance': ['الرصيد', 'balance', 'solde'], 'mv.doc_no': ['رقم السند', 'voucher no.', 'n° bon'],
+  'mv.last_pay_date': ['تاريخ آخر دفعة', 'last payment date', 'date du dernier paiement'], 'mv.last_pay_amount': ['مبلغ آخر دفعة', 'last payment amount', 'montant du dernier paiement'], 'mv.station': ['اسم المحطة', 'station name', 'nom de la station'], 'mv.phones': ['هواتف المحطة', 'station phones', 'téléphones de la station']
 };

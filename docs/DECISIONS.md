@@ -149,6 +149,16 @@ v2 is built beside v1; each module (sales & shifts → stock → parties → fin
 - **Vouchers print an «original» and a «copy» sheet** with four signatures and a stamp box; voided ones carry a black diagonal VOID stamp with the reason and the date. Conservative choice: two A4 sheets (the owner can print page 1 only); A5 / 80 mm voucher layouts are open (KI-29).
 - **Visual regression covers the design-system gallery, not live screens** (their dates and figures move daily); the baseline is tied to one Chromium build and skips elsewhere rather than failing on font anti-aliasing.
 
+### ADR-50 WhatsApp / SMS messages: written by the server from templates, sent by hand first, by a provider later (2026-12-04, owner: «develop WhatsApp and SMS messages», both manual and automatic, to customers, suppliers and the owner)
+- **One writer.** `src/messages.js` `compose()` writes every customer and supplier message from the org's template (`msg_templates`, or the default in `DEFAULTS`). The figures are read from the books at that moment. A line whose every `{var}` is empty is left out, and amounts are integer formatting, never floats. The future automatic sender will call the same function.
+- **Phase 1 (0.54.0), manual.** The screen opens `wa.me` or `sms:+…?&body=`, and the user presses Send. `msg_log` records that a message was opened (kind, channel, party, user, time), never its text.
+  - Owner messages (day summary, alerts) are still built on the screen; they are only logged.
+- **Phase 2, automatic (PLANNED, waits for the owner).** A provider adapter, keys kept in the environment's secrets, never in Git. It sends the same `compose()` text after a credit sale or receipt (per-customer opt-in), plus a daily owner summary.
+  - **Recommended:** WhatsApp Cloud API (Meta, utility templates ≈ US$0.009 per message to Yemen, secondary sources), about 15–30 times cheaper than international SMS routes to Yemen (≈ US$0.14–0.27 per SMS).
+  - **Needs:** a verified Meta business, a dedicated number, approved templates, and a way to pay Meta from Yemen (or a BSP that takes local payment).
+  - **SMS** is only a fallback, through any HTTP gateway.
+  - **It needs the server always on** (VPS, ADR-26).
+
 ### ADR-49 Stop copying the old system item by item; reorganise around one day cycle (2026-12-04, owner: «a world-class, logical, professional system, not the old one»)
 The M7 gap list (G-01…G-21) built correct features but left 35 menu lines and four ways to record a sale. The owner approved the plan in his doc «FuelPro — خريطة النظام الجديد»:
 - **Five sections:** Today, Stock, Parties, Accounting & reports, Admin, under an owner's dashboard.
