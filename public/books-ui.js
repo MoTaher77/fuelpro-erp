@@ -301,12 +301,13 @@
     return m;
   }
   /** a report as an A4 PDF (same look as the statement): cols [{k,w,num?,center?,bold?}], rows [[cells]] or [{cells,...}], total [cells] */
-  async function reportPdf({ title, periodText, summary, cols, rows, total, note, key, text, phone, sections, tableTitle }) {
+  async function reportPdf({ title, periodText, summary, cols, rows, total, note, key, text, phone, sections, tableTitle, tg }) {
     if (!window.FPPDF) return;
     if (!S.brand) await loadBrand();
     const b = S.brand || {}; toast(T('pdfMaking'));
     const blob = await window.FPPDF.statement({ brand: { name: b.name || (S.st && S.st.name) || 'FuelPro', activity: b.activity, phones: b.phones, address: b.address, logo: b.logo },
       title, periodText, summary, cols, rows, total, note, sections, tableTitle, stamp: dmy(todayIso()), labels: { words: T('amountWords') } });
+    if (tg === true) return { blob, fileName: `${title} - ${periodText}.pdf`.replace(/[\\/:*?"<>|]+/g, '-'), caption: text || `${title} — ${periodText}` };   // «تيليجرام PDF» (0.56.1)
     return pdfShare({ blob, title, subtitle: periodText, fileName: `${title} - ${periodText}.pdf`, asciiName: `FuelPro-${key}-${todayIso()}.pdf`, text: text || `${title} — ${periodText}`, phone });
   }
   F.reportPdf = reportPdf;
@@ -326,7 +327,7 @@
     const q = h('input', { id: 'psQ', type: 'search', placeholder: T('search'), value: S.psQ || '' }), out = h('div', { class: 'stack' });
     let r = null, shown = [], printing = false;
     /* this customer / supplier does not want automatic messages (0.55): filled once the statement is loaded */
-    const optSlot = h('span'), tgSlot = h('span');   // tgSlot: «رابط تيليجرام» (telegram-ui.js, 0.56)
+    const optSlot = h('span'), tgSlot = h('span', { style: 'display:contents' });   // tgSlot: «رابط تيليجرام» (telegram-ui.js, 0.56)
     const drawOpt = () => optSlot.replaceChildren(cfg.msg && S.waReady && r && r.partyType && cd(r.partyType === 'customer' ? 'customer.edit' : 'supplier.manage') ? h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: r.msgOff, onchange: guard(async (e) => {
       await api('PUT', sp('/wa/optout'), { party_type: r.partyType, party_id: r.partyId, off: e.target.checked }); r.msgOff = e.target.checked; toast(T('saved')); }) }), ' ', T('waOptOut')) : '');
     const nature = (v) => !v ? '' : (cfg.debitNormal ? v > 0 : v < 0) ? T('natDr') : T('natCr');
@@ -354,7 +355,7 @@
       h('div', { class: 'curnote' }, T('amountsIn'), ' ', S.st ? S.st.currency : ''));
     /* the statement as a PDF file for WhatsApp: share sheet (phone / Windows) straight to WhatsApp,
        otherwise the file is saved and WhatsApp opens on the customer's chat to attach it */
-    const sendPdf = guard(async () => {
+    const makePdf = async (mode) => {
       if (!r || !window.FPPDF) return;
       if (!S.brand) await loadBrand();
       const b = S.brand || {}, cw = curWord(), bal = (v) => v ? `${amt(v)} ${natS(v)}` : '0';
@@ -375,6 +376,7 @@
       const name = `${cfg.title} - ${r.name} - ${r.to}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
       const file = new File([blob], name, { type: 'application/pdf' });
       const text = `${cfg.title}: ${r.name}\n${T('closingBal')}: ${amt(r.balance)} ${cw} ${nature(r.balance)}`;
+      if (mode === 'tg') return { blob, fileName: name, caption: text };   // «تيليجرام PDF» (0.56.1)
       const dlName = `FuelPro-statement-${String(r.ref || '').replace(/[^\w-]+/g, '')}-${r.to}.pdf`;
       /* every action below runs from its own click, so the browser (or Claude's download prompt) always accepts it */
       const inClaude = !!(window.claude && window.claude.use);
@@ -397,7 +399,8 @@
         h('div', { class: 'row', style: 'margin-top:0' }, shareBtn, saveBtn, chat,
           F.tgPdfBtn ? F.tgPdfBtn({ blob, fileName: name, caption: text, party_type: r.partyType || 'owner', party_id: r.partyId }) : null),   // Telegram (0.56)
         h('p', { class: 'hint', style: 'margin:0' }, canShare ? T('pdfShareHint') : T('pdfSaveHint'))));
-    });
+    };
+    const sendPdf = guard(makePdf);
     /* on screen: the first STEP movements, then «show more / show all» (a year of the cash account is 12,000 lines, seconds to lay out
        on a phone). Totals and balances come from all rows; printing, the PDF and Excel always take every row. */
     const STEP = 500; let showN = STEP;
@@ -409,7 +412,7 @@
         h('button', { class: 'btn ghost sm', 'data-expand': '1', onclick: () => { showN = Infinity; draw(); } }, T('showAllN', { n: shown.length }))) : null;
       out.replaceChildren(h('div', { class: 'stmt-screen' }, infoBox(), summary(), tableFor(rest > 0 ? shown.slice(0, showN) : shown, false), more, r.truncated ? h('p', { class: 'hint' }, T('stmtTruncated')) : null));
     };
-    const run = guard(async () => { S.psFrom = from.value; S.psTo = to.value; showN = STEP; r = await cfg.load(from.value, to.value); r.from = r.from || from.value; r.to = r.to || to.value; draw(); drawOpt(); if (F.tgSlot) F.tgSlot(tgSlot, r); title.lastChild.textContent = r.name; });
+    const run = guard(async () => { S.psFrom = from.value; S.psTo = to.value; showN = STEP; r = await cfg.load(from.value, to.value); r.from = r.from || from.value; r.to = r.to || to.value; draw(); drawOpt(); if (F.tgSlot) F.tgSlot(tgSlot, r, () => makePdf('tg')); title.lastChild.textContent = r.name; });
     q.addEventListener('input', () => { S.psQ = q.value; if (r) draw(); });
     const doPrint = () => { if (!r) return; if (F.P2) return F.P2.statement(cfg, r, shown, nature); printDoc(`${cfg.title} - ${r.name} - ${r.from} - ${r.to}`, classicStatement(cfg, r, shown, nature)); };
     const exp = h('button', { class: 'btn ghost sm', onclick: () => r && csv(`statement-${r.name}-${r.from}_${r.to}.csv`, ['date', 'doc_no', 'description', 'debit', 'credit', 'balance'],
@@ -785,8 +788,8 @@
       tblBox.replaceChildren(tbl(false), rest > 0 ? h('div', { class: 'row noprint' }, h('span', { class: 'muted small' }, T('shownOf', { n: Math.min(showN, r.bills.length), m: r.bills.length })),
         h('button', { class: 'btn ghost sm', onclick: () => { showN += STEP; drawTbl(); } }, T('loadMore'), ` (+${Math.min(STEP, rest)})`),
         h('button', { class: 'btn ghost sm', 'data-expand': '1', onclick: () => { showN = Infinity; drawTbl(); } }, T('showAllN', { n: r.bills.length }))) : ''); };
-    const sregPdf = () => { if (!r) return; const t = r.totals, per = `${from.value.split('-').reverse().join('-')} — ${to.value.split('-').reverse().join('-')}`;
-      return reportPdf({ title: T('sreg'), periodText: per, key: 'sales-register',
+    const sregPdf = (tg) => { if (!r) return; const t = r.totals, per = `${from.value.split('-').reverse().join('-')} — ${to.value.split('-').reverse().join('-')}`;
+      return reportPdf({ tg, title: T('sreg'), periodText: per, key: 'sales-register',
         summary: [{ k: T('volSold'), v: vol(t.qty_ml, 0) }, { k: T('cashSales'), v: nf(t.cash) }, { k: T('creditSales'), v: nf(t.credit) }, { k: T('sales'), v: nf(t.amount), main: true }],
         cols: [{ k: T('billNo'), w: 11, center: true }, { k: T('date'), w: 12, center: true }, { k: T('fuel'), w: 10 }, { k: T('qty'), w: 11, num: true }, { k: T('price', { u: F.uLbl() }), w: 9, num: true }, { k: T('cashSales'), w: 15, num: true }, { k: T('creditSales'), w: 15, num: true }, { k: T('total'), w: 15, num: true, bold: true }],
         rows: r.bills.map(b => ({ cells: [String(b.bill), dmy(b.date), b.fuel_name, volNum(b.qty_ml, 2), priceShow(b.price_e4), nf(b.cash), b.credit ? nf(b.credit) : '', nf(b.amount)], color: [null, null, null, null, null, null, '#0b5a44', null] })),
@@ -794,7 +797,7 @@
     const doPrint = async () => { if (!r) return; if (!S.brand) await loadBrand(); printDoc(`${T('sreg')} ${from.value} - ${to.value}`, h('div', { class: 'a4 wide-doc' }, letterhead(T('sreg'), `${from.value.replace(/-/g, '/')} — ${to.value.replace(/-/g, '/')}`), tbl(true), printFooter())); };
     q.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
     main.append(sec(T('sreg'), h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), field(T('fuel'), fu), field(T('payType'), pt), field(T('customer'), cu), field(T('srEnteredBy'), by), field(T('srUnitPrice'), price), field(T('search'), q),
-      h('button', { class: 'btn', onclick: run }, T('run')), h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T('printPdf')), h('button', { class: 'btn wa-btn', onclick: guard(sregPdf) }, waIcon(), ' ', T('waPdf')))), out);
+      h('button', { class: 'btn', onclick: run }, T('run')), h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T('printPdf')), h('button', { class: 'btn wa-btn', onclick: guard(sregPdf) }, waIcon(), ' ', T('waPdf')), F.tgPdfDirect ? F.tgPdfDirect('owner', null, () => sregPdf(true)) : null)), out);
     await run();
   };
   async function billModal(bill) {
