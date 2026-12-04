@@ -1,5 +1,5 @@
 'use strict';
-/* global document, location, window, NodeFilter */   // used inside page.evaluate (runs in the browser)
+/* global document, location, window, NodeFilter, HTMLCanvasElement */   // used inside page.evaluate (runs in the browser)
 /* Browser test of the real UI (Playwright + Chromium) on a freshly seeded DEMO database — never real data.
    Run:  npm run test:e2e        (needs the dev dependency playwright; in CI: npx playwright install chromium)
    Covers: every menu screen opens without a script error, long lists are shown in parts with «show more / show all»,
