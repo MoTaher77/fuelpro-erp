@@ -154,8 +154,9 @@ async function test(db, user, b, fetchImpl) {
   const to = MS.intlNumber(V.str(b && b.to, 'to', { max: 40 }), st.currency);
   let r = await post(cfg, payload(to, (b && b.template) || 'hello_world', (b && b.lang) || 'en_US', []), fetchImpl), via = 'template', hint = null;
   /* 131058: Meta's sample hello_world goes out only from its public test numbers; a real number is tested with a plain text,
+     (also on 131037, a display name still in review: Meta's own setup page then still sends a text into an open chat),
      which Meta delivers only inside the 24-hour window that opens when that phone writes to the station number first (131047) */
-  if (!r.ok && !(b && b.template) && /^131058\b/.test(r.error || '')) {
+  if (!r.ok && !(b && b.template) && /^(131058|131037)\b/.test(r.error || '')) {
     via = 'text'; r = await post(cfg, { messaging_product: 'whatsapp', to, type: 'text', text: { body: 'FuelPro ✓' } }, fetchImpl);
     if (!r.ok && /^131047\b/.test(r.error || '')) hint = 'window';
   }

@@ -125,6 +125,9 @@ test('send now from a dialog, the owner day summary once a day after the hour, a
   n = 0; reply = () => (n++ === 0 ? { status: 400, body: { error: { code: 131058, message: 'x' } } } : { status: 400, body: { error: { code: 131047, message: 'Re-engagement message' } } });
   const t3 = ok(await s.c.post('/api/wa/test', { to: '771234567' }));
   assert.equal(t3.ok, false); assert.equal(t3.hint, 'window', 'tells the owner to write to the station number first');
+  n = 0; reply = () => (n++ === 0 ? { status: 400, body: { error: { code: 131037, message: 'display name approval' } } } : { status: 200, body: { messages: [{ id: 'wamid.t2' }] } });
+  const t4 = ok(await s.c.post('/api/wa/test', { to: '771234567' }));
+  assert.equal(t4.via, 'text', 'a display name in review still tries a text');
   reply = keep;
 });
 
