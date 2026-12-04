@@ -577,7 +577,7 @@
         h('div', { class: 'muted small' }, T('costNow'), ': ', p4(f.cost_e4), last ? [' · ', T('since'), ' ', fdate(last.effective_at.slice(0, 10))] : null)); })));
     if (cd('price.edit')) {
       const fs = sel('pcFuel', fuels.map(f => [f.id, f.name])), pr = h('input', { id: 'pcPrice', inputmode: 'decimal' }), nt = h('input', { id: 'pcNote' });
-      main.append(h('form', { class: 'card', onsubmit: guard(async (e) => { e.preventDefault(); await api('PATCH', sp('/fuels/' + fs.value), { price_e4: num(pr.value, F.priceE4), note: nt.value || undefined }); toast(T('saved')); await F.loadBase(); render(); }) },
+      main.append(h('form', { class: 'card', onsubmit: guard(async (e) => { e.preventDefault(); if (!await F.askChecks((flags) => api('PATCH', sp('/fuels/' + fs.value), { price_e4: num(pr.value, F.priceE4), note: nt.value || undefined, ...flags }))) return; toast(T('saved')); await F.loadBase(); render(); }) },
         h('h2', null, T('changePrice')), h('div', { class: 'grid' }, field(T('fuel'), fs), field(T('newPrice', { u: F.uLbl() }), pr), field(T('note'), nt)), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save')))));
     }
     main.append(sec(T('priceHistory'), hist.length ? table([T('date'), T('fuel'), T('oldPrice'), T('newPrice', { u: F.uLbl() }), T('change'), T('costAt'), T('by'), T('note')],

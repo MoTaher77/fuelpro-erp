@@ -1,5 +1,16 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-04 — new direction (ADR-49): phase 1 done (0.53.0, the new menu)
+- The plan is in the owner's doc «FuelPro — خريطة النظام الجديد» (https://claude.ai/artifact/8wDXURnjHHiW7o6fzNtSL1).
+- Next is **phase 2, one shift-close screen.** It needs the owner's answers to the doc's questions first: who closes the shift; whether tanks are dipped every shift or once a day; the loss tolerance (0.3–0.5% is usual); and who types the credit slips.
+- Then phase 3 (daily wet-stock reconciliation + approve the day) and phase 4 (the owner's dashboard).
+- Paused: the G-04, G-07 and G-21 M7 items.
+
+## 2026-12-02 — 0.52.0 permissions G-18/G-19 (owner: «complete the permissions»)
+- Done: ADR-48. Users screen → «تعديل الصلاحيات» → «صلاحيات خاصة بهذا المستخدم» (follow the role / the opposite) and «نسخ صلاحيات مستخدم». `doc.backdate`, `sale.belowcost`. Schema v24. CACHE `fuelpro-shell-v71`.
+- Owner: after the update, review the staff at the station and refuse what each should not do (e.g. `doc.backdate` for a supervisor).
+- Not done: account secrecy (old 54–55), low priority. Still waiting on the owner: G-04 drafts, G-07 journal templates, G-21 attachments, the Flutter API design draft.
+
 ## 2026-12-01 — 0.51.0 signature visual layer (owner: «use ui-ux-pro-max, fabulous and world-class, keep the font»)
 - Done: ADR-47 (light, depth, living details on the same emerald & gold and Arial). CACHE `fuelpro-shell-v70`. Design-gallery baseline renewed.
 - Owner: look at it on the laptop and the phone; say which details to tone up or down (e.g. the hero rings, the tank waves, the pointer light) — each is one rule in `public/app.css` / `public/motion.css`.

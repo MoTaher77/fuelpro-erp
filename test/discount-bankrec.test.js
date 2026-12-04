@@ -55,7 +55,7 @@ test('a sale discount is posted to sales discounts, VAT follows what the custome
   assert.ok(!(await journalOf(s, plain.id)).lines.some(l => l.account_id === s.sys('sales_disc')));
   /* VAT 15% included: the customer pays 45,000 incl. VAT; sales show the list price before VAT */
   ok(await s.c.patch(s.p, { vat_bp: 1500, vat_included: true }));
-  const v = ok(await s.c.post(`${s.p}/sales`, { client_id: 'disc-5-' + Date.now(), pump_id: s.pump, quantity_ml: 100_000, pay_type: 'cash', discount: 5_000 }), 201);
+  const v = ok(await s.c.post(`${s.p}/sales`, { client_id: 'disc-5-' + Date.now(), pump_id: s.pump, quantity_ml: 100_000, pay_type: 'cash', discount: 5_000, allow_below_cost: true }   /* net 39,130 < cost 40,000: the owner confirmed (G-19) */), 201);
   const jv = await journalOf(s, v.id); const lv = (sys) => jv.lines.find(l => l.account_id === s.sys(sys)) || { debit: 0, credit: 0 };
   assert.equal(v.gross, 45_000); assert.equal(v.vat, Math.round(45_000 * 1500 / 11500)); assert.equal(lv('vat_out').credit, v.vat);
   assert.equal(lv('sales').credit - lv('sales_disc').debit, v.net); assert.equal(lv('sales').credit, 50_000 - Math.round(50_000 * 1500 / 11500));

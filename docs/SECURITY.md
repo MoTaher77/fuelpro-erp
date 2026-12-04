@@ -12,6 +12,8 @@ Verified 2026-11-23 against `src/auth.js`, `src/server.js`, `src/services.js`, `
 | `viewer` | assigned stations | read + reports |
 Base operations `OPS` = read, sale.create, customer.create, payment.create, shift.open, shift.close.
 Every route checks `need(user, perm)` on the server; the menu (`NAV` in `public/app.js`) only hides what the user can't use.
+- **Own permissions per user (0.52.0, ADR-48):** table `user_perms(user_id, perm, allow)`. A grant (1) or refusal (0) on one user wins over the role for any name in `auth.GRANTABLE`, which is every role permission except `read`. Owner/admin are not adjustable, and `users.manage` is never grantable. Rows are read in `loadSession` on each request, so changes apply at once. Changes are audited with before/after. `GET /api/users/perms` gives the catalogue. `copy_from` copies role and rows.
+- **Control permissions (G-19):** `doc.backdate` (vouchers/expenses/deliveries before today), `sale.backdate` (sales), `sale.belowcost` (a discount or list price under the average stock cost: warning with it, refusal without).
 
 ## Isolation
 - Every query is scoped by `org_id`; station routes go through `scoped()` (`src/services.js`) using `user_stations`. A station or record from another org/station answers **404** (existence is not revealed). Tested in `api.test.js` and `erp.test.js`.

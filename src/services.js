@@ -23,7 +23,7 @@ function audit(db, user, stationId, action, entity, entityId, detail) {
   db.prepare('INSERT INTO audit(org_id,station_id,user_id,action,entity,entity_id,detail) VALUES(?,?,?,?,?,?,?)')
     .run(user.org_id, stationId || null, user.id, action, entity || null, entityId || null, detail ? JSON.stringify(detail) : null);
 }
-function need(user, perm) { if (!auth.can(user.role, perm)) throw forbidden(); }
+function need(user, perm) { if (!auth.can(user, perm)) throw forbidden(); }
 
 function station(db, user, sid) {
   const s = db.prepare('SELECT * FROM stations WHERE id=? AND org_id=?').get(sid, user.org_id);
@@ -31,13 +31,35 @@ function station(db, user, sid) {
   if (!auth.ORG_WIDE.has(user.role) && !db.prepare('SELECT 1 FROM user_stations WHERE user_id=? AND station_id=?').get(user.id, sid)) throw notFound('Station');
   return s;
 }
-function resolveDate(st, user, input) {
+function resolveDate(st, user, input, perm = 'sale.backdate') {
   const today = tzToday(st.timezone);
   const d = V.date(input, 'date', { optional: true }) || today;
   if (d > today) throw bad('FUTURE_DATE', 'The date cannot be in the future');
   if (d < addDays(today, -MAX_BACKDATE_DAYS)) throw bad('DATE_TOO_OLD', 'The date is too far in the past');
-  if (d !== today) need(user, 'sale.backdate');
+  if (d !== today) need(user, perm);
   return d;
+}
+/** G-19: a voucher, expense or delivery dated before today needs doc.backdate (managers, accountants and supervisors by default;
+    the owner may refuse it to one user). Expenses and deliveries keep their old reach into the past (no age limit). */
+function docDate(st, user, input) {
+  const today = tzToday(st.timezone), d = V.date(input, 'date', { optional: true }) || today;
+  if (d > today) throw bad('FUTURE_DATE', 'The date cannot be in the future');
+  if (d < today) need(user, 'doc.backdate');
+  return d;
+}
+/** G-19: selling under the average cost of the stock (net of VAT). Only the user's own decision is checked — a discount or a new
+    list price; the cashier keeps selling at the list price even when a delivery raised the cost above it. With sale.belowcost the
+    user is warned (409 BELOW_COST) and may confirm with allow_below_cost; anyone else is refused (403 BELOW_COST_DENIED). */
+function assertNotBelowCost(user, net, cost, allow, details) {
+  if (!(cost > 0) || net >= cost) return false;
+  if (!auth.can(user, 'sale.belowcost')) throw new HttpError(403, 'BELOW_COST_DENIED', 'This is below the average cost of the stock', details);
+  if (!allow) throw conflict('BELOW_COST', 'This is below the average cost of the stock', details);
+  return true;
+}
+/** Average cost per litre (×1e4) of a fuel's stock over its active tanks, or 0 when there is none. */
+function fuelCostE4(db, fuelId) {
+  const r = db.prepare('SELECT SUM(value) v, SUM(level_ml) l FROM tanks WHERE fuel_id=? AND active=1 AND level_ml>0').get(fuelId);
+  return r && r.l > 0 ? Number(divRound(BigInt(r.v) * 10_000_000n, BigInt(r.l))) : 0;
 }
 function scoped(db, table, id, sid, what) {
   const row = db.prepare(`SELECT * FROM ${table} WHERE id=? AND station_id=?`).get(id, sid);
@@ -157,7 +179,47 @@ function listUsers(db, user) {
   const rows = db.prepare('SELECT id,name,email,role,active,totp_enabled,created_at FROM users WHERE org_id=? ORDER BY id').all(user.org_id);
   const st = db.prepare('SELECT station_id FROM user_stations WHERE user_id=?');
   const pres = LOG.presence(db, user.org_id);
-  return rows.map(r => ({ ...r, station_ids: st.all(r.id).map(x => x.station_id), ...pres(r.id) }));
+  return rows.map(r => ({ ...r, station_ids: st.all(r.id).map(x => x.station_id), perms: userOverrides(db, r.id), ...pres(r.id) }));
+}
+/** G-18: what a role gives by default and which permissions may be granted or refused to one user (the users screen). */
+function permCatalog(db, user) {
+  need(user, 'users.manage');
+  const roles = {}; for (const r of ASSIGNABLE) roles[r] = auth.effectivePerms({ role: r });
+  return { grantable: auth.GRANTABLE, roles };
+}
+const userOverrides = (db, uid) => Object.fromEntries(db.prepare('SELECT perm, allow FROM user_perms WHERE user_id=? ORDER BY perm').all(uid).map(r => [r.perm, !!r.allow]));
+/** {perm: true | false | null}: true = grant, false = refuse, null = follow the role. Unknown or non-adjustable names are refused. */
+function parsePerms(v) {
+  if (v === undefined) return undefined;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw bad('VALIDATION', 'perms must be an object');
+  const out = {};
+  for (const [k, x] of Object.entries(v)) {
+    if (!auth.GRANTABLE.includes(k)) throw bad('VALIDATION', `Unknown permission: ${String(k).slice(0, 40)}`);
+    if (x !== true && x !== false && x !== null) throw bad('VALIDATION', 'Each permission is true, false or null');
+    out[k] = x;
+  }
+  return out;
+}
+/** Writes the user's own permissions; a value equal to the role's default is stored as «follow the role». Returns the changes. */
+function setOverrides(db, uid, role, perms, replace) {
+  const before = userOverrides(db, uid), roleSet = PERMS_OF(role);
+  const next = replace ? {} : { ...before };
+  for (const [k, x] of Object.entries(perms)) { if (x === null) delete next[k]; else next[k] = x; }
+  for (const k of Object.keys(next)) if (next[k] === roleSet.has(k)) delete next[k];   // same as the role = nothing of its own
+  db.prepare('DELETE FROM user_perms WHERE user_id=?').run(uid);
+  const ins = db.prepare('INSERT INTO user_perms(user_id,perm,allow) VALUES(?,?,?)');
+  for (const [k, x] of Object.entries(next)) ins.run(uid, k, x ? 1 : 0);
+  const changed = {}; for (const k of new Set([...Object.keys(before), ...Object.keys(next)])) if (before[k] !== next[k]) changed[k] = [before[k] ?? null, next[k] ?? null];
+  return changed;
+}
+const PERMS_OF = (role) => new Set(auth.effectivePerms({ role }));
+/** «Copy another user's permissions» (as in the old system): the role and the own grants/refusals, not the stations. */
+function copySource(db, user, v) {
+  if (v === undefined || v === null) return null;
+  const s = db.prepare('SELECT id, role FROM users WHERE id=? AND org_id=?').get(V.int(v, 'copy_from', { min: 1 }), user.org_id);
+  if (!s) throw notFound('User');
+  if (s.role === 'owner' || (s.role === 'admin' && user.role !== 'owner')) throw forbidden('These permissions cannot be copied');
+  return { role: s.role, perms: userOverrides(db, s.id) };
 }
 const ASSIGNABLE = ['admin', 'manager', 'accountant', 'supervisor', 'cashier', 'viewer'];
 function stationIds(db, user, v, role) {
@@ -173,7 +235,10 @@ function setStations(db, uid, ids) {
 }
 function createUser(db, user, b) {
   need(user, 'users.manage'); V.obj(b, 'body');
-  const email = V.email(b.email), name = V.str(b.name, 'name'), role = V.oneOf(b.role, 'role', ASSIGNABLE);
+  const src = copySource(db, user, b.copy_from);
+  const email = V.email(b.email), name = V.str(b.name, 'name'), role = src ? src.role : V.oneOf(b.role, 'role', ASSIGNABLE);
+  const perms = src ? src.perms : parsePerms(b.perms);
+  if (perms && Object.keys(perms).length && auth.ORG_WIDE.has(role)) throw bad('VALIDATION', 'An administrator has every permission already');
   if (role === 'admin' && user.role !== 'owner') throw forbidden('Only the owner can create administrators');
   const sids = stationIds(db, user, b.station_ids, role);
   auth.checkPasswordPolicy(b.password);
@@ -182,7 +247,8 @@ function createUser(db, user, b) {
     if (db.prepare('SELECT 1 FROM users WHERE email=?').get(email)) throw conflict('EMAIL_TAKEN', 'This email is already registered');
     const id = Number(db.prepare('INSERT INTO users(org_id,email,name,pw_hash,role) VALUES(?,?,?,?,?)').run(user.org_id, email, name, h, role).lastInsertRowid);
     setStations(db, id, sids);
-    audit(db, user, null, 'user.create', 'user', id, { role, station_ids: sids });
+    const changed = perms ? setOverrides(db, id, role, perms, true) : {};
+    audit(db, user, null, 'user.create', 'user', id, { role, station_ids: sids, ...(Object.keys(changed).length ? { perms: changed } : {}), ...(src ? { copy_from: b.copy_from } : {}) });
     return { id, email, name, role, station_ids: sids };
   });
 }
@@ -193,8 +259,12 @@ function updateUser(db, user, id, b) {
   if (t.role === 'owner') throw forbidden('The owner account cannot be changed here');
   if (t.role === 'admin' && user.role !== 'owner') throw forbidden('Only the owner can change administrators');
   if (t.id === user.id) throw forbidden('You cannot change your own role or access');
+  const src = copySource(db, user, b.copy_from);
+  if (src) { if (b.perms !== undefined) throw bad('VALIDATION', 'Send either copy_from or perms, not both'); b = { ...b, role: src.role }; }
+  const perms = src ? src.perms : parsePerms(b.perms);
   return tx(db, () => {
     const role = b.role === undefined ? t.role : V.oneOf(b.role, 'role', ASSIGNABLE);
+    if (perms && Object.keys(perms).length && auth.ORG_WIDE.has(role)) throw bad('VALIDATION', 'An administrator has every permission already');
     if (role === 'admin' && user.role !== 'owner') throw forbidden('Only the owner can create administrators');
     if (b.role !== undefined) db.prepare('UPDATE users SET role=? WHERE id=?').run(role, id);
     if (b.station_ids !== undefined || (b.role !== undefined && auth.ORG_WIDE.has(role))) setStations(db, id, stationIds(db, user, b.station_ids, role));
@@ -209,7 +279,10 @@ function updateUser(db, user, id, b) {
       db.prepare('UPDATE users SET active=? WHERE id=?').run(V.bool(b.active) ? 1 : 0, id); if (!V.bool(b.active)) auth.destroyUserSessions(db, id); }
     if (b.reset_2fa === true) { db.prepare('UPDATE users SET totp_enabled=0, totp_secret=NULL, totp_last_step=0 WHERE id=?').run(id); db.prepare('DELETE FROM recovery_codes WHERE user_id=?').run(id); auth.destroyUserSessions(db, id); }
     if (b.password !== undefined) { auth.checkPasswordPolicy(b.password); db.prepare('UPDATE users SET pw_hash=? WHERE id=?').run(auth.hashPassword(b.password), id); auth.destroyUserSessions(db, id); }
-    audit(db, user, null, 'user.update', 'user', id, { fields: Object.keys(b).filter(k => k !== 'password'), role });
+    /* own permissions: replaced by a copy, merged from perms, and cleared when the user becomes an administrator; they apply at the next request */
+    const changed = auth.ORG_WIDE.has(role) ? setOverrides(db, id, role, {}, true) : src ? setOverrides(db, id, role, perms, true) : perms ? setOverrides(db, id, role, perms, false)
+      : b.role !== undefined ? setOverrides(db, id, role, {}, false) : {};
+    audit(db, user, null, 'user.update', 'user', id, { fields: Object.keys(b).filter(k => k !== 'password'), role, ...(Object.keys(changed).length ? { perms: changed } : {}), ...(src ? { copy_from: b.copy_from } : {}) });
     return { ok: true };
   });
 }
@@ -260,10 +333,16 @@ function updateFuelPrice(db, user, sid, fid, b) {
   return tx(db, () => {
     const p = b.price_e4 === undefined ? f.price_e4 : V.int(b.price_e4, 'price_e4', { min: 1, max: 10 ** 12 });
     const c = b.cost_e4 === undefined ? f.cost_e4 : V.int(b.cost_e4, 'cost_e4', { min: 0, max: 10 ** 12 });
+    let below = false;
+    if (p !== f.price_e4) {
+      const st = station(db, user, sid), cost = fuelCostE4(db, fid);
+      const net = st.vat_bp && st.vat_included ? Number(divRound(BigInt(p) * 10000n, 10000n + BigInt(st.vat_bp))) : p;
+      below = assertNotBelowCost(user, net, cost, b.allow_below_cost === true, { price_e4: p, net_e4: net, cost_e4: cost });
+    }
     db.prepare('UPDATE fuels SET price_e4=?,cost_e4=? WHERE id=?').run(p, c, fid);
     if (p !== f.price_e4) db.prepare("INSERT INTO price_history(station_id,fuel_id,effective_at,price_e4,cost_e4,old_price_e4,user_id,note) VALUES(?,?,datetime('now'),?,?,?,?,?)")
       .run(sid, fid, p, c, f.price_e4, user.id, V.str(b.note, 'note', { max: 200, optional: true }) || null);
-    audit(db, user, sid, 'fuel.price', 'fuel', fid, { price_e4: [f.price_e4, p], cost_e4: [f.cost_e4, c] });
+    audit(db, user, sid, 'fuel.price', 'fuel', fid, { price_e4: [f.price_e4, p], cost_e4: [f.cost_e4, c], ...(below ? { below_cost: true } : {}) });
     return { ok: true };
   });
 }
@@ -342,9 +421,9 @@ function customerCard(b, cur) {
 function createCustomer(db, user, sid, b) {
   need(user, 'customer.create'); const st = station(db, user, sid); V.obj(b, 'body');
   const opening = V.int(b.opening_balance ?? 0, 'opening_balance', { min: -(10 ** 13), max: 10 ** 13 });
-  if (opening && !auth.can(user.role, 'customer.edit')) throw forbidden('Only a manager or accountant can enter an opening balance');
+  if (opening && !auth.can(user, 'customer.edit')) throw forbidden('Only a manager or accountant can enter an opening balance');
   const limit = V.int(b.credit_limit ?? 0, 'credit_limit', { min: 0, max: 10 ** 13 }), terms = V.int(b.terms_days ?? 30, 'terms_days', { min: 0, max: 365 });
-  if (limit && !auth.can(user.role, 'customer.edit')) throw forbidden('Only a manager or accountant can set a credit limit');
+  if (limit && !auth.can(user, 'customer.edit')) throw forbidden('Only a manager or accountant can set a credit limit');
   const date = tzToday(st.timezone);
   return tx(db, () => {
     const card = customerCard(b, null);
@@ -372,7 +451,7 @@ function createSale(db, user, sid, b) {
   const custIn = V.int(b.customer_id, 'customer_id', { min: 1, optional: true });
   const discIn = V.int(b.discount, 'discount', { min: 0, optional: true }), discBp = V.int(b.discount_bp, 'discount_bp', { min: 0, max: 10000, optional: true });
   if (discIn !== undefined && discBp !== undefined) throw bad('VALIDATION', 'Send either discount or discount_bp, not both');
-  if ((discIn || discBp) && !auth.can(user.role, 'sale.discount')) throw forbidden('You are not allowed to give discounts');
+  if ((discIn || discBp) && !auth.can(user, 'sale.discount')) throw forbidden('You are not allowed to give discounts');
   const paperNo = V.str(b.paper_no, 'paper_no', { max: 30, optional: true }) || null, allowDupPaper = b.allow_duplicate_paper === true;
 
   return tx(db, () => {
@@ -404,6 +483,8 @@ function createSale(db, user, sid, b) {
     const discount = discBp !== undefined ? Number((BigInt(amount) * BigInt(discBp) + 5000n) / 10000n) : (discIn || 0);
     if (discount >= amount && discount > 0) throw bad('DISCOUNT_TOO_LARGE', 'The discount must be less than the sale amount', { amount });
     const money = saleMoney(st, qty, fuel.price_e4, discount), gross = money.gross;
+    const cost = discount ? L.atCost(qty, tank.avg_cost_e4) : 0;
+    const below = discount > 0 && assertNotBelowCost(user, money.net, cost, b.allow_below_cost === true, { net: money.net, cost });
     let custId = null;
     if (payType === 'credit') {
       if (custIn === undefined) throw bad('VALIDATION', 'customer_id is required for credit sales');
@@ -414,7 +495,7 @@ function createSale(db, user, sid, b) {
     }
     const repeated = assertPaperNo(db, sid, custId, paperNo, allowDupPaper);
     const id = bookSale(db, user, st, { clientId, pump, date, qty, open, close, priceE4: fuel.price_e4, money, discount, payType, custId, shift, paperNo });
-    audit(db, user, sid, 'sale.create', 'sale', id, { qty_ml: qty, gross, pay_type: payType, ...(discount ? { discount } : {}), ...(paperNo ? { paper_no: paperNo } : {}), ...(repeated ? { duplicate_paper_of: repeated.id } : {}) });
+    audit(db, user, sid, 'sale.create', 'sale', id, { qty_ml: qty, gross, pay_type: payType, ...(discount ? { discount } : {}), ...(paperNo ? { paper_no: paperNo } : {}), ...(repeated ? { duplicate_paper_of: repeated.id } : {}), ...(below ? { below_cost: true } : {}) });
     return db.prepare('SELECT * FROM sales WHERE id=?').get(id);
   });
 }
@@ -491,8 +572,7 @@ function listSales(db, user, sid, q) {
 /* ---------- deliveries / stock count ---------- */
 function createDelivery(db, user, sid, b) {
   need(user, 'delivery.create'); const st = station(db, user, sid); V.obj(b, 'body');
-  const date = V.date(b.date, 'date', { optional: true }) || tzToday(st.timezone);
-  if (date > tzToday(st.timezone)) throw bad('FUTURE_DATE', 'The date cannot be in the future');
+  const date = docDate(st, user, b.date);
   const qty = V.int(b.quantity_ml, 'quantity_ml', { min: 1, max: MAX_DELIVERY_ML });
   const cost = V.int(b.cost_e4, 'cost_e4', { min: 0, max: 10 ** 12 });
   const net = amountMinor(qty, cost);
@@ -555,8 +635,7 @@ function createAdjustment(db, user, sid, b) {
 /* ---------- expenses & payments ---------- */
 function createExpense(db, user, sid, b) {
   need(user, 'expense.create'); const st = station(db, user, sid); V.obj(b, 'body');
-  const date = V.date(b.date, 'date', { optional: true }) || tzToday(st.timezone);
-  if (date > tzToday(st.timezone)) throw bad('FUTURE_DATE', 'The date cannot be in the future');
+  const date = docDate(st, user, b.date);
   const gross = V.int(b.gross, 'gross', { min: 1, max: 10 ** 13 }), vat = V.int(b.vat ?? 0, 'vat', { min: 0, max: gross });
   const method = V.oneOf(b.method || 'cash', 'method', ['cash', 'bank']), cat = V.str(b.category, 'category', { max: 40 });
   return tx(db, () => {
@@ -800,5 +879,5 @@ function resetPassword(db, input, ip) {
   });
 }
 
-module.exports = { openShift, customerBalance, partyBalances, beforeDate, scoped, need, audit, tzToday, addDays, resolveDate, pageArgs, voidRow, forgotPassword, resetPassword, twoFactorSetup, twoFactorEnable, twoFactorDisable, twoFactorNewCodes, recoveryLeft, statement, exportSales, changePassword, registerOrg, login, listUsers, createUser, updateUser, listStations, createStation, updateStation, station, listFuels, createFuel, updateFuelPrice, listTanks, createTank, listPumps, createPump, updatePump, correctMeter, saleMoney, bookSale, assertPaperNo, customerCard, assertNoPendingReadings, MAX_SALE_ML,
+module.exports = { permCatalog, openShift, customerBalance, partyBalances, beforeDate, scoped, need, audit, tzToday, addDays, resolveDate, pageArgs, voidRow, forgotPassword, resetPassword, twoFactorSetup, twoFactorEnable, twoFactorDisable, twoFactorNewCodes, recoveryLeft, statement, exportSales, changePassword, registerOrg, login, listUsers, createUser, updateUser, listStations, createStation, updateStation, station, listFuels, createFuel, updateFuelPrice, listTanks, createTank, listPumps, createPump, updatePump, correctMeter, saleMoney, bookSale, assertPaperNo, customerCard, assertNoPendingReadings, MAX_SALE_ML,
   listCustomers, createCustomer, createSale, voidSale, listSales, createDelivery, voidDelivery, listDeliveries, createAdjustment, createExpense, voidExpense, listExpenses, createPayment, voidPayment, dashboard, summary, auditLog, logout, signOutUser, loginHistory };

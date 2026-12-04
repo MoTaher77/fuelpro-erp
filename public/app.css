@@ -303,6 +303,10 @@ tr.click{cursor:pointer}
 .pill.open,.pill.bank{background:var(--accent-soft);color:var(--accent)}
 .struck{text-decoration:line-through;color:var(--muted)}
 .hint{font-size:13px;color:var(--muted);margin:8px 0 0}
+.perm-box{margin:16px 0 0}.perm-box summary{cursor:pointer;font-weight:600;display:flex;align-items:center;gap:8px;min-height:44px}
+.perm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px 16px;max-height:50vh;overflow:auto;padding-block:4px}
+.perm-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;font-size:var(--fs-13)}.perm-row select{max-width:170px}
+.perm-row select.perm-own{border-color:var(--gold);font-weight:600}
 .check{display:flex;align-items:center;font-size:var(--fs-13);color:var(--ink);margin:12px 0 0;cursor:pointer}
 select.compact{width:auto;min-height:40px;padding:4px 12px;max-width:46vw;background:var(--surface)}
 .note{background:var(--surface);border:1px solid var(--line);border-inline-start:3px solid var(--gold);border-radius:12px;padding:12px 16px;font-size:var(--fs-13);animation:rise var(--dur) var(--ease) both}
@@ -314,6 +318,11 @@ select.compact{width:auto;min-height:40px;padding:4px 12px;max-width:46vw;backgr
 .cl-checks li.bad{border-color:var(--bad)}.cl-checks li.bad .mark{color:var(--bad)}
 .cl-checks li.warn .mark{color:var(--gold)}.cl-checks li.ok .mark{color:var(--ok)}
 .cl-checks li a{margin-inline-start:auto}
+.subnav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;background:var(--surface);border-bottom:1px solid var(--line);
+  padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}   /* 0.53: the screens of one menu line */
+.subnav a{flex:none;display:flex;align-items:center;min-height:44px;padding-inline:12px;font-size:var(--fs-15);color:var(--muted);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.subnav a:hover{color:var(--ink)}
+.subnav a[aria-current=page]{color:var(--accent);font-weight:700;border-bottom-color:var(--gold)}
 .tabs{position:relative;display:flex;gap:4px;overflow-x:auto;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);scrollbar-width:thin}   /* a thin bar shows there are more tabs */
 .tabs button{flex:none;font:inherit;font-size:var(--fs-13);border:0;background:none;color:var(--muted);padding:8px 16px;cursor:pointer;border-radius:12px}
 .tabs button:hover{color:var(--ink);background:var(--surface2)}

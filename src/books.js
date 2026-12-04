@@ -167,7 +167,7 @@ function getVoucher(db, user, sid, id) { need(user, 'journal.read'); station(db,
 function createVoucher(db, user, sid, b, opts = {}) {
   need(user, 'voucher.create'); const st = station(db, user, sid); V.obj(b, 'body');
   const kind = V.oneOf(b.kind, 'kind', ['receipt', 'payment']);
-  const date = opts.date || resolveDate(st, user, b.date);
+  const date = opts.date || resolveDate(st, user, b.date, 'doc.backdate');   // G-19: its own permission, not the sale one
   const memo = V.str(b.memo, 'memo', { max: 300, optional: true }) || null;
   let refNo = V.str(b.ref_no, 'ref_no', { max: 30, optional: true }) || null;
   if (!Array.isArray(b.lines) || !b.lines.length || b.lines.length > 200) throw bad('VALIDATION', 'A voucher needs between 1 and 200 lines');

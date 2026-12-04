@@ -57,12 +57,13 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('POST', '/api/auth/2fa/enable', (c) => ({ body: S.twoFactorEnable(db, c.user, c.body) }));
   route('POST', '/api/auth/2fa/disable', (c) => ({ body: S.twoFactorDisable(db, c.user, c.body) }));
   route('POST', '/api/auth/2fa/recovery-codes', (c) => ({ body: S.twoFactorNewCodes(db, c.user, c.body) }));
-  route('GET', '/api/me', (c) => ({ body: { user: { ...c.user, sid: undefined, recovery_left: c.user.totp ? S.recoveryLeft(db, c.user) : 0 }, perms: [...auth.PERMS[c.user.role]], stations: S.listStations(db, c.user) } }));
+  route('GET', '/api/me', (c) => ({ body: { user: { ...c.user, sid: undefined, recovery_left: c.user.totp ? S.recoveryLeft(db, c.user) : 0 }, perms: auth.effectivePerms(c.user), stations: S.listStations(db, c.user) } }));
 
   /* ----- users & stations ----- */
   route('GET', '/api/users', (c) => ({ body: S.listUsers(db, c.user) }));
   route('POST', '/api/users', (c) => ({ status: 201, body: S.createUser(db, c.user, c.body) }));
   route('PATCH', '/api/users/:id', (c) => ({ body: S.updateUser(db, c.user, id(c.p.id), c.body) }));
+  route('GET', '/api/users/perms', (c) => ({ body: S.permCatalog(db, c.user) }));
   route('GET', '/api/users/logins', (c) => ({ body: S.loginHistory(db, c.user, c.q) }));
   route('POST', '/api/users/:id/signout', (c) => ({ body: S.signOutUser(db, c.user, id(c.p.id)) }));
   route('POST', '/api/stations', (c) => ({ status: 201, body: S.createStation(db, c.user, c.body) }));

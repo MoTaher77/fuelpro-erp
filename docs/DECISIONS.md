@@ -149,6 +149,26 @@ v2 is built beside v1; each module (sales & shifts → stock → parties → fin
 - **Vouchers print an «original» and a «copy» sheet** with four signatures and a stamp box; voided ones carry a black diagonal VOID stamp with the reason and the date. Conservative choice: two A4 sheets (the owner can print page 1 only); A5 / 80 mm voucher layouts are open (KI-29).
 - **Visual regression covers the design-system gallery, not live screens** (their dates and figures move daily); the baseline is tied to one Chromium build and skips elsewhere rather than failing on font anti-aliasing.
 
+### ADR-49 Stop copying the old system item by item; reorganise around one day cycle (2026-12-04, owner: «a world-class, logical, professional system, not the old one»)
+The M7 gap list (G-01…G-21) built correct features but left 35 menu lines and four ways to record a sale. The owner approved the plan in his doc «FuelPro — خريطة النظام الجديد»:
+- **Five sections:** Today, Stock, Parties, Accounting & reports, Admin, under an owner's dashboard.
+- **One day cycle:** open the shift → close it with meters, tank dips, cash and credit slips → automatic reconciliation → approve the day, which posts and locks it.
+- **The accounting core stays as it is.**
+- **Phases:** (1) the new menu; (2) one shift-close screen; (3) daily wet-stock reconciliation + day approval; (4) the owner's dashboard. Each phase is its own release.
+- **Phase 1 (0.53.0):** `NAV` in `public/app.js` is a list of hubs (`[hub, screens, label]`). The menu shows one line per hub. Its screens show as `nav.subnav` links under the title, and every screen keeps its own `#hash`. Permissions per screen are in `SCREEN_PERMS`. No view, route or data changed.
+- **Open questions for phase 2** are in the doc: who closes the shift, how often tanks are dipped, the loss tolerance, and who types the credit slips.
+- The pending M7 items (G-04, G-07, G-21) wait.
+
+### ADR-48 Per-user permissions on top of the roles; past dates and below-cost selling as their own permissions (2026-12-02, owner: «complete G-18/G-19»)
+The old system granted 224 numbered permissions one by one. FuelPro keeps its seven roles (`PERMS` in `src/auth.js`) as the defaults and adds **one user's own grants and refusals** (table `user_perms`, v24), following the recommendation in `docs/M7-GAP-ANALYSIS.md`.
+- **Adjustable:** every permission a role can have except `read` (`auth.GRANTABLE`). Not adjustable: owner and administrator, who have `*`, so their own rows are cleared when someone becomes an administrator. Also not adjustable: `users.manage` and backups, which stay owner/admin-only, so a grant can never make a user manager of users. Only `users.manage` may change permissions, never one's own.
+- **Effect:** `loadSession` reads the rows on every request, so a change applies at once and needs no new sign-in. `can(user, perm)`: the user's own row wins, otherwise the role decides. A row equal to the role's default is not stored («follow the role»). A role change drops rows the new role already gives.
+- **Copy** (`copy_from`) copies the role and the rows, not the stations, which stay a separate choice.
+- **Audit:** `user.create` / `user.update` record `perms: {name: [before, after]}`.
+- **G-19 past dates:** `doc.backdate` for vouchers, expenses and deliveries. Manager, accountant and supervisor have it by default, so today's work is unchanged; vouchers previously asked for `sale.backdate`. Expenses and deliveries keep no age limit.
+- **G-19 below cost:** only a user's own decision is checked: a discount, or a new list price, compared net of VAT with the average cost of the stock. The cashier selling at the list price is never stopped. With `sale.belowcost` (manager by default) the answer is 409 `BELOW_COST`, which the user may confirm with `allow_below_cost`; anyone else gets 403 `BELOW_COST_DENIED`. Audited as `below_cost`.
+- **Not done:** secrecy of high-sensitivity accounts (old 54–55), low priority. **Proof:** `test/perms.test.js` (4 tests); migration proven on a snapshot copy, books check passed.
+
 ### ADR-47 The signature layer: the same emerald & gold and the same face, with light, depth and living details (2026-12-01, owner's request)
 The owner: «استخدم ui-ux-pro-max وحسّن الواجهات والالوان والانميشن، اريد شي خرافي وعالمي — الخط يبقى على ماهو». ADR-43 stays (Arial, emerald & gold); what changes is how the surfaces are lit and how they move.
 - **Kept:** the face, the palette family and every palette (royal / bordeaux / onyx follow automatically: the new tokens are built from `var()`), the token scales, motion = transform / opacity with state changes ≤ 300 ms, printing untouched (everything new is `@media screen`). The ui-ux-pro-max design-system output (OLED dark + Fira) was read as advice and not taken: it would replace the identity.

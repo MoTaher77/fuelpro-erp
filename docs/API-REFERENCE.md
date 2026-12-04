@@ -39,8 +39,9 @@ Generated from `src/server.js` on 2026-11-23 (124 routes). VERIFIED route list; 
 | Method | Path | Handler | |
 |---|---|---|---|
 | GET | `/api/users` | services.js listUsers |  |
-| POST | `/api/users` | services.js createUser |  |
-| PATCH | `/api/users/:id` | services.js updateUser |  |
+| GET | `/api/users/perms` | services.js permCatalog | `users.manage`; `{grantable, roles:{role:[perms]}}` (G-18) |
+| POST | `/api/users` | services.js createUser | optional `perms` `{name: true/false/null}` or `copy_from` (user id: role + own permissions) |
+| PATCH | `/api/users/:id` | services.js updateUser | `perms` merges own grants/refusals (null = follow the role); `copy_from` replaces role + own permissions; applies at once |
 | GET | `/api/users/logins` | services.js loginHistory → logins.js list | owner/admin (`users.manage`); `user_id`, `kind` (login/logout/failed/signed_out), `from`, `to`, `limit`≤500, `before` |
 | POST | `/api/users/:id/signout` | services.js signOutUser | ends every session of that user; recorded + audited |
 
