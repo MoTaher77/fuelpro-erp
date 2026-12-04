@@ -135,7 +135,7 @@
     if (stm) {
       const st = sec(T('stmt') + ': ' + stm.supplier.name, table([T('date'), T('desc'), T('dueDate'), T('debit'), T('creditCol'), T('balance'), ''], stm.entries.map(e => [fdate(e.date), e.kind === 'opening' ? T('openingBal') : e.kind === 'purchase' ? T('purchaseRow', { q: vol(e.quantity_ml, 0) }) : e.kind === 'journal' ? T('src.' + e.source) + (e.ref_no ? ' ' + e.ref_no : '') + (e.note ? ' — ' + e.note : '') : T('payOut') + ' · ' + T(e.method === 'bank' ? 'mBank' : 'mCash') + (e.note ? ' — ' + e.note : ''),
         e.due_date ? fdate(e.due_date) : '', e.debit ? money(e.debit) : '', e.credit ? money(e.credit) : '', e.voided ? h('span', { class: 'muted' }, T('voided')) : h('b', null, money(e.balance)), e.kind === 'payment' && !e.voided && cd('supplier.pay') ? voidBtn(() => `/supplier-payments/${e.id}/void`) : ''])));
-      st.append(h('div', { class: 'row' }, h('b', null, T('owed'), ': ', money(stm.balance)), h('button', { class: 'btn gold-btn', onclick: () => printNode(T('stmt') + ': ' + stm.supplier.name, st) }, '⎙ ', T('printPdf')), h('button', { class: 'btn ghost sm', onclick: () => { S.suppStmt = null; render(); } }, T('close'))));
+      st.append(h('div', { class: 'row' }, h('b', null, T('owed'), ': ', money(stm.balance)), h('button', { class: 'btn gold-btn', onclick: () => printNode(T('stmt') + ': ' + stm.supplier.name, st) }, '⎙ ', T('printPdf')), h('button', { class: 'btn ghost sm', onclick: () => { S.suppStmt = null; render(); } }, T('closeBtn'))));
       main.append(st);
     }
     const g = h('div', { class: 'grid2' });

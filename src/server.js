@@ -13,6 +13,7 @@ const RR = require('./review-reports');
 const M7 = require('./m7archive');
 const AN = require('./analytics');
 const AL = require('./alerts');
+const MS = require('./messages');
 const BR = require('./bankrec');
 const PR = require('./payroll');
 const RD = require('./readings');
@@ -203,6 +204,12 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('GET', '/api/stations/:sid/payroll/:id', (c) => ({ body: PR.getPayroll(db, c.user, st(c), id(c.p.id)) }));
   route('POST', '/api/stations/:sid/payroll/:id/void', (c) => ({ body: PR.voidPayroll(db, c.user, st(c), id(c.p.id), c.body && c.body.reason) }));
   route('GET', '/api/stations/:sid/analytics', (c) => ({ body: AN.dashboard(db, c.user, st(c), c.q) }));
+  /* WhatsApp / SMS messages (0.54.0) */
+  route('GET', '/api/msg/templates', (c) => ({ body: MS.listTemplates(db, c.user, c.q) }));
+  route('PUT', '/api/msg/templates/:key', (c) => ({ body: MS.setTemplate(db, c.user, c.p.key, c.body || {}) }));
+  route('GET', '/api/stations/:sid/msg/compose', (c) => ({ body: MS.compose(db, c.user, st(c), c.q) }));
+  route('POST', '/api/stations/:sid/msg/log', (c) => ({ status: 201, body: MS.logSent(db, c.user, st(c), c.body || {}) }));
+  route('GET', '/api/stations/:sid/msg/log', (c) => ({ body: MS.listLog(db, c.user, st(c), c.q) }));
   route('GET', '/api/stations/:sid/alerts', (c) => ({ body: AL.alerts(db, c.user, st(c), { offsite: BK.offsite(dbPath) }) }));
   /* history carried over from the old M7 system */
   route('GET', '/api/stations/:sid/reports/old-results', (c) => ({ body: M7.oldResults(db, c.user, st(c), c.q) }));

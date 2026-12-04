@@ -68,7 +68,7 @@
       if (t.deliveries) L.push(`${T('pur')}: ${nf(t.deliveries)}`);
       const boxes = r.boxes.filter(x => x.closing); if (boxes.length) { L.push('', `${T('box')} (${T('closingBal')}):`); for (const x of boxes.slice(0, 8)) L.push(`• ${x.name_ar}: ${nf(x.closing)}`); }
       if (r.tanks.length) { L.push('', `${T('tankLevels')}:`); for (const k of r.tanks) L.push(`• ${k.tank_name}: ${volNum(k.closing_ml, 2)}`); }
-      F.waDialog('', L.join('\n'), T('waDayHint'), 'fp.waOwner');
+      F.waDialog('', L.join('\n'), T('waDayHint'), 'fp.waOwner', { kind: 'owner_day' });
     };
     const dayPdf = () => {
       if (!r || !F.reportPdf) return; const t = r.totals, dd = String(r.date).split('-').reverse().join('-');
@@ -151,7 +151,7 @@
         list.map((c, i) => pick([String(i + 1), h('span', { class: 'ltr-num' }, c.ref || ''), h('b', null, c.name), h('span', { class: 'ltr-num' }, c.phone || ''), h('b', null, nf(c.balance)), c.credit_limit ? nf(c.credit_limit) : '—',
           c.last_debit ? (forPrint ? slash(c.last_debit) : F.fdate(c.last_debit)) : '', c.last_credit ? (forPrint ? slash(c.last_credit) : F.fdate(c.last_credit)) : h('span', { class: 'bad' }, T('neverPaid')),   /* paper: DD/MM, screen: the reader's date format */ c.last_credit_amount ? nf(c.last_credit_amount) : '',
           h('span', { class: 'nb ' + c.band }, c.days_since_payment ?? '—'), h('div', { class: 'nowrap' }, h('button', { class: 'btn ghost sm nowrap', onclick: () => goCust(c.id) }, T('stmtShort')),
-            c.balance > 0 && F.waDialog ? h('button', { class: 'btn ghost sm wa-mini', title: T('waRemind'), 'aria-label': T('waRemind'), onclick: () => F.waDialog(c.phone, waReminder(c)) }, F.waIcon()) : null)])),
+            c.balance > 0 && F.waDialog ? h('button', { class: 'btn ghost sm wa-mini', title: T('waRemind'), 'aria-label': T('waRemind'), onclick: () => (F.sendMsg ? F.sendMsg('remind', c.id) : F.waDialog(c.phone, waReminder(c))) }, F.waIcon()) : null)])),
         [span(3 + (ph ? 1 : 0), T('total') + ' (' + list.length + ')'), nf(list.reduce((s, c) => s + c.balance, 0)), ...Array(4 + (lim ? 1 : 0) + (forPrint ? 0 : 1)).fill('')], forPrint, (i) => list[i].over_limit ? 'over' : '');
     };
     const draw = () => { S.colQ = q.value; S.colOver = ov.checked; out.replaceChildren(
@@ -159,12 +159,19 @@
     const run = guard(async () => { S.colDays = +dd.value || 0; r = await api('GET', sp('/reports/collections?days=' + (+dd.value || 0))); draw(); });
     q.addEventListener('input', () => r && draw()); ov.onchange = () => r && draw();
     /* reminders queue: every customer of the current list who owes money, one tap each, ticked once opened today */
-    const queue = () => {
+    const queue = guard(async () => {
       if (!r || !F.waNumber) return;
       const key = 'fp.remind.' + todayIso(); let done = new Set();
       try { done = new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch { /* optional */ }
       const mark = (id, row, btn) => { done.add(id); try { localStorage.setItem(key, JSON.stringify([...done])); } catch { /* optional */ } row.classList.add('sent'); btn.textContent = '✓ ' + T('waSent'); };
       const list = rows().filter(c => c.balance > 0).sort((a, b) => b.balance - a.balance);
+      /* the texts come from the «payment reminder» template, written by the server from the books (one request for the list) */
+      const texts = new Map();
+      for (let i = 0; i < list.length; i += 500) {
+        const part = list.slice(i, i + 500); if (!part.length) break;
+        for (const m of await api('GET', sp(`/msg/compose?kind=remind&lang=${F.P.lang}&ids=${part.map(c => c.id).join(',')}`))) texts.set(m.party_id, m.text);
+      }
+      const textOf = (c) => texts.get(c.id) || waReminder(c);
       const items = list.map(c => {
         const num = F.waNumber(c.phone), row = h('div', { class: 'qrow' + (done.has(c.id) ? ' sent' : '') });
         const info = h('div', { class: 'qi' }, h('b', null, c.name), h('span', { class: 'muted small' }, nf(c.balance), c.days_since_payment != null ? ` · ${c.days_since_payment} ${T('daysShort')}` : ''));
@@ -178,14 +185,19 @@
             toast(T('saved')); queue();
           }) }, T('save'));
           btn = h('div', { class: 'row', style: 'margin:0;gap:6px;flex-wrap:nowrap' }, inp, save);
-        } else { btn = h('a', { class: 'btn wa-go sm', target: '_blank', rel: 'noopener', href: 'https://wa.me/' + num + '?text=' + encodeURIComponent(waReminder(c)) }, F.waIcon(), ' ', done.has(c.id) ? '✓ ' + T('waSent') : T('waSend'));
-          btn.addEventListener('click', () => mark(c.id, row, btn)); }
+        } else {
+          const wa = h('a', { class: 'btn wa-go sm', target: '_blank', rel: 'noopener', href: 'https://wa.me/' + num + '?text=' + encodeURIComponent(textOf(c)) }, F.waIcon(), ' ', done.has(c.id) ? '✓ ' + T('waSent') : T('waSend'));
+          const sms = h('a', { class: 'btn ghost sm', href: 'sms:+' + num + '?&body=' + encodeURIComponent(textOf(c)), title: T('smsOpen'), 'aria-label': T('smsOpen') }, F.smsIcon ? F.smsIcon() : 'SMS');
+          const log = (ch) => () => { mark(c.id, row, wa); F.logMsg && F.logMsg({ kind: 'remind', party_type: 'customer', party_id: c.id }, ch); };
+          wa.addEventListener('click', log('wa')); sms.addEventListener('click', log('sms'));
+          btn = h('div', { class: 'row', style: 'margin:0;gap:6px;flex-wrap:nowrap' }, wa, sms);
+        }
         row.append(info, btn); return row;
       });
       const n = list.filter(c => F.waNumber(c.phone)).length;
       document.querySelectorAll('.modal').forEach(x => x.remove());
       modal(T('waQueue'), h('div', { class: 'stack', style: 'gap:10px' }, h('p', { class: 'hint', style: 'margin:0' }, T('waQueueHint', { n, m: list.length })), h('div', { class: 'qlist' }, items.length ? items : h('p', { class: 'muted' }, T('noData')))));
-    };
+    });
     const colPdf = () => {
       if (!r || !F.reportPdf) return; const list = rows().filter(c => c.balance > 0).sort((a, b) => b.balance - a.balance), asOf = String(r.as_of).split('-').reverse().join('-');
       return F.reportPdf({ title: T('colReport'), periodText: T('asOf') + ' ' + asOf, key: 'collections',
@@ -267,6 +279,38 @@
     main.append(sec(T('yc'), h('p', { class: 'hint' }, T('ycHelp')), h('div', { class: 'row' }, field(T('year'), yr), h('button', { class: 'btn', onclick: run }, T('run')))), out);
     await run();
   };
+  /* ================================ MESSAGES (الرسائل: WhatsApp / SMS templates and the log) ================================ */
+  /* the same rule as the server (src/messages.js fill): {var} replaced, a line whose every {var} is empty left out */
+  const fillMsg = (body, vars) => String(body).split('\n').filter(l => { const n = [...l.matchAll(/\{(\w+)\}/g)].map(m => m[1]); return !n.length || n.some(k => vars[k]); })
+    .map(l => l.replace(/\{(\w+)\}/g, (m, k) => vars[k] || '')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  F.VIEWS.msgs = async (main) => {
+    const edit = F.cd('config.edit'), b = S.brand || {}, cur = F.curWord ? F.curWord() : '';
+    const sample = { name: T('customer') + ' 1', date: slash(todayIso()).split('/').reverse().join('/'), fuel: (S.fuels && S.fuels[0] && S.fuels[0].name) || 'Diesel', qty: '20', price: '500', amount: '10,000 ' + cur,
+      paper_no: '1234', balance: '25,000 ' + cur, doc_no: '58', last_pay_date: '01/11/2026', last_pay_amount: '— 5,000 ' + cur, station: b.name || (S.st && S.st.name) || 'FuelPro', phones: b.phones || '' };
+    const tpls = await api('GET', '/api/msg/templates?lang=' + F.P.lang);
+    const card = (t) => {
+      const ta = h('textarea', { rows: 9, dir: 'auto', 'aria-label': T('mk.' + t.key), readonly: edit ? null : true }); ta.value = t.body;
+      const pv = h('pre', { class: 'msg-pv', dir: 'auto' }), state = h('span', { class: 'pill ' + (t.custom ? 'credit' : '') }, T(t.custom ? 'msgCustom' : 'msgDefault'));
+      const draw = () => { pv.textContent = fillMsg(ta.value, sample); }; ta.addEventListener('input', draw); draw();
+      const put = (v) => { const p = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, p) + v + ta.value.slice(ta.selectionEnd ?? p); ta.focus(); ta.selectionStart = ta.selectionEnd = p + v.length; draw(); };
+      const chips = edit ? h('div', { class: 'msg-vars' }, h('span', { class: 'muted small' }, T('msgVars')), t.vars.map(v => h('button', { class: 'chip', type: 'button', onclick: () => put('{' + v + '}') }, T('mv.' + v)))) : null;
+      const save = guard(async (body) => { const r = await api('PUT', '/api/msg/templates/' + t.key, { body, lang: F.P.lang }); ta.value = r.body; state.className = 'pill ' + (r.custom ? 'credit' : ''); state.textContent = T(r.custom ? 'msgCustom' : 'msgDefault'); draw(); toast(T('saved')); });
+      return h('section', { class: 'card msg-card' }, h('div', { class: 'row between' }, h('h3', null, T('mk.' + t.key)), state),
+        h('div', { class: 'msg-grid' }, h('div', { class: 'stack' }, ta, chips), h('div', { class: 'stack' }, h('span', { class: 'muted small' }, T('msgPreview')), pv)),
+        edit ? h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => save(ta.value) }, T('save')), h('button', { class: 'btn ghost', type: 'button', onclick: () => save('') }, T('msgReset'))) : null);
+    };
+    main.append(sec(T('msgTpl'), h('p', { class: 'hint' }, T('msgsHelp')), h('div', { class: 'stack' }, tpls.map(card))));
+    if (!F.cd('report.read')) return;
+    const from = dateIn('mgFrom', S.mgFrom || addDay(todayIso(), -30)), to = dateIn('mgTo', S.mgTo || todayIso()), out = h('div');
+    const run = guard(async () => { S.mgFrom = from.value; S.mgTo = to.value;
+      const rows = await api('GET', sp(`/msg/log?from=${from.value}&to=${to.value}`));
+      out.replaceChildren(rows.length ? grid([[F.T('time')], [T('msgKind')], [T('party')], [T('msgChannel')], [T('user')]],
+        rows.map(r => [F.fdt(r.at), T('mk.' + r.kind), r.party_name || '—', T('mch.' + r.channel), r.user_name || '']), null, false) : h('p', { class: 'muted' }, T('msgsNone')));
+    });
+    main.append(sec(T('msgLog'), h('p', { class: 'hint' }, T('msgLogHint')), h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), h('button', { class: 'btn', onclick: run }, T('run'))), out));
+    await run();
+  };
+
   function confirmBox(msg, onYes) {
     const m = modal(T('yc'), h('div', { class: 'stack' }, h('p', null, msg), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => { m.remove(); onYes(); } }, T('confirmYes')), h('button', { class: 'btn ghost', onclick: () => m.remove() }, T('cancel2')))));
   }

@@ -50,6 +50,8 @@
     const doc = voucherDoc(v);
     const m = modal(T(v.kind === 'receipt' ? 'receiptV' : 'paymentV') + ' #' + v.id, h('div', null, doc, h('div', { class: 'row' },
       h('button', { class: 'btn gold-btn', type: 'button', onclick: () => F.printVoucher(v) }, '⎙ ', T('printPdf')),
+      ...(v.voided_at ? [] : [...new Map(v.lines.filter(l => l.party_type === (v.kind === 'receipt' ? 'customer' : 'supplier')).map(l => [l.party_id, l])).values()]
+        .map(l => h('button', { class: 'btn wa-btn', type: 'button', onclick: () => sendMsg(v.kind === 'receipt' ? 'receipt' : 'supp_pay', v.id, { party_id: l.party_id }) }, waIcon(), ' ', T('msgTo'), ' ', l.party_name || ''))),
       !v.voided_at && cd('voucher.void') ? h('button', { class: 'btn danger', type: 'button', onclick: () => askReason(guard(async (r) => { await api('POST', sp(`/vouchers/${v.id}/void`), { reason: r }); m.remove(); toast(T('saved')); bust(); render(); })) }, T('void')) : null)));
     m.classList.add('wide');
   }
@@ -225,12 +227,16 @@
     if (cc && d.length <= 9) return cc + d;
     return d;
   }
-  function waDialog(phone, text, hint, rememberKey) {
+  /* meta = { kind, party_type, party_id, ref_id }: the screen records that the message was opened (msg_log, no text kept) */
+  const logMsg = (meta, channel) => { if (meta && meta.kind && S.st) api('POST', sp('/msg/log'), { ...meta, channel }).catch(() => {}); };
+  function waDialog(phone, text, hint, rememberKey, meta) {
     if (!phone && rememberKey) { try { phone = localStorage.getItem(rememberKey) || ''; } catch { phone = ''; } }
     const num = h('input', { id: 'waNum', type: 'tel', dir: 'ltr', inputmode: 'tel', value: waNumber(phone), placeholder: '9677XXXXXXXX' });
     const msg = h('textarea', { id: 'waMsg', rows: 12, dir: 'auto', style: 'min-height:220px;line-height:1.7' }); msg.value = text;
     const link = h('a', { class: 'btn wa-go', target: '_blank', rel: 'noopener' }, waIcon(), ' ', T('waOpen'));
-    const sync = () => { const n = waNumber(num.value).replace(/\D/g, ''); link.href = 'https://wa.me/' + n + '?text=' + encodeURIComponent(msg.value); };
+    /* SMS: the phone's own messages app with the text ready («?&body=» is read by Android and iPhone alike) */
+    const smsA = h('a', { class: 'btn ghost sms-go' }, smsIcon(), ' ', T('smsOpen'));
+    const sync = () => { const n = waNumber(num.value).replace(/\D/g, ''); link.href = 'https://wa.me/' + n + '?text=' + encodeURIComponent(msg.value); smsA.href = 'sms:' + (n ? '+' + n : '') + '?&body=' + encodeURIComponent(msg.value); };
     num.addEventListener('input', sync); msg.addEventListener('input', sync); sync();
     const copy = h('button', { class: 'btn ghost', type: 'button', onclick: () => {
       const done = () => toast(T('waCopied'));
@@ -238,8 +244,9 @@
     } }, T('waCopy'));
     const share = navigator.share ? h('button', { class: 'btn ghost', type: 'button', onclick: () => navigator.share({ text: msg.value }).catch(() => {}) }, T('waShare')) : null;
     const m = modal(T('waTitle'), h('div', { class: 'stack', style: 'gap:12px' }, field(T('waPhone'), num), field(T('waMsg'), msg),
-      h('div', { class: 'row', style: 'margin-top:0' }, link, copy, share), h('p', { class: 'hint', style: 'margin:0' }, hint || T('waHint'))));
-    link.addEventListener('click', () => { if (rememberKey) { try { localStorage.setItem(rememberKey, waNumber(num.value).replace(/\D/g, '')); } catch { /* optional */ } } setTimeout(() => m.remove(), 300); });
+      h('div', { class: 'row', style: 'margin-top:0' }, link, smsA, copy, share), h('p', { class: 'hint', style: 'margin:0' }, hint || T('waHint'))));
+    const opened = (channel) => () => { if (rememberKey) { try { localStorage.setItem(rememberKey, waNumber(num.value).replace(/\D/g, '')); } catch { /* optional */ } } logMsg(meta, channel); setTimeout(() => m.remove(), 300); };
+    link.addEventListener('click', opened('wa')); smsA.addEventListener('click', opened('sms'));
     return m;
   }
   function waIcon() {
@@ -248,8 +255,19 @@
     p.setAttribute('d', 'M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .2-1.2c-.1-.1-.3-.2-.5-.3Z');
     s.append(p); return s;
   }
+  function smsIcon() {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '18'); s.setAttribute('height', '18'); s.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '2'); p.setAttribute('stroke-linejoin', 'round');
+    p.setAttribute('d', 'M4 5h16v11H9l-5 4V5Zm4 5h8M8 13h5'); s.append(p); return s;
+  }
+  /** a message written by the server from the books (templates in «الرسائل»): sale | receipt | supp_pay | balance | remind | supp_balance */
+  const sendMsg = guard(async (kind, id, extra) => {
+    const m = await api('GET', sp(`/msg/compose?kind=${kind}&id=${id}&lang=${P.lang}` + (extra && extra.party_id ? '&party_id=' + extra.party_id : '')));
+    if (!m.to) toast(T('noPhoneMsg'));
+    return waDialog(m.phone, m.text, T('msgHint'), null, { kind, party_type: m.party_type, party_id: m.party_id, ref_id: ['sale', 'receipt', 'supp_pay'].includes(kind) ? id : undefined });
+  });
   const curWord = () => { const c = S.st ? S.st.currency : ''; return P.lang === 'ar' ? ({ YER: 'ريال', SAR: 'ريال سعودي', USD: 'دولار', AED: 'درهم' })[c] || c : c; };
-  F.waDialog = waDialog; F.waIcon = waIcon; F.curWord = curWord; F.waNumber = waNumber;
+  F.waDialog = waDialog; F.waIcon = waIcon; F.smsIcon = smsIcon; F.sendMsg = sendMsg; F.logMsg = logMsg; F.curWord = curWord; F.waNumber = waNumber;
 
   /* ================================ PDF → WHATSAPP (statements and every report) ================================ */
   /* one dialog for any PDF: share sheet straight to WhatsApp where the device allows it (outside Claude), otherwise save it
@@ -390,7 +408,7 @@
     main.append(sec(null, h('div', { class: 'row between' }, title, cfg.back ? h('button', { class: 'btn ghost', onclick: cfg.back }, '← ', cfg.backLabel) : null),
       cfg.picker || null,
       h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), field(T('search'), q), h('button', { class: 'btn', onclick: run }, T('run')),
-        h('button', { class: 'btn gold-btn', onclick: doPrint, title: T('pdfHint') }, '⎙ ', T('printPdf')), exp, cfg.whatsapp ? h('button', { class: 'btn wa-btn', onclick: () => sendPdf() }, waIcon(), ' ', T('waPdf')) : null), h('p', { class: 'hint' }, T('pdfHint'))), out);
+        h('button', { class: 'btn gold-btn', onclick: doPrint, title: T('pdfHint') }, '⎙ ', T('printPdf')), exp, cfg.whatsapp ? h('button', { class: 'btn wa-btn', onclick: () => sendPdf() }, waIcon(), ' ', T('waPdf')) : null, cfg.msg ? h('button', { class: 'btn wa-btn', onclick: () => sendMsg(cfg.msg.kind, cfg.msg.id) }, waIcon(), ' ', T('msgBalance')) : null), h('p', { class: 'hint' }, T('pdfHint'))), out);
     await run();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return true;
@@ -459,7 +477,7 @@
     const key = type === 'customer' ? 'stmt' : 'suppStmt'; const id = S[key]; if (!id) return false;
     const cust = type === 'customer';
     return statementScreen(main, {
-      ...partyStmtCfg(cust), whatsapp: true,
+      ...partyStmtCfg(cust), whatsapp: true, msg: { kind: cust ? 'balance' : 'supp_balance', id },
       back: () => { S[key] = null; render(); }, backLabel: T(cust ? 'cust' : 'supp'),
       load: (from, to) => partyStmtData(type, id, from, to, true)
     });

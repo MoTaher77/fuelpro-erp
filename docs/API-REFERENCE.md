@@ -336,6 +336,15 @@ Generated from `src/server.js` on 2026-11-23 (124 routes). VERIFIED route list; 
 | DELETE | `/api/stations/:sid/bank-recs/:id` | bankrec.js remove (draft only) | bank.reconcile |
 Sales POST also accepts `discount` (minor units) or `discount_bp`; errors `DISCOUNT_TOO_LARGE`, 403 without `sale.discount`.
 
+### messages (0.54.0, `src/messages.js`)
+| Method | Path | Handler | |
+|---|---|---|---|
+| GET | `/api/msg/templates?lang=` | messages.js listTemplates | read |
+| PUT | `/api/msg/templates/:key` `{body}` (empty = back to default) | messages.js setTemplate | config.edit, audited |
+| GET | `/api/stations/:sid/msg/compose?kind=sale\|receipt\|supp_pay\|balance\|remind\|supp_balance&id=&party_id=&ids=&lang=` | messages.js compose → `{to, phone, name, text, party_type, party_id}` (an array with `ids`, ≤500) | read; vouchers journal.read; supplier balance supplier.* or report.read |
+| POST | `/api/stations/:sid/msg/log` `{kind, channel: wa\|sms, party_type, party_id, ref_id}` | messages.js logSent (no text kept) | read |
+| GET | `/api/stations/:sid/msg/log?from&to` | messages.js listLog | report.read |
+
 ### station: alerts (0.10.0)
 | Method | Path | Handler | |
 |---|---|---|---|
