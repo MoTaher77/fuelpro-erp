@@ -275,7 +275,17 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
       req.on('data', (d) => { size += d.length; if (size > limit) { reject(new HttpError(413, 'PAYLOAD_TOO_LARGE', 'Request body is too large')); req.destroy(); } else chunks.push(d); });
       req.on('end', () => {
         if (!chunks.length) return resolve(undefined);
-        try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch { reject(new HttpError(400, 'BAD_JSON', 'Body is not valid JSON')); }
+        const json = (raw) => { try { resolve(JSON.parse(raw.toString('utf8'))); } catch { reject(new HttpError(400, 'BAD_JSON', 'Body is not valid JSON')); } };
+        const raw = Buffer.concat(chunks);
+        /* a phone on a weak connection compresses what it uploads (0.57.0): Content-Encoding: gzip. The limit applies to the unpacked size too. */
+        if (/^gzip$/i.test(String(req.headers['content-encoding'] || '').trim())) {
+          if (!HAS_ZLIB) return reject(new HttpError(415, 'UNSUPPORTED_ENCODING', 'gzip request bodies are not supported here'));
+          return zlib.gunzip(raw, { maxOutputLength: limit }, (err, out) => {
+            if (!err) return json(out);
+            reject(err.code === 'ERR_BUFFER_TOO_LARGE' ? new HttpError(413, 'PAYLOAD_TOO_LARGE', 'Request body is too large') : new HttpError(400, 'BAD_ENCODING', 'Body is not valid gzip'));
+          });
+        }
+        json(raw);
       });
       req.on('error', reject);
     });

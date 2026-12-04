@@ -122,6 +122,10 @@ systemctl restart fuelpro
 for i in $(seq 1 20); do curl -fsS http://127.0.0.1:3000/healthz >/dev/null 2>&1 && break; sleep 1; done
 curl -fsS http://127.0.0.1:3000/healthz >/dev/null && echo "FuelPro is running" || { journalctl -u fuelpro -n 30 --no-pager; exit 1; }
 
+say "PDF engine (optional, docs/VPS.md)"
+# lets the server draw «تيليجرام PDF» itself (the phone then sends a few KB instead of the whole file); never stops the install
+timeout 600 bash "$APP/deploy/vps/engine.sh" || echo "   (optional: «تيليجرام PDF» keeps using the browser's own way; run  sudo bash $APP/deploy/vps/engine.sh  later)"
+
 say "HTTPS (Caddy)"
 if ! command -v caddy >/dev/null; then
   curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg

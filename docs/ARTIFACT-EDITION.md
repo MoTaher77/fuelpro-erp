@@ -38,6 +38,7 @@ whole database file.
 - **Printing**: claude.ai pages cannot open the print dialog. Print from the laptop.
 - **Server backups** (`VACUUM INTO`, the backups screen's download): no file system. Use the status chip → download the database.
 - **Password-reset e-mail and SMTP**: no network sockets; mails are only logged.
+- **Server-side PDF and gzip request bodies (0.57.0, ADR-53)**: a page has no `@napi-rs/canvas` and no zlib. `src/pdfdoc.js` loads but reports itself unavailable (`render:false`, `RENDER_OFF`), and a gzip request body gets `415`; the browser makes the file as before (checked in `test/artifact-runtime.test.js`).
 - **2FA secret encryption with `APP_SECRET`**: not set in the page (2FA itself works, secrets are stored unencrypted, as on a server without `APP_SECRET`).
 - **Several people at the same time on one copy**: one writer at a time; a second device gets "reload" instead of a merge.
 - **Size**: built for demo size (about 5 MB, 40 blocks). The station's full data with M7 history would be slow to save; that is the laptop/server's job.

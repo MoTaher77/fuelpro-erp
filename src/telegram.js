@@ -9,6 +9,8 @@
      growing wait. The server never falls because of it.
    · The outbox in src/wa.js tries the channels in the order chosen here (wa_tg | tg_wa | tg) and writes every try in
      msg_attempts. PDF files (statements, reports) are sent at once with sendDocument.
+   · «تيليجرام PDF» (0.57.0, ADR-53): the phone sends a small description of the document and the server draws the PDF itself
+     (src/pdfdoc.js, same drawing code as the browser); without the optional engine the browser makes the file and uploads it.
    Nothing here writes to the books. */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -17,6 +19,8 @@ const S = require('./services');
 const auth = require('./auth');
 const V = require('./validate');
 const MS = require('./messages');
+const B = require('./books');
+const PD = require('./pdfdoc');
 const { seal, unseal } = require('./totp');
 const { HttpError, forbidden, conflict, bad } = require('./errors');
 const { need, station } = S;
@@ -163,11 +167,12 @@ function unlink(db, user, sid, b) {
 function status(db, user, sid, q) {
   station(db, user, sid);
   const type = V.oneOf(q.party_type || q.type, 'party_type', TYPES);
-  const ok = ready(db, user.org_id);
-  if (type === 'owner') return { ready: ok, linked: ownerChats(db, user.org_id).length > 0 };
+  const ok = ready(db, user.org_id), render = ok && PD.available();   // render: the server can draw the PDF itself (the buttons then send a description, not a file)
+  const rows = render ? { render_rows: PD.LIMITS.rows } : {};          // …up to this many table rows; a bigger table is made by the browser
+  if (type === 'owner') return { ready: ok, linked: ownerChats(db, user.org_id).length > 0, render, ...rows };
   const p = MS.party(db, type, V.int(Number(q.party_id || q.id), 'party_id', { min: 1 }), sid);
   const r = linkRow(db, user.org_id, type, p.id);
-  return { ready: ok, linked: !!(r && r.chat_id) };
+  return { ready: ok, linked: !!(r && r.chat_id), render, ...rows };
 }
 
 /* ---------------- what the bot answers on /start ---------------- */
@@ -279,26 +284,44 @@ async function sendOutbox(db, o, fetchImpl) {
   return last;
 }
 const safeName = (s) => { let n = String(s).replace(/[\\/:*?"<>|\r\n\t]+/g, '-').trim().slice(0, 150) || 'FuelPro'; if (!/\.pdf$/i.test(n)) n += '.pdf'; return n; };
-/** «إرسال عبر تيليجرام» in a PDF window: the file the browser made, to the party (or the owner) now */
-async function sendPdf(db, user, sid, b, fetchImpl) {
+/** who gets a PDF: a customer / supplier (their linked chats) or the owner. Permission, bot and link are checked before any work is done. */
+function pdfTarget(db, user, sid, b) {
   station(db, user, sid); V.obj(b, 'body'); need(user, 'report.read');
   const type = V.oneOf(b.party_type, 'party_type', TYPES);
   const p = type === 'owner' ? null : MS.party(db, type, V.int(Number(b.party_id), 'party_id', { min: 1 }), sid);
   if (!ready(db, user.org_id)) throw conflict('TG_OFF', 'Telegram is not set up');
   const chats = type === 'owner' ? ownerChats(db, user.org_id) : chatsFor(db, { org_id: user.org_id, party_type: type, party_id: p.id });
   if (!chats.length) throw conflict('TG_NOT_LINKED', 'Not linked to Telegram yet');
-  const buf = Buffer.from(V.str(b.data, 'data', { max: Math.ceil(MAX_PDF * 4 / 3) + 4 }), 'base64');
-  if (buf.length < 8 || buf.length > MAX_PDF || buf.subarray(0, 4).toString('latin1') !== '%PDF') throw bad('NOT_PDF', 'The file is not a PDF (or is larger than 20 MB)');
-  const fileName = safeName(V.str(b.file_name, 'file_name', { max: 200 })), caption = V.str(b.caption, 'caption', { max: 1000, optional: true }) || '';
+  return { type, p, chats };
+}
+const pdfMeta = (b) => ({ fileName: safeName(V.str(b.file_name, 'file_name', { max: 200 })), caption: V.str(b.caption, 'caption', { max: 1000, optional: true }) || '' });
+/** the file to every chat of the target: one try per chat in msg_attempts, one audit line. via: 'browser' (uploaded) | 'server' (drawn here) */
+async function deliver(db, user, sid, t, buf, meta, fetchImpl, via) {
   let sent = 0, last = null; const t0 = Date.now();
-  for (const c of chats) {
-    const r = await sendDocument(db, user.org_id, c, buf, fileName, caption, fetchImpl);
-    attempt(db, { org_id: user.org_id, station_id: sid, kind: 'pdf', party_type: type, party_id: p ? p.id : user.id, channel: 'tg', ok: r.ok, error: r.ok ? null : r.error, file_name: fileName, user_id: user.id });
+  for (const c of t.chats) {
+    const r = await sendDocument(db, user.org_id, c, buf, meta.fileName, meta.caption, fetchImpl);
+    attempt(db, { org_id: user.org_id, station_id: sid, kind: 'pdf', party_type: t.type, party_id: t.p ? t.p.id : user.id, channel: 'tg', ok: r.ok, error: r.ok ? null : r.error, file_name: meta.fileName, user_id: user.id });
     if (r.ok) sent++; else last = r;
   }
-  S.audit(db, user, sid, 'tg.pdf', type, p ? p.id : null, { file: fileName, sent });
+  S.audit(db, user, sid, 'tg.pdf', t.type, t.p ? t.p.id : null, { file: meta.fileName, sent, via, kb: Math.round(buf.length / 1024) });
   if (!sent) throw new HttpError(502, 'TG_FAILED', 'Telegram did not take the file: ' + (last && last.error));
   return { ok: true, sent, tg_ms: Date.now() - t0 };   // how long Telegram itself took: the browser shows it, so a slow send can be told apart (0.56.4)
+}
+/** «إرسال عبر تيليجرام» in a PDF window: the file the browser made, to the party (or the owner) now */
+async function sendPdf(db, user, sid, b, fetchImpl) {
+  const t = pdfTarget(db, user, sid, b);
+  const buf = Buffer.from(V.str(b.data, 'data', { max: Math.ceil(MAX_PDF * 4 / 3) + 4 }), 'base64');
+  if (buf.length < 8 || buf.length > MAX_PDF || buf.subarray(0, 4).toString('latin1') !== '%PDF') throw bad('NOT_PDF', 'The file is not a PDF (or is larger than 20 MB)');
+  return deliver(db, user, sid, t, buf, pdfMeta(b), fetchImpl, 'browser');
+}
+/** «تيليجرام PDF» (0.57.0): the browser sends the rows and totals only (a few KB, gzip); the server draws the PDF and sends it. 
+    RENDER_OFF / BAD_DOC / DOC_TOO_BIG / RENDER_FAILED mean nothing was sent: the browser then makes the file itself and uses sendPdf. */
+async function sendRender(db, user, sid, b, fetchImpl) {
+  const t = pdfTarget(db, user, sid, b), meta = pdfMeta(b);
+  const t0 = Date.now();
+  const buf = await PD.render(b.doc, B.getBrand(db, user));
+  const render_ms = Date.now() - t0;
+  return { ...(await deliver(db, user, sid, t, buf, meta, fetchImpl, 'server')), render_ms };
 }
 /** «رسالة تجريبية»: to the signed-in owner's own chat, or else every linked owner */
 async function test(db, user, fetchImpl) {
@@ -328,6 +351,7 @@ function routes(route, { db, id, fetchImpl }) {
   route('POST', '/api/stations/:sid/tg/link', (c) => ({ body: link(db, c.user, st(c), c.body || {}) }));
   route('POST', '/api/stations/:sid/tg/unlink', (c) => ({ body: unlink(db, c.user, st(c), c.body || {}) }));
   route('POST', '/api/stations/:sid/tg/document', async (c) => ({ status: 201, body: await sendPdf(db, c.user, st(c), c.body || {}, fetchImpl) }), { maxBody: 30_000_000 });
+  route('POST', '/api/stations/:sid/tg/render', async (c) => ({ status: 201, body: await sendRender(db, c.user, st(c), c.body || {}, fetchImpl) }), { maxBody: 2_000_000 });   // the description, gzip (0.57.0)
 }
 
-module.exports = { init, routes, start, pollOnce, handleUpdate, ready, order, prefer, chatsFor, ownerChats, sendOutbox, attempt, getSettings, setSettings, link, unlink, status, sendPdf, test, PREFER };
+module.exports = { init, routes, start, pollOnce, handleUpdate, ready, order, prefer, chatsFor, ownerChats, sendOutbox, attempt, getSettings, setSettings, link, unlink, status, sendPdf, sendRender, test, PREFER };

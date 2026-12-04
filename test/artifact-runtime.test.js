@@ -26,7 +26,7 @@ async function page(bytes) {
     const sc = r.headers['Set-Cookie']; if (sc) cookie = sc.split(';')[0];
     return { status: r.status, body: r.body ? JSON.parse(r.body) : undefined };
   };
-  return { core, call, signOut: () => { cookie = ''; } };
+  return { core, call, ctx, signOut: () => { cookie = ''; } };
 }
 
 test('artifact edition: real operations on sql.js, saved, reopened, books still balance', { skip }, async () => {
@@ -92,4 +92,14 @@ test('artifact edition: sign-in is required and permissions are enforced by the 
   a.signOut();
   assert.equal((await a.call('POST', '/api/auth/login', { email: 'c@demo.test', password: 'cashier password 123' })).status, 200);
   assert.equal((await a.call('GET', '/api/accounting/trial-balance?to=2026-01-01')).status, 403, 'cashier cannot read the books');
+});
+
+test('artifact edition: no server-side PDF engine and no gzip bodies in a page — both say so cleanly (the browser makes the file)', { skip }, async () => {
+  const a = await page(null);
+  const PD = a.ctx.FPCore.require('./pdfdoc');
+  assert.equal(PD.available(), false, 'a page has no @napi-rs/canvas');
+  assert.match(String(PD.reason()), /not bundled|not installed/);
+  await assert.rejects(PD.render({ cols: [{ k: 'a', w: 1 }], rows: [] }, {}), { code: 'RENDER_OFF', status: 409 });
+  const r = await a.core.request('POST', '/api/auth/login', { headers: { 'content-type': 'application/json', 'content-encoding': 'gzip' }, body: 'not really gzip' });
+  assert.equal(r.status, 415); assert.equal(JSON.parse(r.body).error.code, 'UNSUPPORTED_ENCODING');
 });

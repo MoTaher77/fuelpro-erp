@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const zlib = require('node:zlib');
 
 const ROOT = path.join(__dirname, '..');
 const PW = 'e2e-' + Math.random().toString(36).slice(2, 12);
@@ -465,5 +466,61 @@ test('PDF tables: rows given as plain arrays are not painted black (0.56.2)', as
   });
   assert.ok(dark < 20000, 'only text is dark, no black bars (' + dark + ' dark pixels)');
   assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('«تيليجرام PDF» (0.57): a few KB of gzip description go to the server, which draws the file; when it cannot, the browser makes the file and uploads it as before', async () => {
+  const { ctx, page, errors } = await signedIn({ width: 390, height: 900 });
+  const sid = await page.evaluate(() => window.FP.S.sid);
+  const cust = db.prepare('SELECT id FROM customers WHERE station_id=? ORDER BY id LIMIT 1').get(sid);
+  /* Telegram itself is not under test here (test/telegram.test.js): the browser's three calls are answered by the test */
+  let status = { ready: true, linked: true, render: true, render_rows: 700 }, render = { status: 201, json: { ok: true, sent: 1, tg_ms: 120, render_ms: 80 } };
+  const seen = [];
+  await page.route('**/tg/status*', (r) => r.fulfill({ json: status }));
+  await page.route('**/tg/render', (r) => { const q = r.request(); seen.push({ path: 'render', enc: q.headers()['content-encoding'], bytes: q.postDataBuffer().length, body: JSON.parse(zlib.gunzipSync(q.postDataBuffer()).toString('utf8')) }); return r.fulfill(render); });
+  await page.route('**/tg/document', (r) => { const q = r.request(); seen.push({ path: 'document', body: JSON.parse(q.postData()) }); return r.fulfill({ status: 201, json: { ok: true, sent: 1, tg_ms: 90 } }); });
+  await page.evaluate((id) => { window.FP.S.stmt = id; }, cust.id);
+  await openTab(page, 'cust'); await page.waitForSelector('.stmt-screen table.stmt');
+  const btn = page.locator('main#main button.wa-btn', { hasText: /تيليجرام PDF|Telegram PDF/ });
+  await page.evaluate(() => { [...document.querySelectorAll('main#main button.wa-btn')].find(x => /تيليجرام PDF|Telegram PDF/.test(x.textContent)).id = 'tgx'; });
+  const ready = (hint) => page.waitForFunction((h) => { const b = document.getElementById('tgx'); return b && !b.disabled && b.dataset.render === h; }, hint);
+  /* press it, wait until it is idle again; what it said: the toast (a send) or the error box beside the button (a failure) */
+  const press = async () => { seen.length = 0; await page.evaluate(() => { document.getElementById('toast').textContent = ''; document.querySelectorAll('.form-err').forEach(x => x.remove()); }); await btn.click(); await page.waitForFunction(() => !document.querySelector('#tgx[aria-busy]')); return page.evaluate(() => ({ toast: document.getElementById('toast').textContent.trim(), err: [...document.querySelectorAll('.form-err')].map(x => x.textContent).join(' ') })); };
+  const recheck = async (s, hint) => { status = s; await page.evaluate(() => document.dispatchEvent(new CustomEvent('fp-tg-link'))); await ready(hint); };
+  await ready('700');
+
+  /* 1) the server can draw it: one small gzip request, no file, no letterhead (the server has its own) */
+  let said = await press();
+  assert.deepEqual(seen.map(s => s.path), ['render']); const r1 = seen[0];
+  assert.equal(r1.enc, 'gzip'); assert.ok(r1.bytes < 20000, 'a few KB travel, not a PDF (' + r1.bytes + ' bytes)');
+  assert.equal(r1.body.party_type, 'customer'); assert.equal(r1.body.party_id, cust.id); assert.match(r1.body.file_name, /\.pdf$/);
+  assert.equal(r1.body.doc.cols.length, 6); assert.ok(r1.body.doc.rows.length >= 1); assert.ok(!('brand' in r1.body.doc), 'the letterhead is not sent: the server reads the organisation\'s own');
+  assert.match(said.toast, /أُرسل الملف عبر تيليجرام|File sent by Telegram/);
+
+  /* 2) the server says it cannot (nothing was sent): the browser makes the file and uploads it, as before 0.57 */
+  render = { status: 409, json: { error: { code: 'RENDER_OFF', message: 'The server cannot draw PDF files here' } } };
+  said = await press();
+  assert.deepEqual(seen.map(s => s.path), ['render', 'document']);
+  assert.equal(Buffer.from(seen[1].body.data, 'base64').subarray(0, 5).toString(), '%PDF-'); assert.equal(seen[1].body.file_name, r1.body.file_name);
+  assert.match(said.toast, /أُرسل الملف عبر تيليجرام|File sent by Telegram/);
+
+  /* 2b) something on the way refuses the gzip body (a proxy): answered before anything was sent, so the old way again */
+  render = { status: 415, json: { error: { code: 'UNSUPPORTED_ENCODING', message: 'gzip request bodies are not supported here' } } };
+  said = await press(); assert.deepEqual(seen.map(s => s.path), ['render', 'document']);
+  assert.match(said.toast, /أُرسل الملف عبر تيليجرام|File sent by Telegram/);
+
+  /* 3) any other refusal (Telegram did not take the file) is shown, and the file is NOT sent a second way: it might arrive twice */
+  render = { status: 502, json: { error: { code: 'TG_FAILED', message: 'Telegram did not take the file' } } };
+  said = await press();
+  assert.deepEqual(seen.map(s => s.path), ['render']); assert.ok(said.err && !/أُرسل الملف|File sent/.test(said.toast), 'the failure is told beside the button: ' + JSON.stringify(said));
+
+  /* 4) the server has no engine (status says so): the old way straight away, no wasted call */
+  await recheck({ ready: true, linked: true, render: false }, '');
+  await press(); assert.deepEqual(seen.map(s => s.path), ['document']);
+
+  /* 5) a table longer than the server takes goes the old way too */
+  await recheck({ ready: true, linked: true, render: true, render_rows: 1 }, '1');
+  await press(); assert.deepEqual(seen.map(s => s.path), ['document'], 'longer than render_rows');
+  assert.deepEqual(errors.filter(e => !/401|Failed to load resource/.test(e)), []);
   await ctx.close();
 });
