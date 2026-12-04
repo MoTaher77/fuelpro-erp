@@ -305,7 +305,7 @@
     if (!window.FPPDF) return;
     if (!S.brand) await loadBrand();
     const b = S.brand || {}; toast(T('pdfMaking'));
-    const blob = await window.FPPDF.statement({ brand: { name: b.name || (S.st && S.st.name) || 'FuelPro', activity: b.activity, phones: b.phones, address: b.address, logo: b.logo },
+    const blob = await window.FPPDF.statement({ quality: tg === true ? 0.72 : undefined, brand: { name: b.name || (S.st && S.st.name) || 'FuelPro', activity: b.activity, phones: b.phones, address: b.address, logo: b.logo },
       title, periodText, summary, cols, rows, total, note, sections, tableTitle, stamp: dmy(todayIso()), labels: { words: T('amountWords') } });
     if (tg === true) return { blob, fileName: `${title} - ${periodText}.pdf`.replace(/[\\/:*?"<>|]+/g, '-'), caption: text || `${title} — ${periodText}` };   // «تيليجرام PDF» (0.56.1)
     return pdfShare({ blob, title, subtitle: periodText, fileName: `${title} - ${periodText}.pdf`, asciiName: `FuelPro-${key}-${todayIso()}.pdf`, text: text || `${title} — ${periodText}`, phone });
@@ -365,7 +365,7 @@
       const live = shown;
       const rows = [{ cells: [dmy(r.from), '', T('openingCol'), '', '', balCell(r.opening)], fill: '#fdf8ea', bold: true },
         ...live.map(e => ({ cells: [dmy(e.date), e.kind || '', e.desc || '', e.debit ? nf(e.debit) : '', e.credit ? nf(e.credit) : '', e.voided ? T('voided') : balCell(e.balance)], color: [null, null, null, null, '#0b5a44', null] }))];
-      const blob = await window.FPPDF.statement({
+      const blob = await window.FPPDF.statement({ quality: mode === 'tg' ? 0.72 : undefined,
         brand: { name: b.name || (S.st && S.st.name) || 'FuelPro', activity: b.activity, phones: b.phones, address: b.address, logo: b.logo },
         title: cfg.title, periodText: `${T('fromDate')} ${dmy(r.from)}   ${T('toDate')} ${dmy(r.to)}`,
         party: { name: r.name, ref: r.ref, currency: cw }, labels: { party: cfg.who, acct: T('acctNo'), currency: T('currency'), words: T('amountWords') },

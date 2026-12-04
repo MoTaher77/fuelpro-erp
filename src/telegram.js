@@ -267,7 +267,7 @@ async function sendDocument(db, orgId, chatId, buf, fileName, caption, fetchImpl
   fd.append('chat_id', String(chatId));
   if (caption) fd.append('caption', String(caption).slice(0, 1024));
   fd.append('document', new Blob([buf], { type: 'application/pdf' }), fileName);
-  return call(t, 'sendDocument', fd, fetchImpl, { timeoutMs: 120000 });
+  return call(t, 'sendDocument', fd, fetchImpl, { timeoutMs: 60000 });
 }
 /** an outbox row by Telegram (called by src/wa.js): every chat of the party; ok when one got it */
 async function sendOutbox(db, o, fetchImpl) {

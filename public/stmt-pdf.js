@@ -164,7 +164,7 @@
     if (d.note) { pg.ctx.textAlign = 'center'; pg.ctx.fillStyle = C.ink; pg.ctx.font = f(20, 800); pg.ctx.fillText(fit(pg.ctx, d.note, W - 2 * M), W / 2, y + 40); }
     pages.forEach((p, i) => foot(p.ctx, d, i + 1, pages.length));
     const jpegs = [];
-    for (const p of pages) jpegs.push(await new Promise((ok) => p.cv.toBlob(async (b) => ok(new Uint8Array(await b.arrayBuffer())), 'image/jpeg', 0.9)));
+    for (const p of pages) jpegs.push(await new Promise((ok) => p.cv.toBlob(async (b) => ok(new Uint8Array(await b.arrayBuffer())), 'image/jpeg', d.quality || 0.9)));
     return pdf(jpegs);
   }
 
