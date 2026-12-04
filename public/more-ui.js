@@ -320,7 +320,7 @@
   /* «واتساب التلقائي»: the station's own WhatsApp Business number through Meta's Cloud API (0.55, ADR-51) */
   async function waSection() {
     const w = await api('GET', '/api/wa/settings'), own = ['owner', 'admin'].includes(S.user && S.user.role);
-    const en = h('input', { type: 'checkbox', id: 'waEn', checked: w.enabled }), pid = h('input', { id: 'waPid', dir: 'ltr', inputmode: 'numeric', value: w.phone_id, placeholder: '1579840561884352' });
+    const en = h('input', { type: 'checkbox', id: 'waEn', checked: w.enabled }), pid = h('input', { id: 'waPid', dir: 'ltr', inputmode: 'tel', autocomplete: 'off', value: w.phone_id, placeholder: '1579840561884352' });
     const tok = h('input', { id: 'waTok', type: 'password', dir: 'ltr', autocomplete: 'off', placeholder: w.token_set ? T('waTokSet') : 'EAAG…' });
     const kinds = Object.fromEntries(w.auto_kinds.map(k => [k, h('input', { type: 'checkbox', checked: !!w.kinds[k] })]));
     const owner = h('input', { id: 'waOwner', type: 'tel', dir: 'ltr', value: w.owner_phone, placeholder: '7XXXXXXXX' });
