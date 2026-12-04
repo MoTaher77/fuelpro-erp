@@ -444,6 +444,7 @@ test('messages (0.54): the templates screen previews an edit; a reminder opens w
   await page.waitForFunction(() => document.querySelector('.modal .qrow.sent'));
   await openTab(page, 'msgs'); await page.waitForSelector('main#main .tw table');
   assert.ok(await page.locator('main#main .tw table tbody tr').count() >= 1, 'the opened reminder is in the log');
+  await openTab(page, 'tg'); await page.waitForSelector('main#main #tgTok'); await page.waitForSelector('main#main #tgPrefer');   // 0.56: the Telegram screen (owner)
   assert.deepEqual(errors, []);
   await ctx.close();
 });

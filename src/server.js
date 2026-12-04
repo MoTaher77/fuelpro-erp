@@ -15,6 +15,7 @@ const AN = require('./analytics');
 const AL = require('./alerts');
 const MS = require('./messages');
 const WA = require('./wa');
+const TG = require('./telegram');
 const BR = require('./bankrec');
 const PR = require('./payroll');
 const RD = require('./readings');
@@ -28,18 +29,20 @@ const zlib = require('node:zlib');
 const HAS_ZLIB = typeof zlib.gzip === 'function' && typeof zlib.brotliCompress === 'function';   // the Artifact page has no zlib
 const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.svg', '.json', '.webmanifest']);
 
-function createApp({ registration = String(process.env.REGISTRATION || 'open').toLowerCase(), dbPath = process.env.DB_PATH || path.join(__dirname, '..', 'data', 'fuelpro.db'), secureCookie = process.env.COOKIE_SECURE === '1', trustProxy = process.env.TRUST_PROXY === '1', mailer = createMailer(), appUrl = process.env.APP_URL || `http://localhost:${process.env.PORT || 3000}`, waSender, waFetch } = {}) {
+function createApp({ registration = String(process.env.REGISTRATION || 'open').toLowerCase(), dbPath = process.env.DB_PATH || path.join(__dirname, '..', 'data', 'fuelpro.db'), secureCookie = process.env.COOKIE_SECURE === '1', trustProxy = process.env.TRUST_PROXY === '1', mailer = createMailer(), appUrl = process.env.APP_URL || `http://localhost:${process.env.PORT || 3000}`, waSender, waFetch, tgPoller } = {}) {
   const db = openDb(dbPath);
   const BK = require('./backup');
   const backupTimer = BK.schedule(db, dbPath);
   /* the WhatsApp sender runs beside a real database (not the in-memory test ones unless a test asks) */
   const stopWa = (waSender ?? dbPath !== ':memory:') ? WA.start(db, { fetchImpl: waFetch }) : null;
+  TG.init(db, dbPath);   /* Telegram (0.56): settings in data/telegram.json; the bot listens by long polling beside a real database */
+  const stopTg = (tgPoller ?? dbPath !== ':memory:') ? TG.start(db, { fetchImpl: waFetch }) : null;
   appUrl = String(appUrl).replace(/\/+$/, '');   // reset links use this fixed address, never the request's Host header
   const routes = [];
   const route = (method, pattern, handler, opts = {}) => {
     const keys = [];
     const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$');
-    routes.push({ method, re, keys, handler, public: !!opts.public });
+    routes.push({ method, re, keys, handler, public: !!opts.public, maxBody: opts.maxBody });
   };
   const id = (v) => { const n = Number(v); if (!Number.isSafeInteger(n) || n < 1) throw new HttpError(400, 'VALIDATION', 'Invalid id'); return n; };
 
@@ -221,6 +224,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('GET', '/api/stations/:sid/wa/outbox', (c) => ({ body: WA.listOutbox(db, c.user, st(c), c.q) }));
   route('POST', '/api/stations/:sid/wa/outbox/:id/retry', (c) => ({ body: WA.retry(db, c.user, st(c), id(c.p.id)) }));
   route('PUT', '/api/stations/:sid/wa/optout', (c) => ({ body: WA.optOut(db, c.user, st(c), c.body || {}) }));
+  TG.routes(route, { db, id, fetchImpl: waFetch });   /* Telegram, the second channel (0.56.0) */
   route('GET', '/api/stations/:sid/alerts', (c) => ({ body: AL.alerts(db, c.user, st(c), { offsite: BK.offsite(dbPath) }) }));
   /* history carried over from the old M7 system */
   route('GET', '/api/stations/:sid/reports/old-results', (c) => ({ body: M7.oldResults(db, c.user, st(c), c.q) }));
@@ -377,7 +381,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
         const ct = String(req.headers['content-type'] || '');
         if (!ct.startsWith('application/json') && Number(req.headers['content-length'] || 0) > 0) throw new HttpError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Use application/json');
       }
-      const body = mutating ? await readBody(req) : undefined;
+      const body = mutating ? await readBody(req, r.maxBody) : undefined;
       const token = parseCookies(req.headers.cookie)[COOKIE];
       const out = { headers: {} };
       const ctx = {
@@ -402,7 +406,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
       send(res, 500, { error: { code: 'INTERNAL', message: 'Internal error' } });
     }
   });
-  server.on('close', () => { if (backupTimer) clearInterval(backupTimer); if (stopWa) stopWa(); });
+  server.on('close', () => { if (backupTimer) clearInterval(backupTimer); if (stopWa) stopWa(); if (stopTg) stopTg(); });
   /* compress the app files once in the background, so the first visitor after a start does not wait for it (~0.7 s of brotli) */
   const warmStatic = () => { try { const ix = fs.statSync(INDEX); compressed(indexEntry(ix), INDEX, () => {});
     for (const n of fs.readdirSync(PUBLIC)) { const f = path.join(PUBLIC, n), st = fs.statSync(f); if (st.isFile() && COMPRESSIBLE.has(path.extname(f))) compressed(entrySync(f, st), f, () => {}); } } catch { /* optional */ } };

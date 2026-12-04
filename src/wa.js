@@ -10,6 +10,7 @@ const S = require('./services');
 const auth = require('./auth');
 const V = require('./validate');
 const MS = require('./messages');
+const TG = require('./telegram');   // the second channel (0.56.0, ADR-52): the outbox tries the channels in the order chosen there
 const { seal, unseal } = require('./totp');
 const { forbidden, conflict, notFound, bad } = require('./errors');
 const { need, station, tzToday } = S;
@@ -101,10 +102,12 @@ function enqueue(db, user, sid, kind, m, extra = {}) {
   const template = (cfg && cfg.templates[kind]) || defName, lang = (cfg && cfg.lang) || 'ar';
   const params = vars.map(v => param(m.vars[v]));
   const off = m.party_type ? db.prepare(`SELECT msg_off FROM ${m.party_type === 'customer' ? 'customers' : 'suppliers'} WHERE id=?`).get(m.party_id) : null;
-  const skip = !m.to ? 'NO_PHONE' : off && off.msg_off ? 'OPTED_OUT' : null;
-  const r = db.prepare(`INSERT INTO wa_outbox(org_id,station_id,kind,party_type,party_id,ref_id,ref_date,to_number,template,lang,params,status,last_error,user_id)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(user.org_id, sid, kind, m.party_type || null, m.party_id || null, extra.ref_id || null, extra.ref_date || null,
-    m.to || '-', template, lang, JSON.stringify(params), skip ? 'cancelled' : 'queued', skip, user.id || null);
+  /* a channel that can carry it: WhatsApp (set up, and a phone number) or Telegram (set up, and the party linked to the bot) */
+  const can = { wa: ready(cfg) && !!m.to, tg: TG.ready(db, user.org_id) && TG.chatsFor(db, { org_id: user.org_id, kind, party_type: m.party_type, party_id: m.party_id }).length > 0 };
+  const skip = off && off.msg_off ? 'OPTED_OUT' : TG.order(db, user.org_id).some(ch => can[ch]) ? null : (!m.to && !can.tg ? 'NO_PHONE' : 'TG_NOT_LINKED');
+  const r = db.prepare(`INSERT INTO wa_outbox(org_id,station_id,kind,party_type,party_id,ref_id,ref_date,to_number,template,lang,params,status,last_error,user_id,text)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(user.org_id, sid, kind, m.party_type || null, m.party_id || null, extra.ref_id || null, extra.ref_date || null,
+    m.to || '-', template, lang, JSON.stringify(params), skip ? 'cancelled' : 'queued', skip, user.id || null, m.text || null);
   return { id: Number(r.lastInsertRowid), status: skip ? 'cancelled' : 'queued', reason: skip };
 }
 
@@ -114,18 +117,18 @@ function enqueue(db, user, sid, kind, m, extra = {}) {
  */
 function afterDoc(db, user, sid, doc, id) {
   try {
-    const cfg = config(db, user.org_id); if (!ready(cfg)) return [];
-    const out = [];
+    const cfg = config(db, user.org_id); if (!ready(cfg) && !TG.ready(db, user.org_id)) return [];
+    const kinds = (cfg && cfg.kinds) || {}, out = [];
     if (doc === 'sale') {
       const s = db.prepare('SELECT pay_type, customer_id FROM sales WHERE id=? AND station_id=?').get(id, sid);
-      if (cfg.kinds.sale && s && s.pay_type === 'credit' && s.customer_id) out.push(enqueue(db, user, sid, 'sale', MS.compose(db, user, sid, { kind: 'sale', id, lang: wl(cfg) }), { ref_id: id }));
+      if (kinds.sale && s && s.pay_type === 'credit' && s.customer_id) out.push(enqueue(db, user, sid, 'sale', MS.compose(db, user, sid, { kind: 'sale', id, lang: wl(cfg) }), { ref_id: id }));
     } else if (doc === 'voucher') {
       const v = db.prepare('SELECT kind FROM vouchers WHERE id=? AND station_id=?').get(id, sid); if (!v) return [];
-      const kind = v.kind === 'receipt' ? 'receipt' : 'supp_pay'; if (!cfg.kinds[kind]) return [];
+      const kind = v.kind === 'receipt' ? 'receipt' : 'supp_pay'; if (!kinds[kind]) return [];
       const parties = db.prepare('SELECT DISTINCT party_id FROM voucher_lines WHERE voucher_id=? AND party_type=?').all(id, kind === 'receipt' ? 'customer' : 'supplier');
       for (const p of parties) out.push(enqueue(db, user, sid, kind, MS.compose(db, user, sid, { kind, id, party_id: p.party_id, lang: wl(cfg) }), { ref_id: id }));
     } else if (doc === 'payment' || doc === 'supplier_payment') {
-      const kind = doc === 'payment' ? 'receipt' : 'supp_pay'; if (!cfg.kinds[kind]) return [];
+      const kind = doc === 'payment' ? 'receipt' : 'supp_pay'; if (!kinds[kind]) return [];
       out.push(enqueue(db, user, sid, kind, MS.compose(db, user, sid, { kind, id, src: 'payment', lang: wl(cfg) }), { ref_id: id }));
     }
     if (out.length && wake) wake();
@@ -136,7 +139,7 @@ function afterDoc(db, user, sid, doc, id) {
 /** «أرسل عبر النظام» from a message dialog: the same compose(), queued now whatever the kind switches say */
 function sendNow(db, user, sid, b) {
   station(db, user, sid); V.obj(b, 'body');
-  const cfg = config(db, user.org_id); if (!ready(cfg)) throw conflict('WA_OFF', 'Automatic WhatsApp is not set up');
+  const cfg = config(db, user.org_id); if (!ready(cfg) && !TG.ready(db, user.org_id)) throw conflict('WA_OFF', 'Automatic WhatsApp is not set up');
   const kind = V.oneOf(b.kind, 'kind', MANUAL_KINDS);
   if (['balance', 'remind', 'supp_balance'].includes(kind)) need(user, 'report.read');   // statements and reminders cost money per message: not for every cashier
   const q = { kind, id: b.id, party_id: b.party_id, src: b.src, ids: Array.isArray(b.ids) ? b.ids.join(',') : undefined, lang: wl(cfg) };
@@ -168,7 +171,8 @@ function listOutbox(db, user, sid, q) {
   need(user, 'report.read'); const st = station(db, user, sid);
   const to = V.date(q.to, 'to', { optional: true }) || tzToday(st.timezone), from = V.date(q.from, 'from', { optional: true }) || S.addDays(to, -30);
   const status = q.status ? V.oneOf(q.status, 'status', ['queued', 'sent', 'failed', 'cancelled']) : null;
-  return db.prepare(`SELECT o.id, o.kind, o.party_type, o.party_id, o.ref_id, o.ref_date, o.to_number, o.template, o.status, o.tries, o.last_error, o.created_at, o.sent_at, u.name user_name,
+  return db.prepare(`SELECT o.id, o.kind, o.party_type, o.party_id, o.ref_id, o.ref_date, o.to_number, o.template, o.status, o.tries, o.last_error, o.created_at, o.sent_at, o.channel, u.name user_name,
+      (SELECT group_concat(a.channel || ':' || CASE a.ok WHEN 1 THEN 'ok' ELSE coalesce(a.error, 'x') END, ' | ') FROM msg_attempts a WHERE a.outbox_id=o.id) attempts,
       CASE o.party_type WHEN 'customer' THEN (SELECT name FROM customers WHERE id=o.party_id) WHEN 'supplier' THEN (SELECT name FROM suppliers WHERE id=o.party_id) END party_name
     FROM wa_outbox o LEFT JOIN users u ON u.id=o.user_id WHERE o.station_id=? AND o.created_at>=? AND o.created_at<? AND (? IS NULL OR o.status=?) ORDER BY o.id DESC LIMIT 500`)
     .all(sid, from, S.addDays(to, 1), status, status);
@@ -177,7 +181,7 @@ function retry(db, user, sid, id) {
   need(user, 'config.edit'); station(db, user, sid);
   const o = db.prepare('SELECT * FROM wa_outbox WHERE id=? AND station_id=?').get(id, sid); if (!o) throw notFound('Message');
   if (o.status === 'sent') throw conflict('ALREADY_SENT', 'This message was sent');
-  if (o.to_number === '-') throw conflict('NO_PHONE', 'No phone number');
+  if (o.to_number === '-' && !TG.chatsFor(db, o).length) throw conflict('NO_PHONE', 'No phone number');
   db.prepare("UPDATE wa_outbox SET status='queued', tries=0, next_at=datetime('now'), last_error=NULL WHERE id=?").run(id);
   if (wake) wake();
   return { ok: true };
@@ -205,19 +209,30 @@ async function tick(db, fetchImpl, now = new Date()) {
   for (const o of due) {
     if (!cfgs.has(o.org_id)) cfgs.set(o.org_id, config(db, o.org_id));
     const cfg = cfgs.get(o.org_id);
-    if (!ready(cfg)) { db.prepare("UPDATE wa_outbox SET status='failed', last_error='WA_OFF' WHERE id=?").run(o.id); continue; }
-    const r = await post(cfg, payload(o.to_number, o.template, o.lang, json(o.params, [])), fetchImpl);
-    const tries = o.tries + 1;
-    if (r.ok) db.prepare("UPDATE wa_outbox SET status='sent', tries=?, wa_id=?, last_error=NULL, sent_at=? WHERE id=?").run(tries, r.id, nowSql, o.id);
-    else if (!r.retry || tries >= MAX_TRIES) db.prepare("UPDATE wa_outbox SET status='failed', tries=?, last_error=? WHERE id=?").run(tries, r.error, o.id);
-    else db.prepare('UPDATE wa_outbox SET tries=?, last_error=?, next_at=? WHERE id=?').run(tries, r.error, new Date(now.getTime() + 60000 * 2 ** (tries - 1)).toISOString().slice(0, 19).replace('T', ' '), o.id);
+    /* the channels in the org's order (src/telegram.js): the first that delivers wins; a channel that is not set up, or a
+       party without a number / not linked, passes to the next. Every real try is a row in msg_attempts. */
+    let done = null, retry = false; const errs = [];
+    for (const ch of TG.order(db, o.org_id)) {
+      const r = ch === 'wa'
+        ? (!ready(cfg) ? { ok: false, error: 'WA_OFF', off: true } : o.to_number === '-' ? { ok: false, error: 'NO_PHONE' } : await post(cfg, payload(o.to_number, o.template, o.lang, json(o.params, [])), fetchImpl))
+        : await TG.sendOutbox(db, o, fetchImpl);
+      if (!r.off) TG.attempt(db, { org_id: o.org_id, station_id: o.station_id, outbox_id: o.id, kind: o.kind, party_type: o.party_type, party_id: o.party_id, channel: ch, ok: r.ok, error: r.ok ? null : r.error, user_id: o.user_id });
+      if (r.ok) { done = { ch, id: r.id }; break; }
+      errs.push([ch, r.error]); if (r.retry) retry = true;
+    }
+    const tries = o.tries + 1, err = errs.length === 1 ? errs[0][1] : errs.map(([c, e]) => `${c}: ${e}`).join(' | ').slice(0, 300);
+    if (done) db.prepare("UPDATE wa_outbox SET status='sent', tries=?, wa_id=?, channel=?, last_error=NULL, sent_at=? WHERE id=?").run(tries, done.id || null, done.ch, nowSql, o.id);
+    else if (!retry || tries >= MAX_TRIES) db.prepare("UPDATE wa_outbox SET status='failed', tries=?, last_error=? WHERE id=?").run(tries, err, o.id);
+    else db.prepare('UPDATE wa_outbox SET tries=?, last_error=?, next_at=? WHERE id=?').run(tries, err, new Date(now.getTime() + 60000 * 2 ** (tries - 1)).toISOString().slice(0, 19).replace('T', ' '), o.id);
   }
   return due.length;
 }
 /* the owner's day summary: after day_hour (station time), once per station and day */
 function ownerDays(db, now) {
-  for (const r of db.prepare("SELECT org_id FROM wa_settings WHERE enabled=1 AND day_hour IS NOT NULL AND owner_phone IS NOT NULL AND owner_phone<>''").all()) {
-    const cfg = config(db, r.org_id); if (!ready(cfg) || !cfg.kinds.owner_day) continue;
+  for (const r of db.prepare('SELECT org_id FROM wa_settings WHERE day_hour IS NOT NULL').all()) {
+    const cfg = config(db, r.org_id); if (!cfg || !cfg.kinds.owner_day) continue;
+    /* WhatsApp to the owner's number, or Telegram to the linked owner(s) */
+    if (!(ready(cfg) && cfg.ownerPhone) && !(TG.ready(db, r.org_id) && TG.ownerChats(db, r.org_id).length)) continue;
     for (const st of db.prepare('SELECT * FROM stations WHERE org_id=?').all(r.org_id)) {
       try {
         const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: st.timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(now).map(p => [p.type, p.value]));
@@ -226,12 +241,18 @@ function ownerDays(db, now) {
         if (db.prepare("SELECT 1 FROM wa_outbox WHERE station_id=? AND kind='owner_day' AND ref_date=?").get(st.id, today)) continue;
         const sys = { id: null, org_id: r.org_id, role: 'owner' };   // the summary reads the books as the org's owner would
         const d = require('./reports').dailyReport(db, sys, st.id, { date: today }), t = d.totals;
-        const m = { to: MS.intlNumber(cfg.ownerPhone, st.currency), vars: { date: today.split('-').reverse().join('/') + ' — ' + st.name,
-          sales: MS.money(st, wl(cfg), t.amount), cash: MS.money(st, wl(cfg), t.cash), credit: MS.money(st, wl(cfg), t.credit), expenses: MS.money(st, wl(cfg), t.expenses || 0) } };
+        const v = { date: today.split('-').reverse().join('/') + ' — ' + st.name,
+          sales: MS.money(st, wl(cfg), t.amount), cash: MS.money(st, wl(cfg), t.cash), credit: MS.money(st, wl(cfg), t.credit), expenses: MS.money(st, wl(cfg), t.expenses || 0) };
+        const m = { to: cfg.ownerPhone ? MS.intlNumber(cfg.ownerPhone, st.currency) : '', vars: v, text: dayText(wl(cfg), v) };
         enqueue(db, sys, st.id, 'owner_day', m, { ref_date: today });
       } catch (e) { console.warn('[wa] owner summary:', e && e.message); }
     }
   }
+}
+/* the owner's day summary as plain text (Telegram); WhatsApp sends Meta's fp_owner_day template with the same values */
+function dayText(l, v) {
+  const L = { ar: ['ملخص يوم', 'المبيعات', 'النقد', 'الآجل', 'المصروفات'], en: ['Day summary', 'Sales', 'Cash', 'Credit', 'Expenses'], fr: ['Résumé du jour', 'Ventes', 'Espèces', 'Crédit', 'Dépenses'] }[l] || [];
+  return `${L[0]} ${v.date}\n${L[1]}: ${v.sales}\n${L[2]}: ${v.cash}\n${L[3]}: ${v.credit}\n${L[4]}: ${v.expenses}\n— FuelPro`;
 }
 /** start the background sender (server only; not in tests unless asked). Returns a stop function. */
 function start(db, { everyMs = 15000, fetchImpl } = {}) {

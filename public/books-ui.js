@@ -276,7 +276,7 @@
   /* ================================ PDF → WHATSAPP (statements and every report) ================================ */
   /* one dialog for any PDF: share sheet straight to WhatsApp where the device allows it (outside Claude), otherwise save it
      (inside Claude through its download prompt) and open the chat to attach it. Every button acts from its own click. */
-  function pdfShare({ blob, title, subtitle, fileName, asciiName, text, phone }) {
+  function pdfShare({ blob, title, subtitle, fileName, asciiName, text, phone, party }) {
     const file = new File([blob], fileName.replace(/[\\/:*?"<>|]+/g, '-'), { type: 'application/pdf' });
     const inClaude = !!(window.claude && window.claude.use);
     const canShare = !inClaude && navigator.canShare && navigator.canShare({ files: [file] });
@@ -295,7 +295,8 @@
     const kb = Math.max(1, Math.round(blob.size / 1024));
     const m = modal(T('pdfReady'), h('div', { class: 'stack', style: 'gap:12px' },
       h('p', { style: 'margin:0' }, h('b', null, title), subtitle ? ' · ' + subtitle : '', ` · ${kb} KB`),
-      h('div', { class: 'row', style: 'margin-top:0' }, shareBtn, saveBtn, chat),
+      h('div', { class: 'row', style: 'margin-top:0' }, shareBtn, saveBtn, chat,
+        F.tgPdfBtn ? F.tgPdfBtn({ blob, fileName: file.name, caption: text, party_type: party ? party.type : 'owner', party_id: party && party.id }) : null),   // Telegram (0.56)
       h('p', { class: 'hint', style: 'margin:0' }, canShare ? T('pdfShareHint') : T('pdfSaveHint'))));
     return m;
   }
@@ -325,7 +326,7 @@
     const q = h('input', { id: 'psQ', type: 'search', placeholder: T('search'), value: S.psQ || '' }), out = h('div', { class: 'stack' });
     let r = null, shown = [], printing = false;
     /* this customer / supplier does not want automatic messages (0.55): filled once the statement is loaded */
-    const optSlot = h('span');
+    const optSlot = h('span'), tgSlot = h('span');   // tgSlot: «رابط تيليجرام» (telegram-ui.js, 0.56)
     const drawOpt = () => optSlot.replaceChildren(cfg.msg && S.waReady && r && r.partyType && cd(r.partyType === 'customer' ? 'customer.edit' : 'supplier.manage') ? h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: r.msgOff, onchange: guard(async (e) => {
       await api('PUT', sp('/wa/optout'), { party_type: r.partyType, party_id: r.partyId, off: e.target.checked }); r.msgOff = e.target.checked; toast(T('saved')); }) }), ' ', T('waOptOut')) : '');
     const nature = (v) => !v ? '' : (cfg.debitNormal ? v > 0 : v < 0) ? T('natDr') : T('natCr');
@@ -393,7 +394,8 @@
       const kb = Math.max(1, Math.round(blob.size / 1024));
       const m = modal(T('pdfReady'), h('div', { class: 'stack', style: 'gap:12px' },
         h('p', { style: 'margin:0' }, h('b', null, r.name), ' · ', `${live.length} ${T('rowsN')} · ${kb} KB`),
-        h('div', { class: 'row', style: 'margin-top:0' }, shareBtn, saveBtn, chat),
+        h('div', { class: 'row', style: 'margin-top:0' }, shareBtn, saveBtn, chat,
+          F.tgPdfBtn ? F.tgPdfBtn({ blob, fileName: name, caption: text, party_type: r.partyType || 'owner', party_id: r.partyId }) : null),   // Telegram (0.56)
         h('p', { class: 'hint', style: 'margin:0' }, canShare ? T('pdfShareHint') : T('pdfSaveHint'))));
     });
     /* on screen: the first STEP movements, then «show more / show all» (a year of the cash account is 12,000 lines, seconds to lay out
@@ -407,7 +409,7 @@
         h('button', { class: 'btn ghost sm', 'data-expand': '1', onclick: () => { showN = Infinity; draw(); } }, T('showAllN', { n: shown.length }))) : null;
       out.replaceChildren(h('div', { class: 'stmt-screen' }, infoBox(), summary(), tableFor(rest > 0 ? shown.slice(0, showN) : shown, false), more, r.truncated ? h('p', { class: 'hint' }, T('stmtTruncated')) : null));
     };
-    const run = guard(async () => { S.psFrom = from.value; S.psTo = to.value; showN = STEP; r = await cfg.load(from.value, to.value); r.from = r.from || from.value; r.to = r.to || to.value; draw(); drawOpt(); title.lastChild.textContent = r.name; });
+    const run = guard(async () => { S.psFrom = from.value; S.psTo = to.value; showN = STEP; r = await cfg.load(from.value, to.value); r.from = r.from || from.value; r.to = r.to || to.value; draw(); drawOpt(); if (F.tgSlot) F.tgSlot(tgSlot, r); title.lastChild.textContent = r.name; });
     q.addEventListener('input', () => { S.psQ = q.value; if (r) draw(); });
     const doPrint = () => { if (!r) return; if (F.P2) return F.P2.statement(cfg, r, shown, nature); printDoc(`${cfg.title} - ${r.name} - ${r.from} - ${r.to}`, classicStatement(cfg, r, shown, nature)); };
     const exp = h('button', { class: 'btn ghost sm', onclick: () => r && csv(`statement-${r.name}-${r.from}_${r.to}.csv`, ['date', 'doc_no', 'description', 'debit', 'credit', 'balance'],
@@ -418,7 +420,7 @@
       h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), field(T('search'), q), h('button', { class: 'btn', onclick: run }, T('run')),
         h('button', { class: 'btn gold-btn', onclick: doPrint, title: T('pdfHint') }, '⎙ ', T('printPdf')), exp, cfg.whatsapp ? h('button', { class: 'btn wa-btn', onclick: () => sendPdf() }, waIcon(), ' ', T('waPdf')) : null, cfg.msg ? h('button', { class: 'btn wa-btn', onclick: () => sendMsg(cfg.msg.kind, cfg.msg.id) }, waIcon(), ' ', T('msgBalance')) : null,
         /* this customer / supplier does not want automatic messages (0.55) */
-        optSlot), h('p', { class: 'hint' }, T('pdfHint'))), out);
+        optSlot, tgSlot), h('p', { class: 'hint' }, T('pdfHint'))), out);
     await run();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return true;

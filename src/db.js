@@ -565,6 +565,30 @@ CREATE INDEX IF NOT EXISTS wa_outbox_due ON wa_outbox(status, next_at);
 CREATE INDEX IF NOT EXISTS wa_outbox_st ON wa_outbox(station_id, created_at);
 ALTER TABLE customers ADD COLUMN msg_off INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE suppliers ADD COLUMN msg_off INTEGER NOT NULL DEFAULT 0;
+`,
+/* v27 (0.56.0): Telegram as a second automatic channel (ADR-52). A customer / supplier / owner is linked to the station's bot
+   by a random one-time code in a t.me link (never the party's id); the chat id the bot sees on /start is kept here. The
+   outbox keeps the written text (the Telegram message) and the channel that delivered it; every try on every channel is a
+   row in msg_attempts (also the PDF files sent to Telegram). The bot token itself lives in data/telegram.json, not here. */
+`
+CREATE TABLE IF NOT EXISTS tg_links(
+  id INTEGER PRIMARY KEY, org_id INTEGER NOT NULL REFERENCES orgs(id),
+  party_type TEXT NOT NULL CHECK(party_type IN('customer','supplier','owner')), party_id INTEGER NOT NULL,
+  code TEXT NOT NULL UNIQUE, chat_id TEXT, tg_name TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), linked_at TEXT,
+  UNIQUE(org_id, party_type, party_id)
+);
+CREATE INDEX IF NOT EXISTS tg_links_chat ON tg_links(org_id, party_type, chat_id);
+ALTER TABLE wa_outbox ADD COLUMN text TEXT;
+ALTER TABLE wa_outbox ADD COLUMN channel TEXT CHECK(channel IS NULL OR channel IN('wa','tg'));
+CREATE TABLE IF NOT EXISTS msg_attempts(
+  id INTEGER PRIMARY KEY, org_id INTEGER NOT NULL REFERENCES orgs(id), station_id INTEGER REFERENCES stations(id),
+  outbox_id INTEGER REFERENCES wa_outbox(id), kind TEXT NOT NULL, party_type TEXT, party_id INTEGER,
+  channel TEXT NOT NULL CHECK(channel IN('wa','tg')), ok INTEGER NOT NULL CHECK(ok IN(0,1)), error TEXT, file_name TEXT,
+  user_id INTEGER REFERENCES users(id), at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS msg_attempts_box ON msg_attempts(outbox_id);
+CREATE INDEX IF NOT EXISTS msg_attempts_st ON msg_attempts(station_id, at);
 `
 ];
 

@@ -149,6 +149,26 @@ v2 is built beside v1; each module (sales & shifts → stock → parties → fin
 - **Vouchers print an «original» and a «copy» sheet** with four signatures and a stamp box; voided ones carry a black diagonal VOID stamp with the reason and the date. Conservative choice: two A4 sheets (the owner can print page 1 only); A5 / 80 mm voucher layouts are open (KI-29).
 - **Visual regression covers the design-system gallery, not live screens** (their dates and figures move daily); the baseline is tied to one Chromium build and skips elsewhere rather than failing on font anti-aliasing.
 
+### ADR-52 Telegram as a second channel beside WhatsApp: a bot, one-time link codes, long polling, an ordered fallback (2026-12-04, owner's spec)
+- **Second channel, not a replacement.** `src/telegram.js` reuses the same outbox (`wa_outbox`) and the same `compose()` texts.
+  - The org picks the order: `wa_tg` (default), `tg_wa` or `tg`. `WA.tick` tries each ready channel in that order; the first success marks the row `sent` with its `channel`.
+  - Every try is logged in `msg_attempts` (channel, ok, error). `WA_OFF` is skipped, not logged.
+- **Token in `data/telegram.json`** beside the database, outside Git (`data/` is ignored). The file is written as mode 600 through a temp file and `rename`.
+  - The token is sealed with APP_SECRET like the WhatsApp token. It is never returned (last 4 characters only) and never audited.
+  - `TELEGRAM_BOT_TOKEN` in the environment wins.
+  - Kept as a file, not a table, per the owner's spec, so a DB restore does not carry the bot token. The polling offset lives in the same file.
+- **Linking by one-time code.** A bot cannot start a chat, so each party gets `t.me/<bot>?start=<code>`.
+  - The code is 16 random bytes (hex), not the party id. It is stored in `tg_links` with a `UNIQUE (org, party)` row.
+  - `/start <code>` saves the chat id. An unknown or already-used code gets a polite reply and links nothing.
+  - Unlink forgets the chat and issues a new code. The owner links the same way (`party_type='owner'`, per user).
+- **Long polling, not a webhook.** `getUpdates` with a 25 s timeout runs only for a real database. It works behind NAT on the laptop and needs no public URL.
+  - With no token it waits quietly (checks every 30 s).
+  - On errors it backs off 2 s × 2ⁿ, up to 5 min, and never throws into the server.
+  - A 409 means an old webhook or a second copy of the bot.
+- **PDFs** are made in the browser as before and posted as base64 to `/tg/document`. The server checks `%PDF` and ≤ 20 MB, then sends them with `sendDocument` (built-in `FormData`/`Blob`, Arabic file name).
+- **No new library.** Built-in `fetch`, `FormData` and `Blob` only. No accounting change (migration v27 adds `tg_links`, `msg_attempts`, `wa_outbox.text` and `wa_outbox.channel`).
+- **Built on GitHub `main`.** The owner's laptop mentions `wacloud.js`, `wa-cloud.json` and a laptop-only PDF button that are not in the repository. This work extends `src/wa.js` and the existing PDF windows; merging may need a manual pass on the laptop.
+
 ### ADR-51 Automatic WhatsApp through Meta's Cloud API: templates, an outbox after the document, a sealed token (2026-12-04, owner: «ابدأ التطوير، الرقم جاهز»)
 - **Templates only.** A message the business starts is one of the org's Meta-approved templates: `fp_credit_sale`, `fp_receipt`, `fp_supp_pay`, `fp_balance`, `fp_remind`, `fp_owner_day` (texts in `docs/WHATSAPP.md`). Their `{{n}}` values come from `compose()`, so the same figures go to the screen, the SMS and the template.
 - **Outbox, not inline.** `WA.afterDoc` runs in the route after the document's own transaction. It never throws and never touches the books. It writes `wa_outbox`, and `WA.start` (every 15 s, real databases only) sends due rows.

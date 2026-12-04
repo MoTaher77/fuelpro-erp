@@ -358,15 +358,15 @@
     const run = guard(async () => { S.obSt = st.value;
       const rows = await api('GET', sp('/wa/outbox' + (st.value ? '?status=' + st.value : '')));
       out.replaceChildren(rows.length ? grid([[T('time')], [T('msgKind')], [T('party')], [T('phone')], [T('status')], [T('note')], ['']],
-        rows.map(r => [F.fdt(r.created_at), T('mk.' + r.kind), r.party_name || '—', h('span', { class: 'ltr-num' }, r.to_number), h('span', { class: 'pill ' + ({ sent: 'cash', failed: 'credit' })[r.status] || '' }, T('ws.' + r.status)),
-          r.last_error ? (D_WR[r.last_error] ? T('wr.' + r.last_error) : h('span', { class: 'small ltr' }, r.last_error)) : (r.tries > 1 ? T('waTries', { n: r.tries }) : ''),
-          r.status === 'failed' && F.cd('config.edit') && r.to_number !== '-' ? h('button', { class: 'btn ghost sm', onclick: guard(async () => { await api('POST', sp(`/wa/outbox/${r.id}/retry`)); toast(T('waQueued')); run(); }) }, T('waRetry')) : '']), null, false)
+        rows.map(r => [F.fdt(r.created_at), T('mk.' + r.kind), r.party_name || '—', h('span', { class: 'ltr-num' }, r.to_number), h('span', { class: 'pill ' + ({ sent: 'cash', failed: 'credit' })[r.status] || '' }, T('ws.' + r.status), r.channel ? ' · ' + T('ch.' + r.channel) : ''),
+          r.last_error ? (D_WR[r.last_error] ? T('wr.' + r.last_error) : h('span', { class: 'small ltr' }, r.last_error)) : r.attempts && r.attempts.includes('|') ? h('span', { class: 'small ltr' }, r.attempts) : (r.tries > 1 ? T('waTries', { n: r.tries }) : ''),
+          r.status === 'failed' && F.cd('config.edit') ? h('button', { class: 'btn ghost sm', onclick: guard(async () => { await api('POST', sp(`/wa/outbox/${r.id}/retry`)); toast(T('waQueued')); run(); }) }, T('waRetry')) : '']), null, false)
         : h('p', { class: 'muted' }, T('waOutboxNone')));
     });
     st.onchange = run; await run();
     return sec(T('waOutbox'), h('p', { class: 'hint' }, T('waOutboxHint')), h('div', { class: 'row' }, F.field(T('status'), st), h('button', { class: 'btn ghost', onclick: run }, T('run'))), out);
   }
-  const D_WR = { NO_PHONE: 1, OPTED_OUT: 1, WA_OFF: 1 };
+  const D_WR = { NO_PHONE: 1, OPTED_OUT: 1, WA_OFF: 1, TG_NOT_LINKED: 1 };
 
   function confirmBox(msg, onYes) {
     const m = modal(T('yc'), h('div', { class: 'stack' }, h('p', null, msg), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => { m.remove(); onYes(); } }, T('confirmYes')), h('button', { class: 'btn ghost', onclick: () => m.remove() }, T('cancel2')))));

@@ -1,9 +1,10 @@
 # PROGRESS — FuelPro
-Updated 2026-12-01. No percentages: each line is VERIFIED (code + test), REPORTED, or PLANNED.
+Updated 2026-12-04. No percentages: each line is VERIFIED (code + test), REPORTED, or PLANNED.
 
 ## Done
 | Area | Status | Evidence |
 |---|---|---|
+| **0.56.0** Telegram second channel (ADR-52): `src/telegram.js` (token in `data/telegram.json` sealed, getMe check, one-time link codes in `tg_links`, `/start` linking, long polling with backoff, sendMessage/sendDocument), channel order wa_tg/tg_wa/tg with fallback and `msg_attempts` log in `WA.tick`; «الإعداد ← تيليجرام», «رابط تيليجرام» on statements, «إرسال عبر تيليجرام» in PDF windows, owner test; migration v27; guide `docs/TELEGRAM.md` | VERIFIED (fake Telegram in tests; not yet against a real bot) — PR not merged | unit 149+1 skip (`test/telegram.test.js` 5), e2e 18, artifact 144 |
 | **0.55.0** automatic WhatsApp (ADR-51): `src/wa.js` settings (sealed token), outbox + sender with retries, hooks after credit sale / voucher / payment / supplier payment, send-now and send-all, opt-out, owner day summary, hello_world test; settings + outbox on «الرسائل»; migration v26; guide `docs/WHATSAPP.md` | VERIFIED (fake Meta in tests; not yet against the real account) | unit 144+1 skip (`test/wa.test.js` 4), e2e 18, artifact 139 |
 | **0.54.0** WhatsApp / SMS phase 1 (ADR-50): templates + `compose()` + `msg_log` (migration v25), SMS button, message after credit sale / receipt / supplier payment, balance messages, reminders from the template, alerts to the owner, «الرسائل» screen; fixed «الإقفال الشهري» on every dialog's close button | VERIFIED | unit 140+1 skip (`test/messages.test.js` 3), e2e 18, artifact 135 |
 | **0.53.0** phase 1 of the new system map (ADR-49): menu = 5 sections / 13 hub lines, the hub's screens as tabs (`nav.subnav`), every `#hash` kept | VERIFIED | e2e 17 (the menu test now walks every hub's tabs), unit 137+1 skip; screenshots desktop + phone |
