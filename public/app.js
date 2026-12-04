@@ -426,20 +426,34 @@ window.FPFMT = (function () {
   };
   const icon = (k, size = 20) => { const v = document.createElementNS(NS, 'svg'); v.setAttribute('viewBox', '0 0 24 24'); v.setAttribute('width', size); v.setAttribute('height', size); v.setAttribute('aria-hidden', 'true');
     const p = document.createElementNS(NS, 'path'); p.setAttribute('d', PATHS[k] || PATHS.menu); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '1.8'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round'); v.append(p); return v; };
+  /* Who may open each screen (the server checks again). */
+  const SCREEN_PERMS = {
+    dash: ['read'], ana: ['report.read'], sales: ['sale.create'], mread: ['sale.create', 'read'], mpost: ['sale.create', 'read'], shift: ['shift.open', 'shift.approve'],
+    day: ['report.read'], sreg: ['report.read'], mtr: ['report.read'], inv: ['read'], stock: ['delivery.create', 'adjust.create', 'report.read'], pur: ['report.read'],
+    cnt: ['report.read'], prc: ['read'], cust: ['read'], col: ['report.read'], supp: ['supplier.manage', 'supplier.pay', 'report.read'], emp: ['payroll.manage', 'payroll.pay', 'report.read'],
+    exp: ['expense.create'], vch: ['journal.read'], box: ['report.read'], bank: ['report.read'], stm: ['report.read'], acct: ['journal.read'], jbook: ['journal.read'],
+    cur: ['report.read'], fa: ['report.read'], fin: ['report.read'], rep: ['report.read'], revrep: ['report.read'], close: ['period.lock', 'report.read'], yc: ['period.lock'],
+    setup: ['config.edit', 'users.manage'], users: ['users.manage'], audit: ['audit.read']
+  };
+  /* 0.53 (ADR-49, docs «خريطة النظام الجديد», phase 1): five sections; each menu line is a hub whose screens open as tabs under the
+     title. Every screen keeps its own address (#sreg, #fa…), so links, bookmarks and tests still land on it. [hub key, screens, label key] */
   const NAV = [
-    ['gOps', [['dash', ['read']], ['ana', ['report.read']], ['sales', ['sale.create']], ['mread', ['sale.create', 'read']], ['mpost', ['sale.create', 'read']], ['shift', ['shift.open', 'shift.approve']], ['day', ['report.read']], ['sreg', ['report.read']], ['mtr', ['report.read']]]],
-    ['gStock', [['inv', ['read']], ['stock', ['delivery.create', 'adjust.create', 'report.read']], ['pur', ['report.read']], ['cnt', ['report.read']], ['prc', ['read']]]],
-    ['gParties', [['cust', ['read']], ['col', ['report.read']], ['supp', ['supplier.manage', 'supplier.pay', 'report.read']], ['emp', ['payroll.manage', 'payroll.pay', 'report.read']]]],
-    ['gFinance', [['exp', ['expense.create']], ['vch', ['journal.read']], ['box', ['report.read']], ['bank', ['report.read']], ['stm', ['report.read']], ['acct', ['journal.read']], ['jbook', ['journal.read']], ['cur', ['report.read']], ['fa', ['report.read']], ['fin', ['report.read']], ['rep', ['report.read']], ['revrep', ['report.read']], ['close', ['period.lock', 'report.read']], ['yc', ['period.lock']]]],
-    ['gAdmin', [['setup', ['config.edit', 'users.manage']], ['users', ['users.manage']], ['audit', ['audit.read']]]]
+    ['gToday', [['dash', ['dash', 'ana'], 'hubDash'], ['today', ['shift', 'sales', 'mread', 'mpost', 'day', 'mtr'], 'hubToday']]],
+    ['gStock', [['inv', ['inv', 'prc'], 'hubTanks'], ['stock', ['stock', 'pur', 'cnt'], 'hubStock']]],
+    ['gParties', [['cust', ['cust', 'col'], 'hubCust'], ['supp', ['supp'], 'supp'], ['emp', ['emp'], 'emp']]],
+    ['gBooks', [['vch', ['vch', 'exp'], 'hubVch'], ['box', ['box', 'bank'], 'hubBox'], ['acct', ['acct', 'jbook', 'stm', 'fa'], 'hubAcct'], ['reports', ['fin', 'rep', 'sreg', 'revrep'], 'hubReports'], ['close', ['close', 'yc'], 'hubClose']]],
+    ['gAdmin', [['setup', ['setup', 'users', 'cur', 'audit'], 'hubSetup']]]
   ];
-  const allowedTabs = () => NAV.flatMap(([, items]) => items.filter(([k, ps]) => VIEWS[k] && cd(...ps)).map(([k]) => k));
+  const canOpen = (k) => !!VIEWS[k] && cd(...(SCREEN_PERMS[k] || ['read']));
+  const allowedTabs = () => NAV.flatMap(([, hubs]) => hubs.flatMap(([, ks]) => ks.filter(canOpen)));
+  /** The hub that holds a screen: [group, hubKey, its open screens, label]. */
+  const hubOf = (k) => { for (const [g, hubs] of NAV) for (const [hub, ks, lbl] of hubs) if (ks.includes(k)) return [g, hub, ks.filter(canOpen), lbl]; return null; };
   const closeMenu = () => { document.querySelector('.side')?.classList.remove('open'); document.querySelector('.scrim')?.classList.remove('open'); };
   /* 0.30: menu groups fold (remembered on this device); the group of the open screen always shows */
   let navShut; try { navShut = new Set(JSON.parse(localStorage.getItem('navShut') || '[]')); } catch { navShut = new Set(); }
   function navGroup(g, ks, link) {
     if (!ks.length) return null;
-    const open = !navShut.has(g) || ks.includes(S.tab);
+    const open = !navShut.has(g) || ks.some(([, kk]) => kk.includes(S.tab));
     const gi = h('div', { class: 'gi' + (open ? '' : ' shut'), id: 'gi-' + g }, h('div', null, ks.map(link)));
     const btn = h('button', { type: 'button', class: 'grp', 'aria-expanded': String(open), 'aria-controls': 'gi-' + g, onclick: () => {
       const shut = gi.classList.toggle('shut'); btn.setAttribute('aria-expanded', String(!shut)); if (shut) navShut.add(g); else navShut.delete(g);
@@ -452,11 +466,12 @@ window.FPFMT = (function () {
     const sideTop = document.querySelector('.side')?.scrollTop || 0;      // keep the menu where it was when a screen is opened
     const tabs = allowedTabs(); if (!tabs.includes(S.tab)) S.tab = tabs[0] || 'dash';
     if (location.hash !== '#' + S.tab) history.replaceState(null, '', '#' + S.tab);
-    const link = (k) => h('a', { href: '#' + k, 'aria-current': S.tab === k ? 'page' : null, onclick: closeMenu }, icon(k), h('span', null, T(k)));
+    const here = hubOf(S.tab);
+    const link = ([hub, ks, lbl]) => { const open = ks.filter(canOpen); return h('a', { href: '#' + open[0], 'aria-current': here && here[1] === hub ? 'page' : null, onclick: closeMenu }, icon(PATHS[hub] ? hub : open[0]), h('span', null, T(lbl))); };
     const side = h('aside', { class: 'side', 'aria-label': T('menu') },
       h('div', { class: 'brand' }, h('div', { class: 'name' }, (S.brand && S.brand.name) || (S.st && S.st.name) || 'FuelPro', h('small', null, (S.brand && S.brand.activity) || T('tagline2'))),
         S.brand && S.brand.logo ? h('img', { class: 'mark logo', src: S.brand.logo, alt: '' }) : h('div', { class: 'mark' }, icon('sales', 22))),
-      NAV.map(([g, items]) => navGroup(g, items.map(([k]) => k).filter(k => tabs.includes(k)), link)));
+      NAV.map(([g, hubs]) => navGroup(g, hubs.filter(([, ks]) => ks.some(canOpen)), link)));
     const scrim = h('div', { class: 'scrim', onclick: closeMenu });
     const openMenu = () => { side.classList.add('open'); scrim.classList.add('open'); };
     /* every table on the screen -> one .xlsx workbook, one sheet per table, named after its heading */
@@ -472,7 +487,7 @@ window.FPFMT = (function () {
       document.body.append(a2); a2.click(); setTimeout(() => { URL.revokeObjectURL(a2.href); a2.remove(); }, 1000); };
     const top = h('div', { class: 'top' },
       h('button', { class: 'iconbtn menubtn', 'aria-label': T('menu'), onclick: openMenu }, icon('menu')),
-      h('div', { class: 'ttl' }, (() => { const g = (NAV.find(([, items]) => items.some(([k]) => k === S.tab)) || [])[0]; return g ? h('nav', { class: 'crumbs', 'aria-label': T('crumbs') }, h('span', null, T(g)), h('span', { 'aria-hidden': 'true' }, ' / '), h('span', { 'aria-current': 'page' }, T(S.tab))) : null; })(),
+      h('div', { class: 'ttl' }, here ? h('nav', { class: 'crumbs', 'aria-label': T('crumbs') }, h('span', null, T(here[0])), h('span', { 'aria-hidden': 'true' }, ' / '), h('span', { 'aria-current': 'page' }, T(here[3]))) : null,
         h('h1', null, T(S.tab), h('span', { class: 'muted small' }, ' · ', S.st ? S.st.name : ''))),
       h('div', { class: 'tools' },
         S.stations.length > 1 && h('select', { id: 'stSel', class: 'compact', 'aria-label': T('station'), onchange: guard(async (e) => { S.sid = +e.target.value; await loadBase(); render(); }) }, S.stations.map(s => h('option', { value: s.id, selected: s.id === S.sid }, s.name))),
@@ -492,7 +507,9 @@ window.FPFMT = (function () {
     const skel = h('main', { class: 'skel', 'aria-busy': 'true' }, h('div', { class: 'sk h1' }), h('div', { class: 'row4' }, h('div', { class: 'sk' }), h('div', { class: 'sk' }), h('div', { class: 'sk' }), h('div', { class: 'sk' })), h('div', { class: 'sk big' }));
     countNow = !countedTabs.has(S.tab); countedTabs.add(S.tab);
     const view = (async () => { try { await VIEWS[S.tab](main); } catch (e) { toast(e.message); } })();   // the data loads while the page changes
-    await viewTransition(() => { root.replaceChildren(h('div', { class: 'layout' }, side, h('div', { class: 'content' }, top, skel)), scrim, bottom); side.scrollTop = sideTop; placeInk(side); });
+    /* the hub's screens as tabs under the title (links: each keeps its address); one screen = no bar */
+    const subnav = here && here[2].length > 1 ? h('nav', { class: 'subnav', 'aria-label': T(here[3]) }, here[2].map(k => h('a', { href: '#' + k, 'aria-current': S.tab === k ? 'page' : null }, T(k)))) : null;
+    await viewTransition(() => { root.replaceChildren(h('div', { class: 'layout' }, side, h('div', { class: 'content' }, top, subnav, skel)), scrim, bottom); side.scrollTop = sideTop; placeInk(side); });
     await view;
     if (!skel.isConnected) return;                        // another navigation replaced this screen meanwhile
     skel.replaceWith(main); fitTables(main); animateIn(main);   // columns fitted before the first paint: no jump (CLS 0)

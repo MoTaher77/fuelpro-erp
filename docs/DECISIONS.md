@@ -149,6 +149,16 @@ v2 is built beside v1; each module (sales & shifts → stock → parties → fin
 - **Vouchers print an «original» and a «copy» sheet** with four signatures and a stamp box; voided ones carry a black diagonal VOID stamp with the reason and the date. Conservative choice: two A4 sheets (the owner can print page 1 only); A5 / 80 mm voucher layouts are open (KI-29).
 - **Visual regression covers the design-system gallery, not live screens** (their dates and figures move daily); the baseline is tied to one Chromium build and skips elsewhere rather than failing on font anti-aliasing.
 
+### ADR-49 Stop copying the old system item by item; reorganise around one day cycle (2026-12-04, owner: «a world-class, logical, professional system, not the old one»)
+The M7 gap list (G-01…G-21) built correct features but left 35 menu lines and four ways to record a sale. The owner approved the plan in his doc «FuelPro — خريطة النظام الجديد»:
+- **Five sections:** Today, Stock, Parties, Accounting & reports, Admin, under an owner's dashboard.
+- **One day cycle:** open the shift → close it with meters, tank dips, cash and credit slips → automatic reconciliation → approve the day, which posts and locks it.
+- **The accounting core stays as it is.**
+- **Phases:** (1) the new menu; (2) one shift-close screen; (3) daily wet-stock reconciliation + day approval; (4) the owner's dashboard. Each phase is its own release.
+- **Phase 1 (0.53.0):** `NAV` in `public/app.js` is a list of hubs (`[hub, screens, label]`). The menu shows one line per hub. Its screens show as `nav.subnav` links under the title, and every screen keeps its own `#hash`. Permissions per screen are in `SCREEN_PERMS`. No view, route or data changed.
+- **Open questions for phase 2** are in the doc: who closes the shift, how often tanks are dipped, the loss tolerance, and who types the credit slips.
+- The pending M7 items (G-04, G-07, G-21) wait.
+
 ### ADR-48 Per-user permissions on top of the roles; past dates and below-cost selling as their own permissions (2026-12-02, owner: «complete G-18/G-19»)
 The old system granted 224 numbered permissions one by one. FuelPro keeps its seven roles (`PERMS` in `src/auth.js`) as the defaults and adds **one user's own grants and refusals** (table `user_perms`, v24), following the recommendation in `docs/M7-GAP-ANALYSIS.md`.
 - **Adjustable:** every permission a role can have except `read` (`auth.GRANTABLE`). Not adjustable: owner and administrator, who have `*`, so their own rows are cleared when someone becomes an administrator. Also not adjustable: `users.manage` and backups, which stay owner/admin-only, so a grant can never make a user manager of users. Only `users.manage` may change permissions, never one's own.

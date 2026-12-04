@@ -54,7 +54,7 @@ flowchart LR
 ## 3. Frontend (verified)
 - Single page, **no build step**. `public/index.html` loads, in order, `qr.js`, `i18n-erp.js`, `app.js`, `erp.js`, `books-ui.js`, `more-ui.js`; styles in `app.css`.
 - `app.js` owns the shell: `h()` DOM helper, dictionary `D` (`[ar,en,fr]`), prefs (language, unit L/gal, Hijri calendar, theme),
-  `api()` wrapper, `NAV` (groups gOps/gStock/gParties/gFinance/gAdmin), `render()`, `fitTables` (column auto-fit), `printNode`.
+  `api()` wrapper, `NAV` (5 sections gToday/gStock/gParties/gBooks/gAdmin → hubs `[hub, screens, label]`; a hub's screens show as `nav.subnav` tabs, ADR-49), `SCREEN_PERMS`, `render()`, `fitTables` (column auto-fit), `printNode`.
   Other files add screens to the shared `VIEWS` registry (`F.VIEWS.<key>`). Hash routing `#<key>`.
 - PWA: `manifest.webmanifest`, `sw.js` caches the shell only (cache name `fuelpro-shell-v44`); data always from the server.
 - Speed rules (0.26, [PERFORMANCE](PERFORMANCE.md)): numbers and dates through `FPFMT.nf / FPFMT.dt` (one cached `Intl` formatter per

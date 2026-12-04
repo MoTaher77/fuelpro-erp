@@ -318,6 +318,11 @@ select.compact{width:auto;min-height:40px;padding:4px 12px;max-width:46vw;backgr
 .cl-checks li.bad{border-color:var(--bad)}.cl-checks li.bad .mark{color:var(--bad)}
 .cl-checks li.warn .mark{color:var(--gold)}.cl-checks li.ok .mark{color:var(--ok)}
 .cl-checks li a{margin-inline-start:auto}
+.subnav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;background:var(--surface);border-bottom:1px solid var(--line);
+  padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}   /* 0.53: the screens of one menu line */
+.subnav a{flex:none;display:flex;align-items:center;min-height:44px;padding-inline:12px;font-size:var(--fs-15);color:var(--muted);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.subnav a:hover{color:var(--ink)}
+.subnav a[aria-current=page]{color:var(--accent);font-weight:700;border-bottom-color:var(--gold)}
 .tabs{position:relative;display:flex;gap:4px;overflow-x:auto;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);scrollbar-width:thin}   /* a thin bar shows there are more tabs */
 .tabs button{flex:none;font:inherit;font-size:var(--fs-13);border:0;background:none;color:var(--muted);padding:8px 16px;cursor:pointer;border-radius:12px}
 .tabs button:hover{color:var(--ink);background:var(--surface2)}

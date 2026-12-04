@@ -50,8 +50,15 @@ const openTab = async (page, k) => {
 test('every menu screen opens without a script error (desktop and phone width)', async () => {
   for (const viewport of [{ width: 1366, height: 800 }, { width: 390, height: 844 }]) {
     const { ctx, page, errors } = await signedIn(viewport);
-    const tabs = await page.$$eval('aside.side a[href^="#"]', (as) => as.map((a) => a.getAttribute('href').slice(1)).filter((k) => /^[a-z]+$/.test(k)));
-    assert.ok(tabs.length >= 20, 'menu has the screens: ' + tabs.join(','));
+    /* 0.53: the menu holds one line per section hub; the hub's other screens are its tabs (nav.subnav) — every one is reached */
+    const hrefs = (sel) => page.$$eval(sel, (as) => as.map((a) => a.getAttribute('href').slice(1)).filter((k) => /^[a-z]+$/.test(k)));
+    const tabs = [];
+    for (const hub of await hrefs('aside.side a[href^="#"]')) {
+      if (hub !== 'dash') await openTab(page, hub);
+      for (const k of [hub, ...await hrefs('nav.subnav a[href^="#"]')]) if (!tabs.includes(k)) tabs.push(k);
+    }
+    assert.ok(tabs.length >= 20, 'menu and its tabs have the screens: ' + tabs.join(','));
+    await openTab(page, 'dash');
     for (const k of tabs) { const before = errors.length; if (k !== 'dash') await openTab(page, k); await page.waitForTimeout(50); for (let i = before; i < errors.length; i++) errors[i] = `#${k} ${errors[i]}`;
       /* 0.31: no stray «null»/«undefined» text, no page-wide sideways scroll, every box has a label tied to it (or an aria-label) */
       const bad = await page.evaluate(() => { const out = []; const w = document.createTreeWalker(document.getElementById('main'), NodeFilter.SHOW_TEXT); let n;

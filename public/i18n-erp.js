@@ -1,7 +1,14 @@
 /* Translations for the shell and the ERP screens: [ar, en, fr]. Merged into the main dictionary by app.js. */
 window.FP_I18N = {
   gOps: ['التشغيل', 'Operations', 'Exploitation'], gStock: ['المخزون', 'Inventory', 'Stocks'], gParties: ['العملاء والموردون والموظفون', 'Customers, suppliers & staff', 'Clients, fournisseurs'],
-  gFinance: ['المالية والمحاسبة', 'Finance', 'Finance'], gAdmin: ['الإدارة', 'Administration', 'Administration'],
+  gFinance: ['المالية والمحاسبة', 'Finance', 'Finance'],
+  /* 0.53 menu (ADR-49): five sections, one line per hub */
+  gToday: ['اليوم', 'Today', 'Aujourd\'hui'], gBooks: ['المحاسبة والتقارير', 'Accounting & reports', 'Comptabilité et rapports'],
+  hubDash: ['لوحة المالك', 'Owner\'s dashboard', 'Tableau de bord'], hubToday: ['عمل اليوم', 'Today\'s work', 'Travail du jour'],
+  hubTanks: ['الخزانات والأسعار', 'Tanks & prices', 'Cuves et prix'], hubStock: ['التوريد والجرد', 'Deliveries & counts', 'Livraisons et inventaires'],
+  hubCust: ['العملاء والآجل', 'Customers & credit', 'Clients et crédit'], hubVch: ['السندات والمصروفات', 'Vouchers & expenses', 'Bons et dépenses'],
+  hubBox: ['الصناديق والبنوك', 'Cash boxes & banks', 'Caisses et banques'], hubAcct: ['القيود والدفاتر', 'Journals & ledgers', 'Écritures et livres'],
+  hubReports: ['التقارير', 'Reports', 'Rapports'], hubClose: ['الإقفال', 'Period close', 'Clôture'], hubSetup: ['الإعداد والمستخدمون', 'Setup & users', 'Configuration et utilisateurs'], gAdmin: ['الإدارة', 'Administration', 'Administration'],
   dash: ['الرئيسية', 'Dashboard', 'Tableau de bord'], sales: ['المبيعات', 'Sales', 'Ventes'], shift: ['الوردية والصندوق', 'Shift & cash', 'Poste et caisse'],
   inv: ['الخزانات والحركة', 'Tanks & movements', 'Cuves et mouvements'], stock: ['التوريد والجرد', 'Deliveries & counts', 'Livraisons et jaugeages'],
   cust: ['العملاء والآجل', 'Customers & credit', 'Clients et crédit'], supp: ['الموردون', 'Suppliers', 'Fournisseurs'],
