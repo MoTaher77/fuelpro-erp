@@ -243,8 +243,11 @@
       try { navigator.clipboard.writeText(msg.value).then(done, () => { msg.select(); document.execCommand && document.execCommand('copy'); done(); }); } catch { msg.select(); }
     } }, T('waCopy'));
     const share = navigator.share ? h('button', { class: 'btn ghost', type: 'button', onclick: () => navigator.share({ text: msg.value }).catch(() => {}) }, T('waShare')) : null;
+    /* automatic WhatsApp is set up (0.55): the station's own number sends Meta's approved template, nobody has to press Send */
+    const auto = S.waReady && meta && meta.send ? h('button', { class: 'btn gold-btn', type: 'button', onclick: guard(async () => {
+      const r = await api('POST', sp('/wa/send'), meta.send); m.remove(); toast(r.queued ? T('waQueued') : T('waSkipped') + (r.skipped[0] ? ' (' + T('wr.' + r.skipped[0]) + ')' : '')); }) }, waIcon(), ' ', T('waAuto')) : null;
     const m = modal(T('waTitle'), h('div', { class: 'stack', style: 'gap:12px' }, field(T('waPhone'), num), field(T('waMsg'), msg),
-      h('div', { class: 'row', style: 'margin-top:0' }, link, smsA, copy, share), h('p', { class: 'hint', style: 'margin:0' }, hint || T('waHint'))));
+      auto ? h('div', { class: 'row', style: 'margin-top:0' }, auto) : null, h('div', { class: 'row', style: 'margin-top:0' }, link, smsA, copy, share), h('p', { class: 'hint', style: 'margin:0' }, hint || T('waHint'))));
     const opened = (channel) => () => { if (rememberKey) { try { localStorage.setItem(rememberKey, waNumber(num.value).replace(/\D/g, '')); } catch { /* optional */ } } logMsg(meta, channel); setTimeout(() => m.remove(), 300); };
     link.addEventListener('click', opened('wa')); smsA.addEventListener('click', opened('sms'));
     return m;
@@ -264,7 +267,8 @@
   const sendMsg = guard(async (kind, id, extra) => {
     const m = await api('GET', sp(`/msg/compose?kind=${kind}&id=${id}&lang=${P.lang}` + (extra && extra.party_id ? '&party_id=' + extra.party_id : '')));
     if (!m.to) toast(T('noPhoneMsg'));
-    return waDialog(m.phone, m.text, T('msgHint'), null, { kind, party_type: m.party_type, party_id: m.party_id, ref_id: ['sale', 'receipt', 'supp_pay'].includes(kind) ? id : undefined });
+    return waDialog(m.phone, m.text, T('msgHint'), null, { kind, party_type: m.party_type, party_id: m.party_id, ref_id: ['sale', 'receipt', 'supp_pay'].includes(kind) ? id : undefined,
+      send: { kind, id, party_id: extra && extra.party_id, src: extra && extra.src } });
   });
   const curWord = () => { const c = S.st ? S.st.currency : ''; return P.lang === 'ar' ? ({ YER: 'ريال', SAR: 'ريال سعودي', USD: 'دولار', AED: 'درهم' })[c] || c : c; };
   F.waDialog = waDialog; F.waIcon = waIcon; F.smsIcon = smsIcon; F.sendMsg = sendMsg; F.logMsg = logMsg; F.curWord = curWord; F.waNumber = waNumber;
@@ -320,6 +324,10 @@
     const from = dateIn('psFrom', S.psFrom || todayIso().slice(0, 5) + '01-01'), to = dateIn('psTo', S.psTo || todayIso());
     const q = h('input', { id: 'psQ', type: 'search', placeholder: T('search'), value: S.psQ || '' }), out = h('div', { class: 'stack' });
     let r = null, shown = [], printing = false;
+    /* this customer / supplier does not want automatic messages (0.55): filled once the statement is loaded */
+    const optSlot = h('span');
+    const drawOpt = () => optSlot.replaceChildren(cfg.msg && S.waReady && r && r.partyType && cd(r.partyType === 'customer' ? 'customer.edit' : 'supplier.manage') ? h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: r.msgOff, onchange: guard(async (e) => {
+      await api('PUT', sp('/wa/optout'), { party_type: r.partyType, party_id: r.partyId, off: e.target.checked }); r.msgOff = e.target.checked; toast(T('saved')); }) }), ' ', T('waOptOut')) : '');
     const nature = (v) => !v ? '' : (cfg.debitNormal ? v > 0 : v < 0) ? T('natDr') : T('natCr');
     const dt = (d) => printing && d ? d.slice(0, 10).replace(/-/g, '/') : fdate(d);
     const natS = (v) => { const n = nature(v); return printing && n ? (n === T('natDr') ? T('natDrS') : T('natCrS')) : n; };
@@ -399,7 +407,7 @@
         h('button', { class: 'btn ghost sm', 'data-expand': '1', onclick: () => { showN = Infinity; draw(); } }, T('showAllN', { n: shown.length }))) : null;
       out.replaceChildren(h('div', { class: 'stmt-screen' }, infoBox(), summary(), tableFor(rest > 0 ? shown.slice(0, showN) : shown, false), more, r.truncated ? h('p', { class: 'hint' }, T('stmtTruncated')) : null));
     };
-    const run = guard(async () => { S.psFrom = from.value; S.psTo = to.value; showN = STEP; r = await cfg.load(from.value, to.value); r.from = r.from || from.value; r.to = r.to || to.value; draw(); title.lastChild.textContent = r.name; });
+    const run = guard(async () => { S.psFrom = from.value; S.psTo = to.value; showN = STEP; r = await cfg.load(from.value, to.value); r.from = r.from || from.value; r.to = r.to || to.value; draw(); drawOpt(); title.lastChild.textContent = r.name; });
     q.addEventListener('input', () => { S.psQ = q.value; if (r) draw(); });
     const doPrint = () => { if (!r) return; if (F.P2) return F.P2.statement(cfg, r, shown, nature); printDoc(`${cfg.title} - ${r.name} - ${r.from} - ${r.to}`, classicStatement(cfg, r, shown, nature)); };
     const exp = h('button', { class: 'btn ghost sm', onclick: () => r && csv(`statement-${r.name}-${r.from}_${r.to}.csv`, ['date', 'doc_no', 'description', 'debit', 'credit', 'balance'],
@@ -408,7 +416,9 @@
     main.append(sec(null, h('div', { class: 'row between' }, title, cfg.back ? h('button', { class: 'btn ghost', onclick: cfg.back }, '← ', cfg.backLabel) : null),
       cfg.picker || null,
       h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), field(T('search'), q), h('button', { class: 'btn', onclick: run }, T('run')),
-        h('button', { class: 'btn gold-btn', onclick: doPrint, title: T('pdfHint') }, '⎙ ', T('printPdf')), exp, cfg.whatsapp ? h('button', { class: 'btn wa-btn', onclick: () => sendPdf() }, waIcon(), ' ', T('waPdf')) : null, cfg.msg ? h('button', { class: 'btn wa-btn', onclick: () => sendMsg(cfg.msg.kind, cfg.msg.id) }, waIcon(), ' ', T('msgBalance')) : null), h('p', { class: 'hint' }, T('pdfHint'))), out);
+        h('button', { class: 'btn gold-btn', onclick: doPrint, title: T('pdfHint') }, '⎙ ', T('printPdf')), exp, cfg.whatsapp ? h('button', { class: 'btn wa-btn', onclick: () => sendPdf() }, waIcon(), ' ', T('waPdf')) : null, cfg.msg ? h('button', { class: 'btn wa-btn', onclick: () => sendMsg(cfg.msg.kind, cfg.msg.id) }, waIcon(), ' ', T('msgBalance')) : null,
+        /* this customer / supplier does not want automatic messages (0.55) */
+        optSlot), h('p', { class: 'hint' }, T('pdfHint'))), out);
     await run();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return true;
@@ -467,7 +477,7 @@
       : e.kind === 'journal' ? T('src.' + e.source) + (e.ref_no ? ' ' + e.ref_no : '') + (e.note ? ' — ' + F.memoText(e.note) : '')
       : (cust ? T('payRow') : T('payOut') + ' · ' + T(e.method === 'bank' ? 'mBank' : 'mCash')) + (e.note ? ' — ' + e.note : '');
     const r = await api('GET', sp(`/${cust ? 'customers' : 'suppliers'}/${id}/statement?from=${from}&to=${to}`)); const p = r.customer || r.supplier;
-    return { name: p.name, ref: p.ref || '#' + p.id, phone: p.phone || '', opening: r.opening, total_debit: r.total_debit, total_credit: r.total_credit, balance: r.balance, from: r.from, to: r.to,
+    return { name: p.name, ref: p.ref || '#' + p.id, phone: p.phone || '', partyType: type, partyId: p.id, msgOff: !!p.msg_off, opening: r.opening, total_debit: r.total_debit, total_credit: r.total_credit, balance: r.balance, from: r.from, to: r.to,
       rows: r.entries.map(e => ({ date: e.date, ref: e.ref_no || '', docRef: e.doc_ref || '', kind: e.doc_type || T('mt.' + (e.kind === 'journal' ? e.source : e.kind)), desc: desc(e), debit: e.debit, credit: e.credit, balance: e.balance, voided: e.voided,
         action: withActions && e.kind === 'payment' && !e.voided && cd(cust ? 'payment.void' : 'supplier.pay') ? F.voidBtn(() => `/${cust ? 'payments' : 'supplier-payments'}/${e.id}/void`) : null })) };
   }

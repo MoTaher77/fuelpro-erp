@@ -196,7 +196,11 @@
       });
       const n = list.filter(c => F.waNumber(c.phone)).length;
       document.querySelectorAll('.modal').forEach(x => x.remove());
-      modal(T('waQueue'), h('div', { class: 'stack', style: 'gap:10px' }, h('p', { class: 'hint', style: 'margin:0' }, T('waQueueHint', { n, m: list.length })), h('div', { class: 'qlist' }, items.length ? items : h('p', { class: 'muted' }, T('noData')))));
+      const autoAll = S.waReady && n ? h('div', { class: 'row', style: 'margin:0' }, h('button', { class: 'btn gold-btn', type: 'button', onclick: guard(async () => {
+        if (!confirm(T('waAutoAllQ', { n }))) return;
+        const r = await api('POST', sp('/wa/send'), { kind: 'remind', ids: list.filter(c => F.waNumber(c.phone)).map(c => c.id) });
+        document.querySelectorAll('.modal').forEach(x => x.remove()); toast(T('waAutoAllDone', { n: r.queued })); }) }, F.waIcon(), ' ', T('waAutoAll', { n }))) : null;
+      modal(T('waQueue'), h('div', { class: 'stack', style: 'gap:10px' }, h('p', { class: 'hint', style: 'margin:0' }, T('waQueueHint', { n, m: list.length })), autoAll, h('div', { class: 'qlist' }, items.length ? items : h('p', { class: 'muted' }, T('noData')))));
     });
     const colPdf = () => {
       if (!r || !F.reportPdf) return; const list = rows().filter(c => c.balance > 0).sort((a, b) => b.balance - a.balance), asOf = String(r.as_of).split('-').reverse().join('-');
@@ -288,6 +292,7 @@
     const sample = { name: T('customer') + ' 1', date: slash(todayIso()).split('/').reverse().join('/'), fuel: (S.fuels && S.fuels[0] && S.fuels[0].name) || 'Diesel', qty: '20', price: '500', amount: '10,000 ' + cur,
       paper_no: '1234', balance: '25,000 ' + cur, doc_no: '58', last_pay_date: '01/11/2026', last_pay_amount: '— 5,000 ' + cur, station: b.name || (S.st && S.st.name) || 'FuelPro', phones: b.phones || '' };
     const tpls = await api('GET', '/api/msg/templates?lang=' + F.P.lang);
+    if (edit) main.append(await waSection());
     const card = (t) => {
       const ta = h('textarea', { rows: 9, dir: 'auto', 'aria-label': T('mk.' + t.key), readonly: edit ? null : true }); ta.value = t.body;
       const pv = h('pre', { class: 'msg-pv', dir: 'auto' }), state = h('span', { class: 'pill ' + (t.custom ? 'credit' : '') }, T(t.custom ? 'msgCustom' : 'msgDefault'));
@@ -307,9 +312,61 @@
       out.replaceChildren(rows.length ? grid([[F.T('time')], [T('msgKind')], [T('party')], [T('msgChannel')], [T('user')]],
         rows.map(r => [F.fdt(r.at), T('mk.' + r.kind), r.party_name || '—', T('mch.' + r.channel), r.user_name || '']), null, false) : h('p', { class: 'muted' }, T('msgsNone')));
     });
+    main.append(await outboxSection());
     main.append(sec(T('msgLog'), h('p', { class: 'hint' }, T('msgLogHint')), h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), h('button', { class: 'btn', onclick: run }, T('run'))), out));
     await run();
   };
+
+  /* «واتساب التلقائي»: the station's own WhatsApp Business number through Meta's Cloud API (0.55, ADR-51) */
+  async function waSection() {
+    const w = await api('GET', '/api/wa/settings'), own = ['owner', 'admin'].includes(S.user && S.user.role);
+    const en = h('input', { type: 'checkbox', id: 'waEn', checked: w.enabled }), pid = h('input', { id: 'waPid', dir: 'ltr', inputmode: 'numeric', value: w.phone_id, placeholder: '1579840561884352' });
+    const tok = h('input', { id: 'waTok', type: 'password', dir: 'ltr', autocomplete: 'off', placeholder: w.token_set ? T('waTokSet') : 'EAAG…' });
+    const kinds = Object.fromEntries(w.auto_kinds.map(k => [k, h('input', { type: 'checkbox', checked: !!w.kinds[k] })]));
+    const owner = h('input', { id: 'waOwner', type: 'tel', dir: 'ltr', value: w.owner_phone, placeholder: '7XXXXXXXX' });
+    const hour = F.sel('waHour', [['', '—'], ...Array.from({ length: 24 }, (_, i) => [String(i), String(i).padStart(2, '0') + ':00'])], w.day_hour == null ? '' : String(w.day_hour));
+    const tpl = Object.fromEntries(Object.entries(w.templates).map(([k, t]) => [k, h('input', { dir: 'ltr', value: t.name, 'aria-label': T('mk.' + k) })]));
+    const lang = h('input', { id: 'waLang', dir: 'ltr', value: w.lang, style: 'max-width:8em' });
+    const state = () => h('span', { class: 'pill ' + (w.enabled && w.token_set && w.phone_id ? 'cash' : '') }, T(w.enabled && w.token_set && w.phone_id ? 'waOn' : 'waOffState'));
+    const head = h('div', { class: 'row between' }, h('h3', null, T('waAutoTitle')), state());
+    const save = guard(async () => {
+      const b = { enabled: en.checked, phone_id: pid.value.trim(), kinds: Object.fromEntries(Object.entries(kinds).map(([k, c]) => [k, c.checked])), owner_phone: owner.value.trim(), day_hour: hour.value === '' ? null : +hour.value,
+        lang: lang.value.trim() || 'ar', templates: Object.fromEntries(Object.entries(tpl).map(([k, i]) => [k, i.value.trim()]).filter(([, v]) => v)) };
+      if (tok.value.trim()) b.token = tok.value.trim();
+      Object.assign(w, await api('PUT', '/api/wa/settings', b)); tok.value = ''; tok.placeholder = w.token_set ? T('waTokSet') : 'EAAG…';
+      S.waReady = !!(w.enabled && w.token_set && w.phone_id); head.lastChild.replaceWith(state()); toast(T('saved'));
+    });
+    const tTo = h('input', { type: 'tel', dir: 'ltr', placeholder: '7XXXXXXXX', 'aria-label': T('waTestTo') }), tOut = h('p', { class: 'hint', style: 'margin:0' });
+    const testBtn = h('button', { class: 'btn ghost', type: 'button', onclick: guard(async () => {
+      const r = await api('POST', '/api/wa/test', { to: tTo.value.trim() }); tOut.textContent = r.ok ? T('waTestOk', { to: r.to }) : T('waTestBad') + ' ' + (r.error || ''); tOut.className = 'hint ' + (r.ok ? 'good' : 'bad'); }) }, F.waIcon(), ' ', T('waTest'));
+    const kindRow = h('div', { class: 'msg-vars' }, w.auto_kinds.map(k => h('label', { class: 'chk' }, kinds[k], ' ', T('mk.' + (k === 'owner_day' ? 'owner_day' : k)))));
+    const dis = !own; for (const el of [en, pid, tok, owner, hour, lang, ...Object.values(kinds), ...Object.values(tpl)]) el.disabled = dis;
+    return sec(null, head, h('p', { class: 'hint' }, T('waAutoHelp')),
+      !w.sealed ? h('p', { class: 'note warn' }, T('waNotSealed')) : null,
+      w.token_from_env ? h('p', { class: 'hint' }, T('waTokEnv')) : null,
+      h('div', { class: 'grid' }, h('label', { class: 'chk' }, en, ' ', T('waEnable')), F.field(T('waPhoneId'), pid), F.field(T('waToken'), tok), F.field(T('waLangCode'), lang)),
+      h('p', { class: 'muted small', style: 'margin:0' }, T('waKinds')), kindRow,
+      h('div', { class: 'grid' }, F.field(T('waOwnerPhone'), owner), F.field(T('waDayHour'), hour)),
+      h('details', null, h('summary', null, T('waTplNames')), h('p', { class: 'hint' }, T('waTplHelp')), h('div', { class: 'grid' }, Object.entries(tpl).map(([k, i]) => F.field(T('mk.' + k) + ' (' + w.templates[k].vars.length + ')', i)))),
+      own ? h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: save }, T('save'))) : h('p', { class: 'hint' }, T('waOwnerOnly')),
+      own ? h('div', { class: 'row' }, tTo, testBtn) : null, tOut);
+  }
+  /* what the sender did: queued, sent, failed (with Meta's reason), cancelled (no phone / opted out) */
+  async function outboxSection() {
+    if (!F.cd('report.read')) return '';
+    const st = F.sel('obSt', [['', T('all')], ['queued', T('ws.queued')], ['sent', T('ws.sent')], ['failed', T('ws.failed')], ['cancelled', T('ws.cancelled')]], S.obSt || ''), out = h('div');
+    const run = guard(async () => { S.obSt = st.value;
+      const rows = await api('GET', sp('/wa/outbox' + (st.value ? '?status=' + st.value : '')));
+      out.replaceChildren(rows.length ? grid([[T('time')], [T('msgKind')], [T('party')], [T('phone')], [T('status')], [T('note')], ['']],
+        rows.map(r => [F.fdt(r.created_at), T('mk.' + r.kind), r.party_name || '—', h('span', { class: 'ltr-num' }, r.to_number), h('span', { class: 'pill ' + ({ sent: 'cash', failed: 'credit' })[r.status] || '' }, T('ws.' + r.status)),
+          r.last_error ? (D_WR[r.last_error] ? T('wr.' + r.last_error) : h('span', { class: 'small ltr' }, r.last_error)) : (r.tries > 1 ? T('waTries', { n: r.tries }) : ''),
+          r.status === 'failed' && F.cd('config.edit') && r.to_number !== '-' ? h('button', { class: 'btn ghost sm', onclick: guard(async () => { await api('POST', sp(`/wa/outbox/${r.id}/retry`)); toast(T('waQueued')); run(); }) }, T('waRetry')) : '']), null, false)
+        : h('p', { class: 'muted' }, T('waOutboxNone')));
+    });
+    st.onchange = run; await run();
+    return sec(T('waOutbox'), h('p', { class: 'hint' }, T('waOutboxHint')), h('div', { class: 'row' }, F.field(T('status'), st), h('button', { class: 'btn ghost', onclick: run }, T('run'))), out);
+  }
+  const D_WR = { NO_PHONE: 1, OPTED_OUT: 1, WA_OFF: 1 };
 
   function confirmBox(msg, onYes) {
     const m = modal(T('yc'), h('div', { class: 'stack' }, h('p', null, msg), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => { m.remove(); onYes(); } }, T('confirmYes')), h('button', { class: 'btn ghost', onclick: () => m.remove() }, T('cancel2')))));

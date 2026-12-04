@@ -18,6 +18,7 @@ Start with [`../CLAUDE.md`](../CLAUDE.md). Read **only** what the task needs.
 | [PROJECT-STRUCTURE.md](PROJECT-STRUCTURE.md) | look for which file does what |
 | [MODULES.md](MODULES.md) | work on a feature area (screen ↔ API ↔ tables ↔ tests) |
 | [API-REFERENCE.md](API-REFERENCE.md) | add/call an endpoint |
+| [WHATSAPP.md](WHATSAPP.md) | set up automatic WhatsApp (Meta Cloud API): templates, token, outbox (ADR-51) |
 | [DATABASE-SCHEMA.md](DATABASE-SCHEMA.md) · [generated columns](DATABASE-SCHEMA.generated.md) | touch tables or migrations |
 | [ACCOUNTING-RULES.md](ACCOUNTING-RULES.md) | touch money, stock, journals, periods |
 | [SECURITY.md](SECURITY.md) | touch roles, auth, scoping, secrets |

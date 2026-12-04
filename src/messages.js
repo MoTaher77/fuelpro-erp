@@ -157,7 +157,8 @@ function lastPay(db, cid) {
 function compose(db, user, sid, q) {
   const st = station(db, user, sid); const lang = langOf(q); const kind = V.oneOf(q.kind, 'kind', KINDS);
   const base = brandOf(db, user), today = tzToday(st.timezone), body = template(db, user.org_id, kind, lang);
-  const make = (ptype, p, vars) => ({ kind, party_type: ptype, party_id: p.id, name: p.name, phone: p.phone || '', to: intlNumber(p.phone, st.currency), text: fill(body, { ...base, name: p.name, ...vars }) });
+  /* vars are kept for the automatic sender (src/wa.js), which fills Meta's approved template with them */
+  const make = (ptype, p, vars) => { const all = { ...base, name: p.name, ...vars }; return { kind, party_type: ptype, party_id: p.id, name: p.name, phone: p.phone || '', to: intlNumber(p.phone, st.currency), text: fill(body, all), vars: all }; };
 
   if (kind === 'sale') {
     need(user, 'read');
@@ -168,6 +169,17 @@ function compose(db, user, sid, q) {
     const c = party(db, 'customer', s.customer_id, sid);
     return make('customer', c, { date: dmy(s.business_date), fuel: s.fuel, qty: qtyText(s.quantity_ml), price: priceText(st, s.price_e4), amount: money(st, lang, s.gross),
       paper_no: s.paper_no || '', balance: balanceText(st, lang, customerBalance(db, c.id), 'customer') });
+  }
+  /* a collection typed on the customer screen (payments) or a supplier payment (supplier_payments): src=payment */
+  if ((kind === 'receipt' || kind === 'supp_pay') && q.src === 'payment') {
+    const cust = kind === 'receipt';
+    if (cust) need(user, 'read'); else if (!canSupp(user)) throw forbidden();
+    const row = db.prepare(`SELECT * FROM ${cust ? 'payments' : 'supplier_payments'} WHERE id=? AND station_id=?`).get(V.int(Number(q.id), 'id', { min: 1 }), sid);
+    if (!row) throw notFound('Payment');
+    if (row.voided_at) throw conflict('VOIDED', 'This payment is voided');
+    const ptype = cust ? 'customer' : 'supplier', p = party(db, ptype, cust ? row.customer_id : row.supplier_id, sid);
+    const bal = cust ? customerBalance(db, p.id) : require('./ops').supplierBalance(db, p.id);
+    return make(ptype, p, { date: dmy(row.business_date), amount: money(st, lang, row.amount), doc_no: String(row.id), balance: balanceText(st, lang, bal, ptype) });
   }
   if (kind === 'receipt' || kind === 'supp_pay') {
     need(user, 'journal.read');
@@ -219,4 +231,4 @@ function listLog(db, user, sid, q) {
     FROM msg_log m LEFT JOIN users u ON u.id=m.user_id WHERE m.station_id=? AND m.at>=? AND m.at<? ORDER BY m.id DESC LIMIT 500`).all(sid, from, S.addDays(to, 1));
 }
 
-module.exports = { DEFAULTS, KINDS, fill, amountText, intlNumber, listTemplates, setTemplate, compose, logSent, listLog };
+module.exports = { DEFAULTS, KINDS, fill, amountText, money, intlNumber, party, brandOf, listTemplates, setTemplate, compose, logSent, listLog };

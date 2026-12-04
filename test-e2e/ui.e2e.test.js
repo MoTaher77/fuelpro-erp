@@ -431,7 +431,7 @@ test('batch statements (G-08): the customers shown print as one document, one st
 
 test('messages (0.54): the templates screen previews an edit; a reminder opens with WhatsApp and SMS ready, and opening it is logged', async () => {
   const { ctx, page, errors } = await signedIn();
-  await openTab(page, 'msgs'); await page.waitForSelector('main#main .msg-card textarea');
+  await openTab(page, 'msgs'); await page.waitForSelector('main#main .msg-card textarea'); await page.waitForSelector('main#main #waPid');   // 0.55: the automatic WhatsApp settings (owner)
   const ta = page.locator('main#main .msg-card textarea').first();
   await ta.fill('Test {name}'); await page.waitForFunction(() => /^Test /.test(document.querySelector('main#main .msg-pv').textContent));
   await openTab(page, 'col'); await page.waitForSelector('main#main table');

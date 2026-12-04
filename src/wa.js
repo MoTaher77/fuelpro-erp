@@ -1,0 +1,238 @@
+'use strict';
+/* «الإرسال التلقائي» — WhatsApp through Meta's Cloud API (0.55.0, ADR-51).
+   A business-started WhatsApp message must be one of the org's templates approved by Meta, so every automatic message is
+   a template (fp_credit_sale, fp_receipt, …) filled with the values compose() reads from the books.
+   Flow: a credit sale / collection / payment is saved → queue() writes a row in wa_outbox (after the document's own
+   transaction, never inside it, and a failure here never fails the document) → the sender sends due rows, retries a
+   failure up to 5 times (1, 2, 4, 8 minutes apart) and records the result. The token is sealed with APP_SECRET and never
+   returned by the API. Nothing here writes to the books. */
+const S = require('./services');
+const auth = require('./auth');
+const V = require('./validate');
+const MS = require('./messages');
+const { seal, unseal } = require('./totp');
+const { forbidden, conflict, notFound, bad } = require('./errors');
+const { need, station, tzToday } = S;
+
+const API = () => `https://graph.facebook.com/${process.env.WA_API_VERSION || 'v23.0'}`;
+const AUTO_KINDS = ['sale', 'receipt', 'supp_pay', 'owner_day'];
+const MANUAL_KINDS = ['sale', 'receipt', 'supp_pay', 'balance', 'remind', 'supp_balance'];
+/* the template each kind uses, and which compose() values go in {{1}}, {{2}}, … (the texts are in docs/WHATSAPP.md) */
+const TEMPLATES = {
+  sale: ['fp_credit_sale', ['name', 'date', 'qty', 'fuel', 'amount', 'balance']],
+  receipt: ['fp_receipt', ['name', 'amount', 'date', 'doc_no', 'balance']],
+  supp_pay: ['fp_supp_pay', ['name', 'amount', 'date', 'doc_no', 'balance']],
+  balance: ['fp_balance', ['name', 'date', 'balance']],
+  supp_balance: ['fp_balance', ['name', 'date', 'balance']],
+  remind: ['fp_remind', ['name', 'balance']],
+  owner_day: ['fp_owner_day', ['date', 'sales', 'cash', 'credit', 'expenses']]
+};
+const MAX_TRIES = 5;
+
+const json = (s, d) => { try { return s ? JSON.parse(s) : d; } catch { return d; } };
+function row(db, orgId) { return db.prepare('SELECT * FROM wa_settings WHERE org_id=?').get(orgId) || null; }
+/* the org's settings as the sender needs them; WA_TOKEN / WA_PHONE_ID in the environment win (one-org servers) */
+function config(db, orgId) {
+  const r = row(db, orgId); if (!r) return null;
+  let token = process.env.WA_TOKEN || null;
+  if (!token && r.token) { try { token = unseal(r.token).toString('utf8'); } catch { token = null; } }
+  return { enabled: !!r.enabled, phoneId: process.env.WA_PHONE_ID || r.phone_id, token, lang: r.lang || 'ar', kinds: json(r.kinds, {}), templates: json(r.templates, {}), ownerPhone: r.owner_phone, dayHour: r.day_hour };
+}
+/* the language of the words inside the values (currency, «عليكم»): ar | en | fr from Meta's code (ar, en_US, fr) */
+const wl = (c) => { const l = String((c && c.lang) || 'ar').slice(0, 2); return ['ar', 'en', 'fr'].includes(l) ? l : 'ar'; };
+const ready = (c) => !!(c && c.enabled && c.phoneId && c.token);
+const ownerOnly = (user) => { if (!auth.ORG_WIDE.has(user.role)) throw forbidden(); };
+
+function getSettings(db, user) {
+  need(user, 'config.edit');
+  const r = row(db, user.org_id) || {}, c = config(db, user.org_id);
+  const tpl = json(r.templates, {});
+  return { enabled: !!r.enabled, phone_id: r.phone_id || '', token_set: !!(c && c.token), token_from_env: !!process.env.WA_TOKEN, sealed: !!process.env.APP_SECRET,
+    lang: r.lang || 'ar', kinds: json(r.kinds, {}), owner_phone: r.owner_phone || '', day_hour: r.day_hour ?? null,
+    templates: Object.fromEntries(Object.entries(TEMPLATES).map(([k, [name, vars]]) => [k, { name: tpl[k] || name, default: name, vars }])), auto_kinds: AUTO_KINDS };
+}
+function setSettings(db, user, b) {
+  need(user, 'config.edit'); ownerOnly(user); V.obj(b, 'body');
+  const cur = row(db, user.org_id) || {};
+  const phoneId = b.phone_id === undefined ? (cur.phone_id ?? null) : (V.str(b.phone_id, 'phone_id', { max: 40, optional: true }) || null);
+  if (phoneId && !/^\d{5,30}$/.test(phoneId)) throw bad('VALIDATION', 'phone_id must be the digits of the Phone Number ID');
+  let token = cur.token || null;
+  if (b.token !== undefined) { const t = V.str(b.token, 'token', { max: 1000, optional: true }) || ''; token = t.trim() ? seal(Buffer.from(t.trim(), 'utf8')) : null; }
+  const lang = b.lang === undefined ? (cur.lang || 'ar') : V.str(b.lang, 'lang', { max: 10 });
+  const kinds = b.kinds === undefined ? json(cur.kinds, {}) : Object.fromEntries(AUTO_KINDS.map(k => [k, !!(b.kinds && b.kinds[k])]));
+  const templates = b.templates === undefined ? json(cur.templates, {}) : Object.fromEntries(Object.keys(TEMPLATES).filter(k => b.templates[k]).map(k => {
+    const n = V.str(b.templates[k], 'templates.' + k, { max: 60 }); if (!/^[a-z0-9_]+$/.test(n)) throw bad('VALIDATION', 'A template name is lowercase letters, digits and _'); return [k, n]; }));
+  const owner = b.owner_phone === undefined ? (cur.owner_phone ?? null) : (V.str(b.owner_phone, 'owner_phone', { max: 40, optional: true }) || null);
+  const hour = b.day_hour === undefined ? (cur.day_hour ?? null) : (b.day_hour === null || b.day_hour === '' ? null : V.int(Number(b.day_hour), 'day_hour', { min: 0, max: 23 }));
+  const enabled = b.enabled === undefined ? (cur.enabled || 0) : (V.bool(b.enabled) ? 1 : 0);
+  db.prepare(`INSERT INTO wa_settings(org_id,enabled,phone_id,token,lang,kinds,templates,owner_phone,day_hour,updated_by) VALUES(?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(org_id) DO UPDATE SET enabled=excluded.enabled, phone_id=excluded.phone_id, token=excluded.token, lang=excluded.lang, kinds=excluded.kinds,
+      templates=excluded.templates, owner_phone=excluded.owner_phone, day_hour=excluded.day_hour, updated_by=excluded.updated_by, updated_at=datetime('now')`)
+    .run(user.org_id, enabled, phoneId, token, lang, JSON.stringify(kinds), JSON.stringify(templates), owner, hour, user.id);
+  /* the audit says what changed, never the token */
+  S.audit(db, user, null, 'wa.settings', 'wa_settings', null, { fields: Object.keys(b).map(k => (k === 'token' ? 'token(changed)' : k)) });
+  return getSettings(db, user);
+}
+
+/* a template parameter: one line, no tabs, no runs of spaces, never empty (Meta refuses those) */
+const param = (v) => { const t = String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').replace(/ {4,}/g, '   ').trim(); return t || '-'; };
+function payload(to, template, lang, params) {
+  return { messaging_product: 'whatsapp', to, type: 'template', template: { name: template, language: { code: lang },
+    ...(params.length ? { components: [{ type: 'body', parameters: params.map(t => ({ type: 'text', text: t })) }] } : {}) } };
+}
+/** one HTTPS call to Meta; resolves { ok, id } or { ok:false, error, retry } — retry=false for errors a retry cannot fix */
+async function post(cfg, body, fetchImpl) {
+  const f = fetchImpl || globalThis.fetch;
+  if (typeof f !== 'function') return { ok: false, error: 'NO_NETWORK', retry: false };
+  try {
+    const res = await f(`${API()}/${cfg.phoneId}/messages`, { method: 'POST', headers: { Authorization: 'Bearer ' + cfg.token, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined });
+    const j = await res.json().catch(() => ({}));
+    if (res.ok && j.messages && j.messages[0]) return { ok: true, id: j.messages[0].id };
+    const e = j.error || {};
+    const msg = [e.code, e.error_subcode, e.message || res.statusText].filter(Boolean).join(' ').slice(0, 300);
+    /* 401/403 (token), 400 (template / number) will not get better by waiting; 429 and 5xx may */
+    return { ok: false, error: msg || String(res.status), retry: res.status === 429 || res.status >= 500 };
+  } catch (err) { return { ok: false, error: String(err && err.message || err).slice(0, 300), retry: true }; }
+}
+
+/** put one message in the outbox (the values come from compose(), so the books decide what is said) */
+function enqueue(db, user, sid, kind, m, extra = {}) {
+  const cfg = config(db, user.org_id), [defName, vars] = TEMPLATES[kind];
+  const template = (cfg && cfg.templates[kind]) || defName, lang = (cfg && cfg.lang) || 'ar';
+  const params = vars.map(v => param(m.vars[v]));
+  const off = m.party_type ? db.prepare(`SELECT msg_off FROM ${m.party_type === 'customer' ? 'customers' : 'suppliers'} WHERE id=?`).get(m.party_id) : null;
+  const skip = !m.to ? 'NO_PHONE' : off && off.msg_off ? 'OPTED_OUT' : null;
+  const r = db.prepare(`INSERT INTO wa_outbox(org_id,station_id,kind,party_type,party_id,ref_id,ref_date,to_number,template,lang,params,status,last_error,user_id)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(user.org_id, sid, kind, m.party_type || null, m.party_id || null, extra.ref_id || null, extra.ref_date || null,
+    m.to || '-', template, lang, JSON.stringify(params), skip ? 'cancelled' : 'queued', skip, user.id || null);
+  return { id: Number(r.lastInsertRowid), status: skip ? 'cancelled' : 'queued', reason: skip };
+}
+
+/**
+ * After a document is saved: queue the customer's / supplier's message when automatic sending is on for that kind.
+ * doc: 'sale' | 'voucher' | 'payment' | 'supplier_payment'. Never throws (the document is already saved).
+ */
+function afterDoc(db, user, sid, doc, id) {
+  try {
+    const cfg = config(db, user.org_id); if (!ready(cfg)) return [];
+    const out = [];
+    if (doc === 'sale') {
+      const s = db.prepare('SELECT pay_type, customer_id FROM sales WHERE id=? AND station_id=?').get(id, sid);
+      if (cfg.kinds.sale && s && s.pay_type === 'credit' && s.customer_id) out.push(enqueue(db, user, sid, 'sale', MS.compose(db, user, sid, { kind: 'sale', id, lang: wl(cfg) }), { ref_id: id }));
+    } else if (doc === 'voucher') {
+      const v = db.prepare('SELECT kind FROM vouchers WHERE id=? AND station_id=?').get(id, sid); if (!v) return [];
+      const kind = v.kind === 'receipt' ? 'receipt' : 'supp_pay'; if (!cfg.kinds[kind]) return [];
+      const parties = db.prepare('SELECT DISTINCT party_id FROM voucher_lines WHERE voucher_id=? AND party_type=?').all(id, kind === 'receipt' ? 'customer' : 'supplier');
+      for (const p of parties) out.push(enqueue(db, user, sid, kind, MS.compose(db, user, sid, { kind, id, party_id: p.party_id, lang: wl(cfg) }), { ref_id: id }));
+    } else if (doc === 'payment' || doc === 'supplier_payment') {
+      const kind = doc === 'payment' ? 'receipt' : 'supp_pay'; if (!cfg.kinds[kind]) return [];
+      out.push(enqueue(db, user, sid, kind, MS.compose(db, user, sid, { kind, id, src: 'payment', lang: wl(cfg) }), { ref_id: id }));
+    }
+    if (out.length && wake) wake();
+    return out;
+  } catch (e) { console.warn('[wa] could not queue a message:', e && e.message); return []; }
+}
+
+/** «أرسل عبر النظام» from a message dialog: the same compose(), queued now whatever the kind switches say */
+function sendNow(db, user, sid, b) {
+  station(db, user, sid); V.obj(b, 'body');
+  const cfg = config(db, user.org_id); if (!ready(cfg)) throw conflict('WA_OFF', 'Automatic WhatsApp is not set up');
+  const kind = V.oneOf(b.kind, 'kind', MANUAL_KINDS);
+  if (['balance', 'remind', 'supp_balance'].includes(kind)) need(user, 'report.read');   // statements and reminders cost money per message: not for every cashier
+  const q = { kind, id: b.id, party_id: b.party_id, src: b.src, ids: Array.isArray(b.ids) ? b.ids.join(',') : undefined, lang: wl(cfg) };
+  const ms = [].concat(MS.compose(db, user, sid, q));   // compose checks the permission for that kind
+  const res = ms.map(m => enqueue(db, user, sid, kind, m, { ref_id: ['sale', 'receipt', 'supp_pay'].includes(kind) ? Number(b.id) : null }));
+  if (wake) wake();
+  return { queued: res.filter(r => r.status === 'queued').length, skipped: res.filter(r => r.status !== 'queued').map(r => r.reason), ids: res.map(r => r.id) };
+}
+
+/* a test message: Meta's own «hello_world» template (every account has it) to the number typed, sent at once */
+async function test(db, user, b, fetchImpl) {
+  need(user, 'config.edit'); ownerOnly(user);
+  const cfg = config(db, user.org_id); if (!cfg || !cfg.phoneId || !cfg.token) throw conflict('WA_OFF', 'Type the Phone Number ID and the token first');
+  const st = db.prepare('SELECT currency FROM stations WHERE org_id=? ORDER BY id LIMIT 1').get(user.org_id) || {};
+  const to = MS.intlNumber(V.str(b && b.to, 'to', { max: 40 }), st.currency);
+  const r = await post(cfg, payload(to, (b && b.template) || 'hello_world', (b && b.lang) || 'en_US', []), fetchImpl);
+  S.audit(db, user, null, 'wa.test', 'wa_settings', null, { ok: r.ok });
+  return { ok: r.ok, to, id: r.id || null, error: r.error || null };
+}
+
+function listOutbox(db, user, sid, q) {
+  need(user, 'report.read'); const st = station(db, user, sid);
+  const to = V.date(q.to, 'to', { optional: true }) || tzToday(st.timezone), from = V.date(q.from, 'from', { optional: true }) || S.addDays(to, -30);
+  const status = q.status ? V.oneOf(q.status, 'status', ['queued', 'sent', 'failed', 'cancelled']) : null;
+  return db.prepare(`SELECT o.id, o.kind, o.party_type, o.party_id, o.ref_id, o.ref_date, o.to_number, o.template, o.status, o.tries, o.last_error, o.created_at, o.sent_at, u.name user_name,
+      CASE o.party_type WHEN 'customer' THEN (SELECT name FROM customers WHERE id=o.party_id) WHEN 'supplier' THEN (SELECT name FROM suppliers WHERE id=o.party_id) END party_name
+    FROM wa_outbox o LEFT JOIN users u ON u.id=o.user_id WHERE o.station_id=? AND o.created_at>=? AND o.created_at<? AND (? IS NULL OR o.status=?) ORDER BY o.id DESC LIMIT 500`)
+    .all(sid, from, S.addDays(to, 1), status, status);
+}
+function retry(db, user, sid, id) {
+  need(user, 'config.edit'); station(db, user, sid);
+  const o = db.prepare('SELECT * FROM wa_outbox WHERE id=? AND station_id=?').get(id, sid); if (!o) throw notFound('Message');
+  if (o.status === 'sent') throw conflict('ALREADY_SENT', 'This message was sent');
+  if (o.to_number === '-') throw conflict('NO_PHONE', 'No phone number');
+  db.prepare("UPDATE wa_outbox SET status='queued', tries=0, next_at=datetime('now'), last_error=NULL WHERE id=?").run(id);
+  if (wake) wake();
+  return { ok: true };
+}
+/* the per-party «no automatic messages» switch */
+function optOut(db, user, sid, b) {
+  station(db, user, sid); V.obj(b, 'body');
+  const type = V.oneOf(b.party_type, 'party_type', ['customer', 'supplier']);
+  need(user, type === 'customer' ? 'customer.edit' : 'supplier.manage');
+  const p = MS.party(db, type, V.int(Number(b.party_id), 'party_id', { min: 1 }), sid);
+  const off = V.bool(b.off) ? 1 : 0;
+  db.prepare(`UPDATE ${type === 'customer' ? 'customers' : 'suppliers'} SET msg_off=? WHERE id=?`).run(off, p.id);
+  S.audit(db, user, sid, 'wa.optout', type, p.id, { off: !!off });
+  return { ok: true, off: !!off };
+}
+
+/* ---------------- the sender ---------------- */
+let wake = null;
+/** one pass: send what is due; then, once a day per station, the owner's summary. Returns how many were tried. */
+async function tick(db, fetchImpl, now = new Date()) {
+  const nowSql = now.toISOString().slice(0, 19).replace('T', ' ');
+  ownerDays(db, now);   // first, so a summary due now goes out in this same pass
+  const due = db.prepare("SELECT * FROM wa_outbox WHERE status='queued' AND next_at<=? ORDER BY id LIMIT 20").all(nowSql);
+  const cfgs = new Map();
+  for (const o of due) {
+    if (!cfgs.has(o.org_id)) cfgs.set(o.org_id, config(db, o.org_id));
+    const cfg = cfgs.get(o.org_id);
+    if (!ready(cfg)) { db.prepare("UPDATE wa_outbox SET status='failed', last_error='WA_OFF' WHERE id=?").run(o.id); continue; }
+    const r = await post(cfg, payload(o.to_number, o.template, o.lang, json(o.params, [])), fetchImpl);
+    const tries = o.tries + 1;
+    if (r.ok) db.prepare("UPDATE wa_outbox SET status='sent', tries=?, wa_id=?, last_error=NULL, sent_at=? WHERE id=?").run(tries, r.id, nowSql, o.id);
+    else if (!r.retry || tries >= MAX_TRIES) db.prepare("UPDATE wa_outbox SET status='failed', tries=?, last_error=? WHERE id=?").run(tries, r.error, o.id);
+    else db.prepare('UPDATE wa_outbox SET tries=?, last_error=?, next_at=? WHERE id=?').run(tries, r.error, new Date(now.getTime() + 60000 * 2 ** (tries - 1)).toISOString().slice(0, 19).replace('T', ' '), o.id);
+  }
+  return due.length;
+}
+/* the owner's day summary: after day_hour (station time), once per station and day */
+function ownerDays(db, now) {
+  for (const r of db.prepare("SELECT org_id FROM wa_settings WHERE enabled=1 AND day_hour IS NOT NULL AND owner_phone IS NOT NULL AND owner_phone<>''").all()) {
+    const cfg = config(db, r.org_id); if (!ready(cfg) || !cfg.kinds.owner_day) continue;
+    for (const st of db.prepare('SELECT * FROM stations WHERE org_id=?').all(r.org_id)) {
+      try {
+        const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: st.timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(now).map(p => [p.type, p.value]));
+        const today = `${parts.year}-${parts.month}-${parts.day}`;
+        if (Number(parts.hour) < cfg.dayHour) continue;
+        if (db.prepare("SELECT 1 FROM wa_outbox WHERE station_id=? AND kind='owner_day' AND ref_date=?").get(st.id, today)) continue;
+        const sys = { id: null, org_id: r.org_id, role: 'owner' };   // the summary reads the books as the org's owner would
+        const d = require('./reports').dailyReport(db, sys, st.id, { date: today }), t = d.totals;
+        const m = { to: MS.intlNumber(cfg.ownerPhone, st.currency), vars: { date: today.split('-').reverse().join('/') + ' — ' + st.name,
+          sales: MS.money(st, wl(cfg), t.amount), cash: MS.money(st, wl(cfg), t.cash), credit: MS.money(st, wl(cfg), t.credit), expenses: MS.money(st, wl(cfg), t.expenses || 0) } };
+        enqueue(db, sys, st.id, 'owner_day', m, { ref_date: today });
+      } catch (e) { console.warn('[wa] owner summary:', e && e.message); }
+    }
+  }
+}
+/** start the background sender (server only; not in tests unless asked). Returns a stop function. */
+function start(db, { everyMs = 15000, fetchImpl } = {}) {
+  let busy = false;
+  const run = async () => { if (busy) return; busy = true; try { await tick(db, fetchImpl); } catch (e) { console.warn('[wa] sender:', e && e.message); } finally { busy = false; } };
+  const t = setInterval(run, everyMs); if (t.unref) t.unref();
+  wake = () => setTimeout(run, 50);
+  return () => { clearInterval(t); wake = null; };
+}
+
+module.exports = { ready, TEMPLATES, AUTO_KINDS, config, getSettings, setSettings, afterDoc, sendNow, test, listOutbox, retry, optOut, tick, start, payload, param };
