@@ -7,7 +7,7 @@
    Kept in its own file so app.js / books-ui.js need only a line each. Uses window.FP; the server checks every permission again. */
 (function () {
   const F = window.FP; if (!F) return;
-  const { h, T, S, api, sp, guard, toast, sec, modal } = F;
+  const { h, T, S, D, api, sp, guard, toast, sec, modal } = F;
 
   /* its words are in public/i18n-erp.js (tg*, tgp.*, ch.*, au.tg.*) */
 
@@ -64,16 +64,30 @@
     check();
     return b;
   }
-  async function sendBlob({ blob, fileName, caption, party_type, party_id }) {
+  /* the upload has its own limit: on a weak mobile network a fetch can wait for ever, and the button turned for minutes with no word (0.56.3) */
+  async function sendBlob({ blob, fileName, caption, party_type, party_id }, onStage) {
+    if (onStage) onStage(T('tgPdfSending', { kb: Math.max(1, Math.round(blob.size / 1024)) }));
     const data = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = () => no(fr.error); fr.readAsDataURL(blob); });
-    await api('POST', sp('/tg/document'), { party_type, party_id: party_id || undefined, file_name: fileName, caption: caption || '', data });
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 60000);
+    let res;
+    try {
+      res = await fetch(sp('/tg/document'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
+        body: JSON.stringify({ party_type, party_id: party_id || undefined, file_name: fileName, caption: caption || '', data }) });
+    } catch (e) { throw new Error(T(e && e.name === 'AbortError' ? 'tgPdfSlow' : 'tgPdfNet'), { cause: e }); } finally { clearTimeout(timer); }
+    const text = await res.text(); let j; try { j = text ? JSON.parse(text) : {}; } catch { j = {}; }
+    if (!res.ok) { const e = (j && j.error) || {}; const err = new Error(D['err.' + e.code] ? T('err.' + e.code) : (e.message || res.statusText)); err.code = e.code; throw err; }
     toast(T('tgPdfSent'));
   }
+  /* while one of these buttons works, its label says which step it is on, then it comes back */
+  const staged = (b, run) => guard(async () => {
+    const keep = [...b.childNodes]; const say = (t) => b.replaceChildren(t);
+    try { await run(say); } finally { b.replaceChildren(...keep); }
+  });
   /** «إرسال عبر تيليجرام» in a PDF window. party_type 'owner' = the reports (to the linked owner). */
   F.tgPdfBtn = ({ blob, fileName, caption, party_type, party_id }) => {
     if (!F.cd('report.read')) return null;
     const b = h('button', { class: 'btn ghost', type: 'button', disabled: true }, tgIcon(), ' ', T('tgSendPdf'));
-    b.onclick = guard(() => sendBlob({ blob, fileName, caption, party_type, party_id }));
+    b.onclick = staged(b, (say) => sendBlob({ blob, fileName, caption, party_type, party_id }, say));
     return gate(b, party_type, party_id);
   };
   /** «تيليجرام PDF» beside «واتساب PDF» (0.56.1): make() builds the PDF → {blob, fileName, caption}; it goes straight to the party, or the owner */
@@ -81,7 +95,7 @@
     if (!F.cd('report.read')) return null;
     const icon = tgIcon(); icon.style.color = 'var(--accent)';
     const b = h('button', { class: 'btn wa-btn', type: 'button', disabled: true }, icon, ' ', T('tgPdf'));
-    b.onclick = guard(async () => { const p = await make(); if (p && p.blob) await sendBlob({ ...p, party_type, party_id }); });
+    b.onclick = staged(b, async (say) => { say(T('tgPdfMaking')); const p = await make(); if (p && p.blob) await sendBlob({ ...p, party_type, party_id }, say); });
     return gate(b, party_type, party_id);
   };
 
