@@ -117,6 +117,15 @@ test('send now from a dialog, the owner day summary once a day after the hour, a
   assert.equal(calls.filter(c => c.body.template.name === 'fp_owner_day' && c.body.to === '967777000111').length, 1, 'once a day');
   const t = ok(await s.c.post('/api/wa/test', { to: '771234567' }));
   assert.equal(t.ok, true); assert.equal(calls.at(-1).body.template.name, 'hello_world'); assert.equal(calls.at(-1).body.template.language.code, 'en_US');
+  /* 0.55.2: from a real number Meta refuses hello_world (131058) → the test falls back to a plain text */
+  const keep = reply; let n = 0;
+  reply = () => (n++ === 0 ? { status: 400, body: { error: { code: 131058, message: 'Hello World templates can only be sent from the Public Test Numbers' } } } : { status: 200, body: { messages: [{ id: 'wamid.t' }] } });
+  const t2 = ok(await s.c.post('/api/wa/test', { to: '771234567' }));
+  assert.equal(t2.ok, true); assert.equal(t2.via, 'text'); assert.equal(calls.at(-1).body.type, 'text');
+  n = 0; reply = () => (n++ === 0 ? { status: 400, body: { error: { code: 131058, message: 'x' } } } : { status: 400, body: { error: { code: 131047, message: 'Re-engagement message' } } });
+  const t3 = ok(await s.c.post('/api/wa/test', { to: '771234567' }));
+  assert.equal(t3.ok, false); assert.equal(t3.hint, 'window', 'tells the owner to write to the station number first');
+  reply = keep;
 });
 
 test('template parameters are one line and never empty', () => {
