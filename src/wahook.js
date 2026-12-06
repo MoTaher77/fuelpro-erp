@@ -98,4 +98,15 @@ function windowOpen(db, orgId, phone, now = new Date()) {
   return !!(r && r.last_at >= sql(new Date(now.getTime() - 23 * 3600 * 1000)));
 }
 
-module.exports = { verify, receive, windowOpen, errText, setOnFailed };
+/** a receipt from the QR-linked phone (src/waweb.js, 0.60.0): the same forward-only states as Meta's webhook */
+function applyStatus(db, orgId, waId, status, err = null) {
+  if (!RANK[status] || !waId) return 0;
+  const now = sql(new Date());
+  return mark(db, 'wa_outbox', orgId, String(waId), status, now, err) + mark(db, 'msg_attempts', orgId, String(waId), status, now, err);
+}
+/** a number wrote to the station (official webhook or the QR-linked phone): only the time */
+function inbound(db, orgId, phone, at = sql(new Date())) {
+  db.prepare('INSERT INTO wa_inbound(org_id,phone,last_at) VALUES(?,?,?) ON CONFLICT(org_id,phone) DO UPDATE SET last_at=MAX(last_at, excluded.last_at)').run(orgId, String(phone), at);
+}
+
+module.exports = { verify, receive, windowOpen, errText, setOnFailed, applyStatus, inbound };

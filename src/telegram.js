@@ -356,4 +356,4 @@ function routes(route, { db, id, fetchImpl }) {
   route('POST', '/api/stations/:sid/tg/render', async (c) => ({ status: 201, body: await sendRender(db, c.user, st(c), c.body || {}, fetchImpl) }), { maxBody: 16_000_000 });   // the description (gzip on the wire); a year's statement unpacks to a few MB (0.57.1)
 }
 
-module.exports = { init, routes, start, pollOnce, handleUpdate, ready, order, prefer, chatsFor, ownerChats, sendOutbox, attempt, getSettings, setSettings, link, unlink, status, sendPdf, sendRender, test, PREFER };
+module.exports = { sendText, init, routes, start, pollOnce, handleUpdate, ready, order, prefer, chatsFor, ownerChats, sendOutbox, attempt, getSettings, setSettings, link, unlink, status, sendPdf, sendRender, test, PREFER };

@@ -13,7 +13,8 @@ const WA = require('../src/wa');
 const WEB = require('../src/waweb');
 
 /* a stand-in for @whiskeysockets/baileys: one socket per start, events fired by the test */
-const sent = []; let sock = null;
+const sent = [], presence = []; let sock = null, sendFails = null;
+process.env.WA_WEB_HOURS = '0-24';   // the tests run at any hour; the quiet-hours test sets its own window
 const fakeLib = {
   DisconnectReason: { loggedOut: 401 },
   fetchLatestBaileysVersion: async () => ({ version: [2, 3000, 1] }),
@@ -22,7 +23,8 @@ const fakeLib = {
     const on = {};
     sock = { ev: { on: (e, f) => { on[e] = f; } }, emit: (e, v) => on[e] && on[e](v), user: null,
       onWhatsApp: async (n) => [{ exists: !String(n).endsWith('000'), jid: n + '@s.whatsapp.net' }],
-      sendMessage: async (jid, c) => { sent.push({ jid, c }); return { key: { id: 'WEB' + sent.length } }; },
+      sendMessage: async (jid, c) => { if (sendFails) throw new Error(sendFails); sent.push({ jid, c }); return { key: { id: 'WEB' + sent.length } }; },
+      sendPresenceUpdate: async (p, jid) => { presence.push([p, jid]); },
       logout: async () => {}, end: () => {} };
     return sock;
   }
@@ -113,6 +115,8 @@ test('QR route: the outbox text goes from the linked phone (no template, no Meta
   let o = lastBox(s);
   assert.deepEqual([o.status, o.channel, o.via], ['sent', 'wa', 'web']); assert.equal(calls.length, 0, 'Meta was not called');
   assert.equal(sent.length, 1); assert.match(sent[0].c.text, /Client Q/); assert.equal(sent[0].jid, '967771234567@s.whatsapp.net');
+  assert.match(sent[0].c.text, /لإيقاف هذه الرسائل أرسل: توقف$/, 'every message to a customer says how to stop them');
+  assert.deepEqual(presence.slice(-2).map(x => x[0]), ['composing', 'paused'], '«typing…» before it, like a person');
   const row = ok(await s.c.get(`${s.p}/wa/outbox`))[0]; assert.equal(row.via, 'web');
   /* «not on WhatsApp»: final, not retried */
   const nobody = ok(await s.c.post(`${s.p}/customers`, { name: 'No WA', phone: '771234000' }), 201).id;
@@ -194,4 +198,79 @@ test('without the library (or WA_WEB=off): QR says so and everything else works 
   } finally { WEB._setLib(fakeLib, { gapMs: [0, 0] }); }
   process.env.WA_WEB = 'off';
   try { assert.equal(ok(await s.c.get('/api/wa/web')).reason, 'off'); } finally { delete process.env.WA_WEB; }
+});
+
+test('0.60: WhatsApp\'s own receipts (delivered, read) reach the outbox like the official webhook\'s; a late «sent» does not move it back', async () => {
+  const s = await org();
+  ok(await s.c.post('/api/wa/web/start')); await link();
+  ok(await s.c.put('/api/wa/settings', { enabled: true, route: 'web', kinds: { sale: true } }));
+  ok(await credit(s), 201); await WA.tick(db, fakeFetch);
+  const o = lastBox(s); assert.ok(o.wa_id, 'the QR message id is kept');
+  sock.emit('messages.update', [{ key: { id: o.wa_id, fromMe: true, remoteJid: '967771234567@s.whatsapp.net' }, update: { status: 3 } }]);
+  assert.equal(lastBox(s).dlv, 'delivered');
+  sock.emit('messages.update', [{ key: { id: o.wa_id, fromMe: true }, update: { status: 4 } }, { key: { id: o.wa_id, fromMe: true }, update: { status: 2 } }]);
+  assert.equal(lastBox(s).dlv, 'read');
+  sock.emit('messages.update', [{ key: { id: o.wa_id, fromMe: false }, update: { status: 0 } }]);
+  assert.equal(lastBox(s).dlv, 'read', 'only our own messages');
+  assert.equal(ok(await s.c.get(`${s.p}/wa/outbox`))[0].dlv, 'read');
+  WEB.stopAll(db);
+});
+
+test('0.60: a customer who answers «توقف» gets no more automatic messages (and is told); «تشغيل» turns them back on; nothing he wrote is kept', async () => {
+  const s = await org();
+  ok(await s.c.post('/api/wa/web/start')); await link();
+  ok(await s.c.put('/api/wa/settings', { enabled: true, route: 'web', kinds: { sale: true } }));
+  sent.length = 0;
+  sock.emit('messages.upsert', { type: 'notify', messages: [{ key: { remoteJid: '967771234567@s.whatsapp.net', fromMe: false }, message: { conversation: 'توقف' } }] });
+  await new Promise(r => setTimeout(r, 50));
+  assert.equal(db.prepare('SELECT msg_off FROM customers WHERE id=?').get(s.cust).msg_off, 1);
+  assert.match(sent.at(-1).c.text, /تم إيقاف الرسائل التلقائية/);
+  assert.ok(db.prepare("SELECT 1 FROM audit WHERE action='wa.optout' AND entity_id=? AND detail LIKE '%reply%'").get(s.cust));
+  ok(await credit(s), 201); await WA.tick(db, fakeFetch);
+  assert.deepEqual([lastBox(s).status, lastBox(s).last_error], ['cancelled', 'OPTED_OUT']);
+  sock.emit('messages.upsert', { type: 'notify', messages: [{ key: { remoteJid: '967771234567@s.whatsapp.net', fromMe: false }, message: { extendedTextMessage: { text: 'تشغيل' } } }] });
+  await new Promise(r => setTimeout(r, 50));
+  assert.equal(db.prepare('SELECT msg_off FROM customers WHERE id=?').get(s.cust).msg_off, 0);
+  /* an ordinary message changes nothing, and only the time is kept */
+  sock.emit('messages.upsert', { type: 'notify', messages: [{ key: { remoteJid: '967771234567@s.whatsapp.net', fromMe: false }, message: { conversation: 'كم رصيدي؟ private words' } }] });
+  assert.equal(db.prepare('SELECT msg_off FROM customers WHERE id=?').get(s.cust).msg_off, 0);
+  const inb = db.prepare('SELECT * FROM wa_inbound WHERE org_id=?').all(s.orgId); assert.equal(inb.length, 1); assert.ok(!JSON.stringify(inb).includes('private'));
+  WEB.stopAll(db);
+});
+
+test('0.60: night hours wait for the morning without spending a try; the owner\'s own summary is not held', async () => {
+  const s = await org();
+  ok(await s.c.post('/api/wa/web/start')); await link();
+  ok(await s.c.put('/api/wa/settings', { enabled: true, route: 'web', kinds: { sale: true } }));
+  const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Aden', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+  process.env.WA_WEB_HOURS = `${(h + 2) % 24 < 22 ? (h + 2) % 24 : 1}-${(h + 2) % 24 < 22 ? (h + 2) % 24 + 1 : 2}`;   // a one-hour window that is not now
+  try {
+    sent.length = 0;
+    ok(await credit(s), 201); await WA.tick(db, fakeFetch);
+    const o = lastBox(s);
+    assert.deepEqual([o.status, o.tries, o.last_error], ['queued', 0, 'WEB_LATER']); assert.equal(sent.length, 0);
+    assert.ok(o.next_at > new Date().toISOString().slice(0, 19).replace('T', ' '), 'due later: ' + o.next_at);
+  } finally { process.env.WA_WEB_HOURS = '0-24'; }
+  WEB.stopAll(db);
+});
+
+test('0.60: warm-up (20 the first day, +20 a day), WhatsApp refusing the number (403) and «too many» stop sending at once', async () => {
+  const s = await org();
+  ok(await s.c.post('/api/wa/web/start')); await link();
+  assert.equal(WEB.capToday(db, s.orgId, 150), 20, 'the first day');
+  const meta = path.join(dir, 'waweb', String(s.orgId), 'fuelpro.json');
+  fs.writeFileSync(meta, JSON.stringify({ linked_at: new Date(Date.now() - 3 * 86400000 - 1000).toISOString() }));
+  assert.equal(WEB.capToday(db, s.orgId, 150), 80, 'four days in'); assert.equal(WEB.capToday(db, s.orgId, 50), 50, 'never above the owner\'s cap');
+  ok(await s.c.put('/api/wa/settings', { enabled: true, route: 'web', kinds: { sale: true } }));
+  /* «too many»: this number rests 6 hours, the message waits for it (no try spent) */
+  sendFails = 'rate-overlimit';
+  try { ok(await credit(s), 201); await WA.tick(db, fakeFetch); } finally { sendFails = null; }
+  let o = lastBox(s); assert.deepEqual([o.status, o.tries], ['queued', 0]);
+  assert.ok(o.next_at > new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 19).replace('T', ' '), 'after the pause: ' + o.next_at);
+  assert.ok(ok(await s.c.get('/api/wa/web')).paused_until);
+  /* refused (403): stopped, never retried */
+  sock.emit('connection.update', { connection: 'close', lastDisconnect: { error: { output: { statusCode: 403 } } } });
+  assert.equal(ok(await s.c.get('/api/wa/web')).status, 'banned');
+  const t = ok(await s.c.post('/api/wa/web/test', { to: '771234567' })); assert.equal(t.error, 'WEB_BANNED');
+  WEB.stopAll(db);
 });
