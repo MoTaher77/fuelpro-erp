@@ -569,3 +569,30 @@ test('«PDF من رقم المحطة» (0.58): the same small description goes t
   assert.deepEqual(errors.filter(e => !/401|409|Failed to load resource/.test(e)), []);
   await ctx.close();
 });
+
+test('a lost reply and a second «save» post the payment ONCE: the screen keeps one key per save (0.61.3, ADR-58)', async () => {
+  const { ctx, page } = await signedIn();
+  const sid = await page.evaluate(() => window.FP.S.sid);
+  const cust = await page.evaluate(async (s) => (await window.FP.api('GET', `/api/stations/${s}/customers`)).find((c) => c.balance >= 5000).id, sid);
+  const pay = () => page.evaluate(({ s, c }) => window.FP.api('POST', `/api/stations/${s}/payments`, { customer_id: c, amount: 1000, method: 'bank' }).then((r) => ({ ok: true, r }), (e) => ({ ok: false, msg: e.message })), { s: sid, c: cust });
+  const paid = () => db.prepare('SELECT COUNT(*) n FROM payments WHERE customer_id=?').get(cust).n;
+  const keys = []; let calls = 0;
+  await page.route('**/api/stations/*/payments', async (route) => {
+    const q = route.request(); if (q.method() !== 'POST') return route.continue();
+    keys.push(JSON.parse(q.postData()).client_id);
+    if (++calls === 1) { await route.fetch(); return route.abort('failed'); }   // the server saves the payment; the reply never arrives
+    return route.continue();
+  });
+  const n0 = paid();
+  const a = await pay();
+  assert.equal(a.ok, false, 'the screen saw a network error');
+  assert.equal(paid(), n0 + 1, 'although the server had saved the payment');
+  const b = await pay();                                                       // the user presses «save» again
+  assert.equal(b.ok, true); assert.equal(b.r.duplicate, true);
+  assert.equal(paid(), n0 + 1, 'still ONE payment');
+  assert.equal(keys[0], keys[1], 'the same key was sent again');
+  const c = await pay();                                                       // a new save after a confirmed one is a new payment
+  assert.equal(c.ok, true); assert.equal(c.r.duplicate, undefined);
+  assert.equal(paid(), n0 + 2); assert.notEqual(keys[2], keys[0], 'a confirmed save gives the next one a new key');
+  await ctx.close();
+});

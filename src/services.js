@@ -33,6 +33,39 @@ function station(db, user, sid) {
   if (!auth.ORG_WIDE.has(user.role) && !db.prepare('SELECT 1 FROM user_stations WHERE user_id=? AND station_id=?').get(user.id, sid)) throw notFound('Station');
   return s;
 }
+/* ---------- one key per money document (0.61.3, ADR-58) ----------
+   A payment, voucher, expense, delivery, adjustment, cash move, transfer, supplier payment, employee move or payroll is created ONCE
+   per `client_id` the screen sends (one random key per «save»; sales, readings and postings have their own, required). When the
+   reply is lost on a weak connection and the user presses «save» again, the second request carries the same key and gets the FIRST
+   answer back (`duplicate: true`, status 200) instead of a second document. The key, the document and its journal commit in one
+   transaction (table idem_keys, migration v30); an attempt that fails leaves no key. The same key with another body, another kind or
+   another user is refused with 409 IDEMPOTENCY_KEY_CONFLICT — never guessed. No `client_id` = the old behaviour, untouched. */
+const IDEM_KEEP_MS = 60 * 24 * 3600 * 1000;
+function canon(v) {   // the request as one string whatever the order of its fields (JSON rules: undefined is absent)
+  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+  return JSON.stringify(v) ?? 'null';
+}
+function once(kind, perm, fn) {
+  return function keyed(db, user, sid, b, ...rest) {
+    if (!b || typeof b !== 'object' || Array.isArray(b) || b.client_id === undefined || b.client_id === null) return fn(db, user, sid, b, ...rest);
+    need(user, perm); station(db, user, sid);   // the creator's own first two checks: who may ask, for which station — before any key is looked up
+    const key = V.str(b.client_id, 'client_id', { min: 8, max: 64 });
+    const { client_id: _k, ...body } = b;
+    const hash = auth.sha(canon(body));
+    return tx(db, () => {
+      const hit = db.prepare('SELECT kind, user_id, req_hash, response FROM idem_keys WHERE station_id=? AND client_id=?').get(sid, key);
+      if (hit) {
+        if (hit.kind !== kind || hit.user_id !== user.id || hit.req_hash !== hash) throw conflict('IDEMPOTENCY_KEY_CONFLICT', 'This request key was already used for a different request');
+        return { ...JSON.parse(hit.response), duplicate: true };
+      }
+      const out = fn(db, user, sid, b, ...rest);
+      db.prepare('DELETE FROM idem_keys WHERE created_at < ?').run(Date.now() - IDEM_KEEP_MS);
+      db.prepare('INSERT INTO idem_keys(station_id,client_id,kind,user_id,req_hash,response,created_at) VALUES(?,?,?,?,?,?,?)').run(sid, key, kind, user.id, hash, JSON.stringify(out), Date.now());
+      return out;
+    });
+  };
+}
 function resolveDate(st, user, input, perm = 'sale.backdate') {
   const today = tzToday(st.timezone);
   const d = V.date(input, 'date', { optional: true }) || today;
@@ -881,5 +914,5 @@ function resetPassword(db, input, ip) {
   });
 }
 
-module.exports = { permCatalog, openShift, customerBalance, partyBalances, beforeDate, scoped, need, needAny, audit, tzToday, addDays, resolveDate, pageArgs, voidRow, forgotPassword, resetPassword, twoFactorSetup, twoFactorEnable, twoFactorDisable, twoFactorNewCodes, recoveryLeft, statement, exportSales, changePassword, registerOrg, login, listUsers, createUser, updateUser, listStations, createStation, updateStation, station, listFuels, createFuel, updateFuelPrice, listTanks, createTank, listPumps, createPump, updatePump, correctMeter, saleMoney, bookSale, assertPaperNo, customerCard, assertNoPendingReadings, MAX_SALE_ML,
-  listCustomers, createCustomer, createSale, voidSale, listSales, createDelivery, voidDelivery, listDeliveries, createAdjustment, createExpense, voidExpense, listExpenses, createPayment, voidPayment, dashboard, summary, auditLog, logout, signOutUser, loginHistory };
+module.exports = { permCatalog, openShift, customerBalance, partyBalances, beforeDate, scoped, need, needAny, once, audit, tzToday, addDays, resolveDate, pageArgs, voidRow, forgotPassword, resetPassword, twoFactorSetup, twoFactorEnable, twoFactorDisable, twoFactorNewCodes, recoveryLeft, statement, exportSales, changePassword, registerOrg, login, listUsers, createUser, updateUser, listStations, createStation, updateStation, station, listFuels, createFuel, updateFuelPrice, listTanks, createTank, listPumps, createPump, updatePump, correctMeter, saleMoney, bookSale, assertPaperNo, customerCard, assertNoPendingReadings, MAX_SALE_ML,
+  listCustomers, createCustomer, createSale, voidSale, listSales, createDelivery: once('delivery', 'delivery.create', createDelivery), voidDelivery, listDeliveries, createAdjustment: once('adjustment', 'adjust.create', createAdjustment), createExpense: once('expense', 'expense.create', createExpense), voidExpense, listExpenses, createPayment: once('payment', 'payment.create', createPayment), voidPayment, dashboard, summary, auditLog, logout, signOutUser, loginHistory };

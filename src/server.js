@@ -83,6 +83,8 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
 
   /* ----- configuration ----- */
   const st = (c) => id(c.p.sid);
+  /* a document that carries a `client_id` and was already created answers 200 with the first answer (`duplicate: true`), like sales */
+  const made = (r) => ({ status: r.duplicate ? 200 : 201, body: r });
   route('GET', '/api/stations/:sid/fuels', (c) => ({ body: S.listFuels(db, c.user, st(c)) }));
   route('POST', '/api/stations/:sid/fuels', (c) => ({ status: 201, body: S.createFuel(db, c.user, st(c), c.body) }));
   route('PATCH', '/api/stations/:sid/fuels/:fid', (c) => ({ body: S.updateFuelPrice(db, c.user, st(c), id(c.p.fid), c.body) }));
@@ -113,13 +115,13 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('POST', '/api/stations/:sid/sales', (c) => { const r = S.createSale(db, c.user, st(c), c.body); if (!r.duplicate) WA.afterDoc(db, c.user, st(c), 'sale', r.id); return { status: r.duplicate ? 200 : 201, body: r }; });
   route('POST', '/api/stations/:sid/sales/:id/void', (c) => ({ body: S.voidSale(db, c.user, st(c), id(c.p.id), c.body && c.body.reason) }));
   route('GET', '/api/stations/:sid/deliveries', (c) => ({ body: S.listDeliveries(db, c.user, st(c), c.q) }));
-  route('POST', '/api/stations/:sid/deliveries', (c) => ({ status: 201, body: S.createDelivery(db, c.user, st(c), c.body) }));
+  route('POST', '/api/stations/:sid/deliveries', (c) => made(S.createDelivery(db, c.user, st(c), c.body)));
   route('POST', '/api/stations/:sid/deliveries/:id/void', (c) => ({ body: S.voidDelivery(db, c.user, st(c), id(c.p.id), c.body && c.body.reason) }));
-  route('POST', '/api/stations/:sid/adjustments', (c) => ({ status: 201, body: S.createAdjustment(db, c.user, st(c), c.body) }));
+  route('POST', '/api/stations/:sid/adjustments', (c) => made(S.createAdjustment(db, c.user, st(c), c.body)));
   route('GET', '/api/stations/:sid/expenses', (c) => ({ body: S.listExpenses(db, c.user, st(c), c.q) }));
-  route('POST', '/api/stations/:sid/expenses', (c) => ({ status: 201, body: S.createExpense(db, c.user, st(c), c.body) }));
+  route('POST', '/api/stations/:sid/expenses', (c) => made(S.createExpense(db, c.user, st(c), c.body)));
   route('POST', '/api/stations/:sid/expenses/:id/void', (c) => ({ body: S.voidExpense(db, c.user, st(c), id(c.p.id), c.body && c.body.reason) }));
-  route('POST', '/api/stations/:sid/payments', (c) => { const r = S.createPayment(db, c.user, st(c), c.body); WA.afterDoc(db, c.user, st(c), 'payment', r.id); return { status: 201, body: r }; });
+  route('POST', '/api/stations/:sid/payments', (c) => { const r = S.createPayment(db, c.user, st(c), c.body); if (!r.duplicate) WA.afterDoc(db, c.user, st(c), 'payment', r.id); return made(r); });
   route('POST', '/api/stations/:sid/payments/:id/void', (c) => ({ body: S.voidPayment(db, c.user, st(c), id(c.p.id), c.body && c.body.reason) }));
 
   route('PATCH', '/api/stations/:sid/tanks/:tid', (c) => ({ body: O.updateTank(db, c.user, st(c), id(c.p.tid), c.body) }));
@@ -129,7 +131,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('GET', '/api/stations/:sid/stock/moves', (c) => ({ body: O.stockMoves(db, c.user, st(c), c.q) }));
   route('GET', '/api/stations/:sid/stock/reconciliation', (c) => ({ body: O.stockReconciliation(db, c.user, st(c), c.q) }));
   route('GET', '/api/stations/:sid/transfers', (c) => ({ body: O.listTransfers(db, c.user, st(c), c.q) }));
-  route('POST', '/api/stations/:sid/transfers', (c) => ({ status: 201, body: O.createTransfer(db, c.user, st(c), c.body) }));
+  route('POST', '/api/stations/:sid/transfers', (c) => made(O.createTransfer(db, c.user, st(c), c.body)));
   route('POST', '/api/stations/:sid/transfers/:id/void', (c) => ({ body: O.voidTransfer(db, c.user, st(c), id(c.p.id), c.body) }));
 
   /* ----- shifts & cash ----- */
@@ -141,7 +143,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('POST', '/api/stations/:sid/shifts/:id/approve', (c) => ({ body: O.approveShift(db, c.user, st(c), id(c.p.id)) }));
   route('POST', '/api/stations/:sid/shifts/:id/unapprove', (c) => ({ body: O.unapproveShift(db, c.user, st(c), id(c.p.id), c.body) }));
   route('POST', '/api/stations/:sid/shifts/:id/reopen', (c) => ({ body: O.reopenShift(db, c.user, st(c), id(c.p.id), c.body) }));
-  route('POST', '/api/stations/:sid/cash-moves', (c) => ({ status: 201, body: O.cashMove(db, c.user, st(c), c.body) }));
+  route('POST', '/api/stations/:sid/cash-moves', (c) => made(O.cashMove(db, c.user, st(c), c.body)));
   route('POST', '/api/stations/:sid/cash-moves/:id/void', (c) => ({ body: O.voidCashMove(db, c.user, st(c), id(c.p.id), c.body && c.body.reason) }));
 
   /* ----- suppliers ----- */
@@ -149,7 +151,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('POST', '/api/stations/:sid/suppliers', (c) => ({ status: 201, body: O.createSupplier(db, c.user, st(c), c.body) }));
   route('PATCH', '/api/stations/:sid/suppliers/:id', (c) => ({ body: O.updateSupplier(db, c.user, st(c), id(c.p.id), c.body) }));
   route('GET', '/api/stations/:sid/suppliers/:id/statement', (c) => ({ body: O.supplierStatement(db, c.user, st(c), id(c.p.id), c.q) }));
-  route('POST', '/api/stations/:sid/supplier-payments', (c) => { const r = O.supplierPayment(db, c.user, st(c), c.body); WA.afterDoc(db, c.user, st(c), 'supplier_payment', r.id); return { status: 201, body: r }; });
+  route('POST', '/api/stations/:sid/supplier-payments', (c) => { const r = O.supplierPayment(db, c.user, st(c), c.body); if (!r.duplicate) WA.afterDoc(db, c.user, st(c), 'supplier_payment', r.id); return made(r); });
   route('POST', '/api/stations/:sid/supplier-payments/:id/void', (c) => ({ body: O.voidSupplierPayment(db, c.user, st(c), id(c.p.id), c.body && c.body.reason) }));
   route('GET', '/api/stations/:sid/ageing', (c) => ({ body: O.ageing(db, c.user, st(c), c.q) }));
 
@@ -182,7 +184,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('GET', '/api/boxes', (c) => ({ body: B.boxes(db, c.user) }));
   route('GET', '/api/stations/:sid/vouchers', (c) => ({ body: B.listVouchers(db, c.user, st(c), c.q) }));
   route('GET', '/api/stations/:sid/vouchers/:id', (c) => ({ body: B.getVoucher(db, c.user, st(c), id(c.p.id)) }));
-  route('POST', '/api/stations/:sid/vouchers', (c) => { const r = B.createVoucher(db, c.user, st(c), c.body); WA.afterDoc(db, c.user, st(c), 'voucher', r.id); return { status: 201, body: r }; });
+  route('POST', '/api/stations/:sid/vouchers', (c) => { const r = B.createVoucher(db, c.user, st(c), c.body); if (!r.duplicate) WA.afterDoc(db, c.user, st(c), 'voucher', r.id); return made(r); });
   route('POST', '/api/stations/:sid/vouchers/:id/void', (c) => ({ body: B.voidVoucher(db, c.user, st(c), id(c.p.id), c.body && c.body.reason) }));
   route('GET', '/api/stations/:sid/reports/boxes', (c) => ({ body: R.boxReport(db, c.user, st(c), c.q) }));
   route('GET', '/api/stations/:sid/reports/collections', (c) => ({ body: R.collections(db, c.user, st(c), c.q) }));
@@ -201,7 +203,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('PATCH', '/api/stations/:sid/employees/:id', (c) => ({ body: PR.updateEmployee(db, c.user, st(c), id(c.p.id), c.body) }));
   route('GET', '/api/stations/:sid/employees/:id/statement', (c) => ({ body: PR.statement(db, c.user, st(c), id(c.p.id), c.q) }));
   route('GET', '/api/stations/:sid/employee-moves', (c) => ({ body: PR.listMoves(db, c.user, st(c), c.q) }));
-  route('POST', '/api/stations/:sid/employee-moves', (c) => ({ status: 201, body: PR.createMove(db, c.user, st(c), c.body) }));
+  route('POST', '/api/stations/:sid/employee-moves', (c) => made(PR.createMove(db, c.user, st(c), c.body)));
   route('POST', '/api/stations/:sid/employee-moves/:id/void', (c) => ({ body: PR.voidMove(db, c.user, st(c), id(c.p.id), c.body && c.body.reason) }));
   route('GET', '/api/stations/:sid/payroll/carry-groups', (c) => ({ body: PR.carryGroups(db, c.user, st(c)) }));
   route('GET', '/api/stations/:sid/payroll/carry', (c) => ({ body: PR.carryPreview(db, c.user, st(c), c.q) }));
@@ -210,7 +212,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('POST', '/api/stations/:sid/payroll/carry/undo', (c) => ({ body: PR.carryUndo(db, c.user, st(c), c.body) }));
   route('GET', '/api/stations/:sid/payroll/draft', (c) => ({ body: PR.payrollDraft(db, c.user, st(c), c.q) }));
   route('GET', '/api/stations/:sid/payroll', (c) => ({ body: PR.listPayrolls(db, c.user, st(c)) }));
-  route('POST', '/api/stations/:sid/payroll', (c) => ({ status: 201, body: PR.createPayroll(db, c.user, st(c), c.body) }));
+  route('POST', '/api/stations/:sid/payroll', (c) => made(PR.createPayroll(db, c.user, st(c), c.body)));
   route('GET', '/api/stations/:sid/payroll/:id', (c) => ({ body: PR.getPayroll(db, c.user, st(c), id(c.p.id)) }));
   route('POST', '/api/stations/:sid/payroll/:id/void', (c) => ({ body: PR.voidPayroll(db, c.user, st(c), id(c.p.id), c.body && c.body.reason) }));
   route('GET', '/api/stations/:sid/analytics', (c) => ({ body: AN.dashboard(db, c.user, st(c), c.q) }));

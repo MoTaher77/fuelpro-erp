@@ -546,4 +546,4 @@ function periodize(st, q) {
   return { ...st, from, to, opening, entries: rows, balance: closing, total_debit: live.reduce((s, e) => s + e.debit, 0), total_credit: live.reduce((s, e) => s + e.credit, 0) };
 }
 
-module.exports = { stockMonthly, rateOn, listCurrencies, saveCurrency, setRate, revaluation, listAssets, saveAsset, runDepreciation, salesRegister, salesBill, purchases, purchaseDetail, profitByMonth, priceHistory, getBrand, setBrand, periodize, DOC_SOURCES, partyExtras, partyExtrasMany, accountTree, createAccount, updateAccount, checkLine, boxes, listVouchers, getVoucher, createVoucher, voidVoucher, shiftVoucherCash, meterSheet };
+module.exports = { stockMonthly, rateOn, listCurrencies, saveCurrency, setRate, revaluation, listAssets, saveAsset, runDepreciation, salesRegister, salesBill, purchases, purchaseDetail, profitByMonth, priceHistory, getBrand, setBrand, periodize, DOC_SOURCES, partyExtras, partyExtrasMany, accountTree, createAccount, updateAccount, checkLine, boxes, listVouchers, getVoucher, createVoucher: S.once('voucher', 'voucher.create', createVoucher), voidVoucher, shiftVoucherCash, meterSheet };

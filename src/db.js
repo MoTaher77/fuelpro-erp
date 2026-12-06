@@ -624,6 +624,23 @@ ALTER TABLE wa_settings ADD COLUMN web_daily INTEGER NOT NULL DEFAULT 150 CHECK(
 ALTER TABLE wa_outbox ADD COLUMN via TEXT CHECK(via IS NULL OR via IN('cloud','web'));
 ALTER TABLE wa_outbox ADD COLUMN no_cloud INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE msg_attempts ADD COLUMN via TEXT CHECK(via IS NULL OR via IN('cloud','web'));
+`,
+/* v30 (0.61.3): one key per money document (ADR-58). The screen sends `client_id` (one random key per «save», like the sales' own);
+   the server remembers, in the same transaction as the document, who used it, for what kind of document, a hash of the request and
+   the answer, so a second «save» after a lost reply gets the FIRST answer back instead of a second payment / voucher / expense /
+   delivery. Additive only: no existing table changes. A key is forgotten after 60 days (pruned when a new key is stored). */
+`
+CREATE TABLE IF NOT EXISTS idem_keys(
+  station_id INTEGER NOT NULL REFERENCES stations(id),
+  client_id  TEXT NOT NULL,
+  kind       TEXT NOT NULL,
+  user_id    INTEGER NOT NULL REFERENCES users(id),
+  req_hash   TEXT NOT NULL,
+  response   TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY(station_id, client_id)
+);
+CREATE INDEX IF NOT EXISTS idem_keys_at ON idem_keys(created_at);
 `
 ];
 

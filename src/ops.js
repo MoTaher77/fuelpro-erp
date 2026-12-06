@@ -639,8 +639,8 @@ function integrity(db, user) {
   return { ok: checks.every(c => c.ok), checks };
 }
 
-module.exports = { shiftTotals, openShiftCmd, closeShift, approveShift, unapproveShift, reopenShift, shiftDetail, listShifts, cashMove, voidCashMove,
-  listSuppliers, createSupplier, updateSupplier, supplierPayment, voidSupplierPayment, supplierStatement, supplierBalance, ageing,
-  updateTank, createTransfer, voidTransfer, listTransfers, stockMoves, stockReconciliation, updateCustomer,
+module.exports = { shiftTotals, openShiftCmd, closeShift, approveShift, unapproveShift, reopenShift, shiftDetail, listShifts, cashMove: S.once('cash_move', 'cash.move', cashMove), voidCashMove,
+  listSuppliers, createSupplier, updateSupplier, supplierPayment: S.once('supplier_payment', 'supplier.pay', supplierPayment), voidSupplierPayment, supplierStatement, supplierBalance, ageing,
+  updateTank, createTransfer: S.once('transfer', 'transfer.create', createTransfer), voidTransfer, listTransfers, stockMoves, stockReconciliation, updateCustomer,
   listAccounts, createAccount, updateAccount, listJournals, getJournal, createJournal, postJournal, deleteDraft, reverseJournal,
   trialBalance, incomeStatement, balanceSheet, cashFlow, accountLedger, lockPeriod, integrity };

@@ -320,4 +320,4 @@ function shiftCash(db, shiftId) {
   return db.prepare("SELECT COALESCE(SUM(amount),0) v FROM employee_moves WHERE shift_id=? AND method='cash' AND voided_at IS NULL").get(shiftId).v;
 }
 
-module.exports = { carryGroups, carryPreview, carryOver, carryUndo, listEmployees, createEmployee, updateEmployee, createMove, voidMove, listMoves, payrollDraft, createPayroll, listPayrolls, getPayroll, voidPayroll, statement, shiftCash, balances };
+module.exports = { carryGroups, carryPreview, carryOver, carryUndo, listEmployees, createEmployee, updateEmployee, createMove: S.once('employee_move', 'payroll.pay', createMove), voidMove, listMoves, payrollDraft, createPayroll: S.once('payroll', 'payroll.manage', createPayroll), listPayrolls, getPayroll, voidPayroll, statement, shiftCash, balances };
