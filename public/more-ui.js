@@ -327,16 +327,27 @@
     const hour = F.sel('waHour', [['', '—'], ...Array.from({ length: 24 }, (_, i) => [String(i), String(i).padStart(2, '0') + ':00'])], w.day_hour == null ? '' : String(w.day_hour));
     const tpl = Object.fromEntries(Object.entries(w.templates).map(([k, t]) => [k, h('input', { dir: 'ltr', value: t.name, 'aria-label': T('mk.' + k) })]));
     const lang = h('input', { id: 'waLang', dir: 'ltr', value: w.lang, style: 'max-width:8em' });
-    const state = () => h('span', { class: 'pill ' + (w.enabled && w.token_set && w.phone_id ? 'cash' : '') }, T(w.enabled && w.token_set && w.phone_id ? 'waOn' : 'waOffState'));
+    /* 0.59.0 (ADR-55): Meta direct or 360dialog (prepaid), and which WhatsApp sends: the official API, the phone linked by QR, or both */
+    const prov = F.sel('waProv', w.providers.map(k => [k, T('wp.' + k)]), w.provider), route = F.sel('waRoute', w.routes.map(k => [k, T('wr2.' + k)]), w.route);
+    const daily = h('input', { id: 'waDaily', type: 'number', min: 1, max: 1000, dir: 'ltr', value: w.web_daily, style: 'max-width:8em' });
+    const pidField = F.field(T('waPhoneId'), pid), tokField = F.field(T('waToken'), tok);
+    const showProv = () => { const d = prov.value === '360dialog'; pidField.hidden = d; tokField.firstChild.textContent = T(d ? 'waKey360' : 'waToken'); tok.placeholder = w.token_set ? T('waTokSet') : d ? 'API key' : 'EAAG…'; reg.hidden = !d; };
+    const regOut = h('span', { class: 'hint' });
+    const reg = h('div', { class: 'row', hidden: true }, h('button', { class: 'btn ghost', type: 'button', onclick: guard(async () => {
+      const r = await api('POST', '/api/wa/hook/register', { origin: location.origin }); regOut.className = 'hint ' + (r.ok ? 'good' : 'bad'); regOut.textContent = r.ok ? T('waReg360Ok') : T('waTestBad') + ' ' + (r.error || ''); }) }, T('waReg360')), regOut);
+    prov.onchange = showProv;
+    const isOn = () => !!(w.enabled && w.ready);
+    const state = () => h('span', { class: 'pill ' + (isOn() ? 'cash' : '') }, T(isOn() ? 'waOn' : 'waOffState'));
     const head = h('div', { class: 'row between' }, h('h3', null, T('waAutoTitle')), state());
     const save = guard(async () => {
       const b = { enabled: en.checked, phone_id: pid.value.trim(), kinds: Object.fromEntries(Object.entries(kinds).map(([k, c]) => [k, c.checked])), owner_phone: owner.value.trim(), day_hour: hour.value === '' ? null : +hour.value,
-        lang: lang.value.trim() || 'ar', templates: Object.fromEntries(Object.entries(tpl).map(([k, i]) => [k, i.value.trim()]).filter(([, v]) => v)) };
+        lang: lang.value.trim() || 'ar', templates: Object.fromEntries(Object.entries(tpl).map(([k, i]) => [k, i.value.trim()]).filter(([, v]) => v)),
+        provider: prov.value, route: route.value, web_daily: +daily.value || 150 };
       if (tok.value.trim()) b.token = tok.value.trim();
       const secEl = document.getElementById('waSecret'); if (secEl && secEl.value.trim()) b.app_secret = secEl.value.trim();
       Object.assign(w, await api('PUT', '/api/wa/settings', b)); tok.value = ''; tok.placeholder = w.token_set ? T('waTokSet') : 'EAAG…';
       if (secEl) { secEl.value = ''; secEl.placeholder = w.hook && w.hook.secret_set ? T('waSecretSet') : '0123abcd…'; }
-      S.waReady = !!(w.enabled && w.token_set && w.phone_id); head.lastChild.replaceWith(state()); toast(T('saved'));
+      S.waReady = isOn(); head.lastChild.replaceWith(state()); showProv(); toast(T('saved'));
     });
     const tTo = h('input', { type: 'tel', dir: 'ltr', placeholder: '7XXXXXXXX', 'aria-label': T('waTestTo') }), tOut = h('p', { class: 'hint', style: 'margin:0' });
     const testBtn = h('button', { class: 'btn ghost', type: 'button', onclick: guard(async () => {
@@ -352,17 +363,49 @@
         F.field(T('waHookUrl'), h('div', { class: 'row', style: 'margin:0' }, h('code', { class: 'key', dir: 'ltr', style: 'overflow-wrap:anywhere' }, hookUrl), copyBtn(hookUrl))),
         hk.verify_token ? F.field(T('waHookToken'), h('div', { class: 'row', style: 'margin:0' }, h('code', { class: 'key', dir: 'ltr', style: 'overflow-wrap:anywhere' }, hk.verify_token), copyBtn(hk.verify_token))) : null,
         F.field(T('waAppSecret'), sec2))) : null;
-    const dis = !own; for (const el of [en, pid, tok, owner, hour, lang, ...Object.values(kinds), ...Object.values(tpl)]) el.disabled = dis;
+    const dis = !own; for (const el of [en, pid, tok, owner, hour, lang, prov, route, daily, ...Object.values(kinds), ...Object.values(tpl)]) el.disabled = dis;
+    showProv();
     return sec(null, head, h('p', { class: 'hint' }, T('waAutoHelp')),
       !w.sealed ? h('p', { class: 'note warn' }, T('waNotSealed')) : null,
       w.token_from_env ? h('p', { class: 'hint' }, T('waTokEnv')) : null,
-      h('div', { class: 'grid' }, h('label', { class: 'chk' }, en, ' ', T('waEnable')), F.field(T('waPhoneId'), pid), F.field(T('waToken'), tok), F.field(T('waLangCode'), lang)),
+      h('div', { class: 'grid' }, h('label', { class: 'chk' }, en, ' ', T('waEnable')), F.field(T('waRoute'), route), F.field(T('waProvider'), prov), pidField, tokField, F.field(T('waLangCode'), lang)),
+      h('p', { class: 'hint' }, T('waRouteHint')), reg,
       h('p', { class: 'muted small', style: 'margin:0' }, T('waKinds')), kindRow,
       h('div', { class: 'grid' }, F.field(T('waOwnerPhone'), owner), F.field(T('waDayHour'), hour)),
       h('details', null, h('summary', null, T('waTplNames')), h('p', { class: 'hint' }, T('waTplHelp')), h('div', { class: 'grid' }, Object.entries(tpl).map(([k, i]) => F.field(T('mk.' + k) + ' (' + w.templates[k].vars.length + ')', i)))),
       hookBox,
       own ? h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: save }, T('save'))) : h('p', { class: 'hint' }, T('waOwnerOnly')),
-      own ? h('div', { class: 'row' }, tTo, testBtn) : null, tOut);
+      own ? h('div', { class: 'row' }, tTo, testBtn) : null, tOut,
+      own ? await webBox(w, daily) : null);
+  }
+  /* «واتساب عبر QR» (0.59.0, ADR-55): link a phone like WhatsApp Web; unofficial, so it says so plainly */
+  async function webBox(w, daily) {
+    const box = h('div', { class: 'stack' }), qrSlot = h('div', { class: 'qr' }), line = h('p', { class: 'hint', style: 'margin:0' });
+    let timer = null;
+    const stop = () => { if (timer) { clearTimeout(timer); timer = null; } };
+    const draw = (r) => {
+      stop();
+      const st = r.available ? r.status : 'missing';
+      pill.className = 'pill ' + (st === 'open' ? 'cash' : st === 'logged_out' ? 'credit' : '');
+      pill.textContent = T('wws.' + st) + (st === 'open' && r.me ? ' — +' + r.me : '');
+      let qr = null; if (r.qr) { try { qr = window.QR ? QR.svg(r.qr, 260) : null; } catch { qr = null; } }
+      qrSlot.replaceChildren(...(qr ? [qr] : [])); qrSlot.hidden = !qr;
+      line.textContent = !r.available ? T(r.reason === 'off' ? 'wwOffEnv' : 'wwMissing') : st === 'qr' ? T('wwScan') : st === 'open' ? T('wwToday', { n: r.sent_today || 0, m: daily.value || w.web_daily }) : r.error && st !== 'off' ? T('wwErr', { e: r.error }) : '';
+      linkBtn.hidden = !r.available || st === 'open' || st === 'qr'; outBtn.hidden = !(st === 'open' || st === 'connecting' || st === 'qr');
+      testRow.hidden = st !== 'open';
+      /* while a QR is shown or the link is being made, look again every 2 s (the QR changes about every 20 s) */
+      if (['qr', 'starting', 'connecting'].includes(st) && box.isConnected !== false) timer = setTimeout(() => { if (!box.isConnected) return stop(); api('GET', '/api/wa/web').then(draw, stop); }, 2000);
+    };
+    const pill = h('span', { class: 'pill' });
+    const linkBtn = h('button', { class: 'btn', type: 'button', onclick: guard(async () => draw(await api('POST', '/api/wa/web/start'))) }, F.waIcon(), ' ', T('wwLink'));
+    const outBtn = h('button', { class: 'btn ghost', type: 'button', onclick: guard(async () => { if (!confirm(T('wwLogoutQ'))) return; draw(await api('POST', '/api/wa/web/logout')); toast(T('saved')); }) }, T('wwLogout'));
+    const to = h('input', { type: 'tel', dir: 'ltr', placeholder: '7XXXXXXXX', 'aria-label': T('waTestTo') }), tOut = h('span', { class: 'hint' });
+    const testRow = h('div', { class: 'row' }, to, h('button', { class: 'btn ghost', type: 'button', onclick: guard(async () => {
+      const r = await api('POST', '/api/wa/web/test', { to: to.value.trim() }); tOut.className = 'hint ' + (r.ok ? 'good' : 'bad'); tOut.textContent = r.ok ? T('waTestOk', { to: r.to }) : T('waTestBad') + ' ' + (F.D['wwe.' + r.error] ? T('wwe.' + r.error) : r.error || ''); }) }, T('waTest')), tOut);
+    box.append(h('div', { class: 'row between' }, h('h3', null, T('wwTitle')), pill), h('p', { class: 'note warn' }, T('wwWarn')), h('p', { class: 'hint' }, T('wwHelp')),
+      h('div', { class: 'grid' }, F.field(T('wwDaily'), daily)), qrSlot, line, h('div', { class: 'row' }, linkBtn, outBtn), testRow);
+    draw(w.web || { available: false });
+    return h('details', { open: w.route !== 'cloud' ? '' : null }, h('summary', null, T('wwTitle')), box);
   }
   /* what the sender did: queued, sent, failed (with Meta's reason), cancelled (no phone / opted out) */
   async function outboxSection() {
@@ -372,7 +415,7 @@
       const rows = await api('GET', sp('/wa/outbox' + (st.value ? '?status=' + st.value : '')));
       out.replaceChildren(rows.length ? grid([[T('time')], [T('msgKind')], [T('party')], [T('phone')], [T('status')], [T('note')], ['']],
         rows.map(r => [F.fdt(r.created_at), r.src === 'pdf' ? h('span', null, T('mk.pdf'), r.file_name ? h('div', { class: 'muted small' }, r.file_name) : null) : T('mk.' + r.kind), r.party_name || (r.party_type === 'owner' ? T('owner') : '—'), h('span', { class: 'ltr-num' }, r.to_number),
-          h('span', { class: 'stack', style: 'gap:4px' }, h('span', { class: 'pill ' + ({ sent: 'cash', failed: 'credit' })[r.status] || '' }, T('ws.' + r.status), r.channel ? ' · ' + T('ch.' + r.channel) : ''),
+          h('span', { class: 'stack', style: 'gap:4px' }, h('span', { class: 'pill ' + ({ sent: 'cash', failed: 'credit' })[r.status] || '' }, T('ws.' + r.status), r.channel ? ' · ' + T('ch.' + r.channel) : '', r.channel === 'wa' && r.via === 'web' ? ' (QR)' : ''),
             r.dlv && r.status === 'sent' ? h('span', { class: 'pill ' + ({ delivered: 'cash', read: 'cash', failed: 'credit' })[r.dlv] || '', title: r.dlv_at ? F.fdt(r.dlv_at) : '' }, T('dl.' + r.dlv)) : null),   // what Meta said afterwards (webhook, 0.58.0)
           r.dlv === 'failed' && r.dlv_error ? h('span', { class: 'small ltr bad' }, r.dlv_error)
             : r.last_error ? (D_WR[r.last_error] ? T('wr.' + r.last_error) : h('span', { class: 'small ltr' }, r.last_error)) : r.attempts && r.attempts.includes('|') ? h('span', { class: 'small ltr' }, r.attempts) : (r.tries > 1 ? T('waTries', { n: r.tries }) : ''),

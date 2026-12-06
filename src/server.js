@@ -16,6 +16,7 @@ const AL = require('./alerts');
 const MS = require('./messages');
 const WA = require('./wa');
 const WH = require('./wahook');
+const WEB = require('./waweb');
 const TG = require('./telegram');
 const BR = require('./bankrec');
 const PR = require('./payroll');
@@ -36,6 +37,8 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   const backupTimer = BK.schedule(db, dbPath);
   /* the WhatsApp sender runs beside a real database (not the in-memory test ones unless a test asks) */
   const stopWa = (waSender ?? dbPath !== ':memory:') ? WA.start(db, { fetchImpl: waFetch }) : null;
+  WEB.init(db, dbPath);  /* WhatsApp by QR (0.59.0): sessions in data/waweb/<org>/; reconnected at start beside a real database */
+  if (dbPath !== ':memory:' && waSender !== false) WEB.resume(db);
   TG.init(db, dbPath);   /* Telegram (0.56): settings in data/telegram.json; the bot listens by long polling beside a real database */
   const stopTg = (tgPoller ?? dbPath !== ':memory:') ? TG.start(db, { fetchImpl: waFetch }) : null;
   appUrl = String(appUrl).replace(/\/+$/, '');   // reset links use this fixed address, never the request's Host header
@@ -227,7 +230,13 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('PUT', '/api/stations/:sid/wa/optout', (c) => ({ body: WA.optOut(db, c.user, st(c), c.body || {}) }));
   /* 0.58.0 (ADR-54): Meta's webhook (public: Meta signs every call with the app secret) and PDF files from the station number */
   route('GET', '/api/wa/webhook', (c) => ({ text: WH.verify(db, c.q) }), { public: true });
-  route('POST', '/api/wa/webhook', (c) => ({ body: WH.receive(db, c.raw, c.headers) }), { public: true, raw: true });
+  route('POST', '/api/wa/webhook', (c) => ({ body: WH.receive(db, c.raw, c.headers, c.q) }), { public: true, raw: true });
+  /* 0.59.0 (ADR-55): the phone linked by QR (unofficial route) and the 360dialog webhook */
+  route('GET', '/api/wa/web', (c) => ({ body: WA.webStatus(db, c.user) }));
+  route('POST', '/api/wa/web/start', async (c) => ({ body: await WA.webStart(db, c.user) }));
+  route('POST', '/api/wa/web/logout', async (c) => ({ body: await WA.webLogout(db, c.user) }));
+  route('POST', '/api/wa/web/test', async (c) => ({ body: await WA.webTest(db, c.user, c.body || {}) }));
+  route('POST', '/api/wa/hook/register', async (c) => ({ body: await WA.registerHook(db, c.user, c.body || {}, waFetch) }));
   route('GET', '/api/stations/:sid/wa/status', (c) => ({ body: WA.pdfStatus(db, c.user, st(c), c.q) }));
   route('POST', '/api/stations/:sid/wa/document', async (c) => ({ status: 201, body: await WA.sendPdf(db, c.user, st(c), c.body || {}, waFetch) }), { maxBody: 30_000_000 });
   route('POST', '/api/stations/:sid/wa/render', async (c) => ({ status: 201, body: await WA.sendRender(db, c.user, st(c), c.body || {}, waFetch) }), { maxBody: 16_000_000 });
@@ -429,7 +438,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
       send(res, 500, { error: { code: 'INTERNAL', message: 'Internal error' } });
     }
   });
-  server.on('close', () => { if (backupTimer) clearInterval(backupTimer); if (stopWa) stopWa(); if (stopTg) stopTg(); });
+  server.on('close', () => { if (backupTimer) clearInterval(backupTimer); if (stopWa) stopWa(); if (stopTg) stopTg(); WEB.stopAll(db); });
   /* compress the app files once in the background, so the first visitor after a start does not wait for it (~0.7 s of brotli) */
   const warmStatic = () => { try { const ix = fs.statSync(INDEX); compressed(indexEntry(ix), INDEX, () => {});
     for (const n of fs.readdirSync(PUBLIC)) { const f = path.join(PUBLIC, n), st = fs.statSync(f); if (st.isFile() && COMPRESSIBLE.has(path.extname(f))) compressed(entrySync(f, st), f, () => {}); } } catch { /* optional */ } };

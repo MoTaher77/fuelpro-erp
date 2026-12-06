@@ -1,0 +1,197 @@
+'use strict';
+/* 0.59.0 (ADR-55): WhatsApp without Meta's payment wall — 360dialog (prepaid Meta partner: same messages, its own address and key,
+   an unsigned webhook trusted by the token in its address) and a phone linked by QR (unofficial; the library is replaced by a fake
+   here: nothing leaves the machine). Also: a message Meta accepted and later failed to deliver goes again by QR / Telegram. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { createApp } = require('../src/server');
+const WA = require('../src/wa');
+const WEB = require('../src/waweb');
+
+/* a stand-in for @whiskeysockets/baileys: one socket per start, events fired by the test */
+const sent = []; let sock = null;
+const fakeLib = {
+  DisconnectReason: { loggedOut: 401 },
+  fetchLatestBaileysVersion: async () => ({ version: [2, 3000, 1] }),
+  useMultiFileAuthState: async (dir) => ({ state: {}, saveCreds: () => fs.writeFileSync(path.join(dir, 'creds.json'), '{}') }),
+  default: () => {
+    const on = {};
+    sock = { ev: { on: (e, f) => { on[e] = f; } }, emit: (e, v) => on[e] && on[e](v), user: null,
+      onWhatsApp: async (n) => [{ exists: !String(n).endsWith('000'), jid: n + '@s.whatsapp.net' }],
+      sendMessage: async (jid, c) => { sent.push({ jid, c }); return { key: { id: 'WEB' + sent.length } }; },
+      logout: async () => {}, end: () => {} };
+    return sock;
+  }
+};
+const link = async () => { sock.emit('connection.update', { qr: '2@QRDATA,abc,def,1' }); sock.emit('creds.update'); sock.user = { id: '967733000111:5@s.whatsapp.net' }; sock.emit('connection.update', { connection: 'open' }); };
+
+const calls = []; let reply = null;
+const fakeFetch = async (url, opt) => {
+  const media = /\/media$/.test(url);
+  calls.push({ url, headers: opt.headers, body: media ? null : JSON.parse(opt.body) });
+  const r = (reply && reply(url)) || (media ? { status: 200, body: { id: 'm1' } } : { status: 200, body: { messages: [{ id: 'wamid.' + calls.length }] } });
+  return { ok: r.status < 300, status: r.status, statusText: 'x', json: async () => r.body };
+};
+
+let base, server, db, n = 0, dir;
+test.before(async () => {
+  process.env.APP_SECRET = 'test-secret-for-sealing';
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fp-waweb-'));
+  WEB._setLib(fakeLib, { gapMs: [0, 0] });
+  const app = createApp({ dbPath: path.join(dir, 'fp.db'), mailer: { send: async () => {} }, waSender: false, waFetch: fakeFetch }); server = app.server; db = app.db;
+  await new Promise(r => server.listen(0, '127.0.0.1', r)); base = `http://127.0.0.1:${server.address().port}`;
+});
+test.after(async () => { delete process.env.APP_SECRET; WEB.stopAll(db); await new Promise(r => server.close(r)); fs.rmSync(dir, { recursive: true, force: true }); });
+function client() {
+  let cookie = '';
+  const call = async (method, p, body, headers = {}) => {
+    const res = await fetch(base + p, { method, headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}), ...headers }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) });
+    const sc = res.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    const t = await res.text(); let j; try { j = t ? JSON.parse(t) : undefined; } catch { j = t; }
+    return { status: res.status, body: j };
+  };
+  return { get: (p) => call('GET', p), post: (p, b, hd) => call('POST', p, b ?? {}, hd), put: (p, b) => call('PUT', p, b) };
+}
+const ok = (r, code = 200) => { assert.equal(r.status, code, JSON.stringify(r.body)); return r.body; };
+async function org() {
+  const c = client();
+  const r = ok(await c.post('/api/auth/register', { org_name: 'DEMO Q', name: 'Owner', email: `q${Date.now()}-${++n}@ex.com`, password: 'correct horse battery', station: { name: 'A', currency: 'YER', timezone: 'Asia/Aden' } }), 201);
+  const p = `/api/stations/${r.station_id}`;
+  const fuel = ok(await c.post(`${p}/fuels`, { name: 'Diesel', price_e4: 5_000_000, cost_e4: 4_000_000 }), 201).id;
+  const tank = ok(await c.post(`${p}/tanks`, { name: 'T1', fuel_id: fuel, capacity_ml: 20_000_000, level_ml: 10_000_000 }), 201).id;
+  const pump = ok(await c.post(`${p}/pumps`, { name: 'P1', tank_id: tank, meter_ml: 1_000_000 }), 201).id;
+  const cust = ok(await c.post(`${p}/customers`, { name: 'Client Q', phone: '771234567' }), 201).id;
+  const orgId = db.prepare('SELECT org_id FROM stations WHERE id=?').get(r.station_id).org_id;
+  return { c, p, sid: r.station_id, pump, cust, orgId };
+}
+const credit = (s, cust) => s.c.post(`${s.p}/sales`, { client_id: 'q-' + (++n) + '-' + Date.now(), pump_id: s.pump, quantity_ml: 20_000, pay_type: 'credit', customer_id: cust || s.cust });
+const lastBox = (s) => db.prepare('SELECT * FROM wa_outbox WHERE station_id=? ORDER BY id DESC').get(s.sid);
+const PDF = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(2000, 32)]).toString('base64');
+
+test('QR: link by scanning (the QR is shown, then the phone), the session kept on disk; only the owner links; unlink forgets it', async () => {
+  const s = await org();
+  assert.equal(ok(await s.c.get('/api/wa/web')).status, 'off');
+  let r = ok(await s.c.post('/api/wa/web/start'));
+  assert.equal(r.status, 'starting');
+  sock.emit('connection.update', { qr: '2@QRDATA,abc,def,1' });
+  r = ok(await s.c.get('/api/wa/web')); assert.deepEqual([r.status, r.qr], ['qr', '2@QRDATA,abc,def,1']);
+  await link();
+  r = ok(await s.c.get('/api/wa/web')); assert.deepEqual([r.status, r.me, r.qr], ['open', '967733000111', null]);
+  const keys = path.join(dir, 'waweb', String(s.orgId));
+  assert.ok(fs.existsSync(path.join(keys, 'creds.json')), 'the link keys live beside the database');
+  assert.equal((fs.statSync(keys).mode & 0o777).toString(8), '700');
+  /* a manager cannot link or unlink */
+  const email = `m${Date.now()}-${++n}@ex.com`;
+  ok(await s.c.post('/api/users', { name: 'm', email, password: 'staff password 12', role: 'manager', station_ids: [s.sid] }), 201);
+  const m = client(); ok(await m.post('/api/auth/login', { email, password: 'staff password 12' }));
+  assert.equal((await m.post('/api/wa/web/start')).status, 403); assert.equal((await m.post('/api/wa/web/logout')).status, 403);
+  /* a test message from the linked phone */
+  sent.length = 0;
+  const t = ok(await s.c.post('/api/wa/web/test', { to: '771234567' }));
+  assert.equal(t.ok, true); assert.deepEqual(sent[0], { jid: '967771234567@s.whatsapp.net', c: { text: 'FuelPro ✓ (QR)' } });
+  assert.equal(ok(await s.c.post('/api/wa/web/test', { to: '771234000' })).error, 'NOT_ON_WHATSAPP', 'a number not on WhatsApp gets nothing');
+  /* unlinked from the phone itself: the keys are useless and removed */
+  sock.emit('connection.update', { connection: 'close', lastDisconnect: { error: { output: { statusCode: 401 } } } });
+  assert.equal(ok(await s.c.get('/api/wa/web')).status, 'logged_out'); assert.equal(fs.existsSync(keys), false);
+  /* link again, then «فصل» from the screen */
+  ok(await s.c.post('/api/wa/web/start')); await link();
+  assert.equal(ok(await s.c.post('/api/wa/web/logout')).status, 'off'); assert.equal(fs.existsSync(keys), false);
+  assert.ok(db.prepare("SELECT 1 FROM audit WHERE action='wa.web.logout'").get());
+});
+
+test('QR route: the outbox text goes from the linked phone (no template, no Meta); the daily cap and «not on WhatsApp» stop it', async () => {
+  const s = await org();
+  ok(await s.c.post('/api/wa/web/start')); await link();
+  ok(await s.c.put('/api/wa/settings', { enabled: true, route: 'web', web_daily: 2, kinds: { sale: true } }));
+  assert.equal(ok(await s.c.get('/api/wa/settings')).ready, true, 'ready with no Meta token at all');
+  sent.length = 0; calls.length = 0;
+  ok(await credit(s), 201); await WA.tick(db, fakeFetch);
+  let o = lastBox(s);
+  assert.deepEqual([o.status, o.channel, o.via], ['sent', 'wa', 'web']); assert.equal(calls.length, 0, 'Meta was not called');
+  assert.equal(sent.length, 1); assert.match(sent[0].c.text, /Client Q/); assert.equal(sent[0].jid, '967771234567@s.whatsapp.net');
+  const row = ok(await s.c.get(`${s.p}/wa/outbox`))[0]; assert.equal(row.via, 'web');
+  /* «not on WhatsApp»: final, not retried */
+  const nobody = ok(await s.c.post(`${s.p}/customers`, { name: 'No WA', phone: '771234000' }), 201).id;
+  ok(await credit(s, nobody), 201); await WA.tick(db, fakeFetch);
+  o = lastBox(s); assert.deepEqual([o.status, o.last_error], ['failed', 'NOT_ON_WHATSAPP']);
+  /* the cap: 2 a day (one sent above, one more allowed) */
+  ok(await credit(s), 201); await WA.tick(db, fakeFetch); assert.equal(lastBox(s).status, 'sent');
+  ok(await credit(s), 201); await WA.tick(db, fakeFetch);
+  o = lastBox(s); assert.deepEqual([o.status, o.last_error], ['failed', 'WEB_DAILY_CAP']);
+  /* a PDF by the linked phone: the cap stops it too, until it is raised */
+  sent.length = 0;
+  assert.equal((await s.c.post(`${s.p}/wa/document`, { party_type: 'customer', party_id: s.cust, file_name: 'كشف', caption: 'كشف حسابكم', data: PDF })).body.error.code, 'WEB_DAILY_CAP');
+  ok(await s.c.put('/api/wa/settings', { web_daily: 50 }));
+  const d = ok(await s.c.post(`${s.p}/wa/document`, { party_type: 'customer', party_id: s.cust, file_name: 'كشف', caption: 'كشف حسابكم', data: PDF }), 201);
+  assert.equal(d.how, 'web');
+  const doc = sent.at(-1).c; assert.equal(doc.mimetype, 'application/pdf'); assert.equal(doc.fileName, 'كشف.pdf'); assert.equal(doc.caption, 'كشف حسابكم'); assert.ok(Buffer.isBuffer(doc.document));
+  assert.equal(db.prepare("SELECT via FROM msg_attempts WHERE kind='pdf' ORDER BY id DESC").get().via, 'web');
+  WEB.stopAll(db);
+});
+
+test('Meta accepted, then reported «not delivered» (131042): the message goes again by the linked phone, keeping Meta\'s reason', async () => {
+  const s = await org();
+  ok(await s.c.post('/api/wa/web/start')); await link();
+  const SECRET = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
+  ok(await s.c.put('/api/wa/settings', { enabled: true, route: 'cloud_web', phone_id: '123123123', token: 'EAAG-x', app_secret: SECRET, kinds: { sale: true } }));
+  sent.length = 0;
+  ok(await credit(s), 201); await WA.tick(db, fakeFetch);
+  let o = lastBox(s); assert.deepEqual([o.status, o.via], ['sent', 'cloud']); assert.equal(sent.length, 0, 'the official API first');
+  const raw = JSON.stringify({ entry: [{ changes: [{ value: { metadata: { phone_number_id: '123123123' }, statuses: [{ id: o.wa_id, status: 'failed', timestamp: '1796515800', errors: [{ code: 131042, title: 'Business eligibility payment issue' }] }] } }] }] });
+  ok(await client().post('/api/wa/webhook', raw, { 'X-Hub-Signature-256': 'sha256=' + crypto.createHmac('sha256', SECRET).update(raw).digest('hex') }));
+  o = lastBox(s); assert.deepEqual([o.status, o.no_cloud], ['queued', 1]); assert.match(o.last_error, /^cloud: 131042/);
+  const before = calls.length;
+  await WA.tick(db, fakeFetch);
+  o = lastBox(s);
+  assert.deepEqual([o.status, o.via, o.channel], ['sent', 'web', 'wa']); assert.equal(calls.length, before, 'Meta is not tried again for it');
+  assert.match(o.last_error, /131042/, 'the reason stays as the note'); assert.equal(sent.length, 1);
+  /* without another way (no QR, no Telegram), the failure just stays shown */
+  WEB.stopAll(db); await WEB.logout(db, s.orgId);
+  ok(await credit(s), 201); await WA.tick(db, fakeFetch);
+  const o2 = lastBox(s);
+  const raw2 = JSON.stringify({ entry: [{ changes: [{ value: { metadata: { phone_number_id: '123123123' }, statuses: [{ id: o2.wa_id, status: 'failed', timestamp: '1796515800', errors: [{ code: 131042, title: 'x' }] }] } }] }] });
+  ok(await client().post('/api/wa/webhook', raw2, { 'X-Hub-Signature-256': 'sha256=' + crypto.createHmac('sha256', SECRET).update(raw2).digest('hex') }));
+  assert.deepEqual([lastBox(s).status, lastBox(s).dlv], ['sent', 'failed']);
+});
+
+test('360dialog: the same messages to its address with its key; its webhook is trusted by the token in the address; registering it', async () => {
+  const s = await org(), meta = await org();
+  ok(await s.c.put('/api/wa/settings', { enabled: true, provider: '360dialog', token: 'D360-KEY-123', kinds: { sale: true } }));
+  const w = ok(await s.c.get('/api/wa/settings')); assert.equal(w.provider, '360dialog'); assert.equal(w.ready, true, 'no Phone Number ID needed');
+  calls.length = 0;
+  ok(await credit(s), 201); await WA.tick(db, fakeFetch);
+  assert.equal(calls[0].url, 'https://waba-v2.360dialog.io/messages'); assert.equal(calls[0].headers['D360-API-KEY'], 'D360-KEY-123');
+  assert.equal(calls[0].headers.Authorization, undefined); assert.equal(calls[0].body.template.name, 'fp_credit_sale');
+  const o = lastBox(s); assert.equal(o.status, 'sent');
+  /* its webhook: unsigned, trusted by ?k=<verify token> for that organisation only */
+  const st = (id) => JSON.stringify({ entry: [{ changes: [{ value: { metadata: { phone_number_id: 'whatever' }, statuses: [{ id, status: 'delivered', timestamp: '1796515800' }] } }] }] });
+  assert.equal((await client().post('/api/wa/webhook?k=wrong', st(o.wa_id))).status, 401);
+  ok(await client().post('/api/wa/webhook?k=' + w.hook.verify_token, st(o.wa_id)));
+  assert.equal(lastBox(s).dlv, 'delivered');
+  const mt = ok(await meta.c.get('/api/wa/settings')).hook.verify_token;
+  assert.equal((await client().post('/api/wa/webhook?k=' + mt, st(o.wa_id))).status, 401, 'an organisation on Meta direct needs Meta\'s signature');
+  /* «تسجيل الـ Webhook لدى 360dialog» */
+  calls.length = 0;
+  ok(await s.c.post('/api/wa/hook/register', { origin: 'https://fuelpro-ye.com' }));
+  assert.equal(calls[0].url, 'https://waba-v2.360dialog.io/v1/configs/webhook');
+  assert.equal(calls[0].body.url, 'https://fuelpro-ye.com/api/wa/webhook?k=' + w.hook.verify_token);
+  assert.equal((await s.c.post('/api/wa/hook/register', { origin: 'http://insecure.example' })).status, 400);
+  assert.equal((await meta.c.post('/api/wa/hook/register', { origin: 'https://x.example' })).status, 409, 'only for 360dialog');
+});
+
+test('without the library (or WA_WEB=off): QR says so and everything else works as before', async () => {
+  const s = await org();
+  WEB._setLib(null);
+  try {
+    const r = ok(await s.c.get('/api/wa/web')); assert.deepEqual([r.available, r.reason], [false, 'missing']);
+    assert.equal((await s.c.post('/api/wa/web/start')).body.error.code, 'WEB_OFF');
+    ok(await s.c.put('/api/wa/settings', { enabled: true, route: 'web' }));
+    assert.equal(ok(await s.c.get('/api/wa/settings')).ready, false, 'a QR-only route with no QR library is not ready');
+  } finally { WEB._setLib(fakeLib, { gapMs: [0, 0] }); }
+  process.env.WA_WEB = 'off';
+  try { assert.equal(ok(await s.c.get('/api/wa/web')).reason, 'off'); } finally { delete process.env.WA_WEB; }
+});

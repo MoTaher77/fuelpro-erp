@@ -1,6 +1,6 @@
 {
   "name": "fuelpro",
-  "version": "0.58.0",
+  "version": "0.59.0",
   "description": "Multi-tenant fuel station management server (Node 22+; the SQLite mode needs no installed package)",
   "private": true,
   "license": "UNLICENSED",
@@ -37,6 +37,7 @@
     "typescript": "5.9.3"
   },
   "optionalDependencies": {
-    "@napi-rs/canvas": "1.2.1"
+    "@napi-rs/canvas": "1.2.1",
+    "@whiskeysockets/baileys": "6.7.24"
   }
 }

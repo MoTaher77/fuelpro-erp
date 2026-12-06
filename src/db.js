@@ -612,6 +612,18 @@ CREATE TABLE IF NOT EXISTS wa_inbound(
   org_id INTEGER NOT NULL REFERENCES orgs(id), phone TEXT NOT NULL, last_at TEXT NOT NULL,
   PRIMARY KEY(org_id, phone)
 );
+`,
+/* v29 (0.59.0): WhatsApp without the payment wall (ADR-55). provider = 'meta' (Cloud API direct) | '360dialog' (a Meta partner paid
+   with prepaid credit; same message format, its own address and key). route = which WhatsApp the sender tries and in what order:
+   'cloud' | 'web' (a phone linked by QR, unofficial) | 'cloud_web' | 'web_cloud'. via = which of the two carried a message.
+   no_cloud = Meta reported the message failed after accepting it: the sender passes it to the next way instead. */
+`
+ALTER TABLE wa_settings ADD COLUMN provider TEXT NOT NULL DEFAULT 'meta' CHECK(provider IN('meta','360dialog'));
+ALTER TABLE wa_settings ADD COLUMN route TEXT NOT NULL DEFAULT 'cloud' CHECK(route IN('cloud','web','cloud_web','web_cloud'));
+ALTER TABLE wa_settings ADD COLUMN web_daily INTEGER NOT NULL DEFAULT 150 CHECK(web_daily BETWEEN 1 AND 1000);
+ALTER TABLE wa_outbox ADD COLUMN via TEXT CHECK(via IS NULL OR via IN('cloud','web'));
+ALTER TABLE wa_outbox ADD COLUMN no_cloud INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE msg_attempts ADD COLUMN via TEXT CHECK(via IS NULL OR via IN('cloud','web'));
 `
 ];
 

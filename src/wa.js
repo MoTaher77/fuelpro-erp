@@ -14,6 +14,7 @@ const TG = require('./telegram');   // the second channel (0.56.0, ADR-52): the 
 const B = require('./books');
 const PD = require('./pdfdoc');
 const WH = require('./wahook');
+const WEB = require('./waweb');   // the unofficial QR route (0.59.0, ADR-55)
 const crypto = require('node:crypto');
 const { seal, unseal } = require('./totp');
 const { HttpError, forbidden, conflict, notFound, bad } = require('./errors');
@@ -43,11 +44,22 @@ function config(db, orgId) {
   const r = row(db, orgId); if (!r) return null;
   let token = process.env.WA_TOKEN || null;
   if (!token && r.token) { try { token = unseal(r.token).toString('utf8'); } catch { token = null; } }
-  return { enabled: !!r.enabled, phoneId: process.env.WA_PHONE_ID || r.phone_id, token, lang: r.lang || 'ar', kinds: json(r.kinds, {}), templates: json(r.templates, {}), ownerPhone: r.owner_phone, dayHour: r.day_hour };
+  const c = { orgId, enabled: !!r.enabled, phoneId: process.env.WA_PHONE_ID || r.phone_id, token, lang: r.lang || 'ar', kinds: json(r.kinds, {}), templates: json(r.templates, {}), ownerPhone: r.owner_phone, dayHour: r.day_hour,
+    provider: r.provider || 'meta', route: r.route || 'cloud', webDaily: r.web_daily || 150 };
+  c.web = routes(c).includes('web') && WEB.linked(db, orgId);   // a phone linked by QR (0.59.0)
+  return c;
 }
+/* 0.59.0 (ADR-55): Meta direct, or 360dialog (a Meta partner paid with prepaid credit: the same messages, its own address and key) */
+const D360 = () => process.env.WA_D360_BASE || 'https://waba-v2.360dialog.io';
+const endpoint = (cfg, what) => (cfg.provider === '360dialog' ? `${D360()}/${what}` : `${API()}/${cfg.phoneId}/${what}`);
+const authHeaders = (cfg) => (cfg.provider === '360dialog' ? { 'D360-API-KEY': cfg.token } : { Authorization: 'Bearer ' + cfg.token });
+const cloudReady = (c) => !!(c && c.enabled && c.token && (c.provider === '360dialog' || c.phoneId));
+/* which WhatsApp the sender tries, in order: the official API («cloud») and/or the phone linked by QR («web») */
+const ROUTES = { cloud: ['cloud'], web: ['web'], cloud_web: ['cloud', 'web'], web_cloud: ['web', 'cloud'] };
+const routes = (c) => ROUTES[c && c.route] || ['cloud'];
 /* the language of the words inside the values (currency, «عليكم»): ar | en | fr from Meta's code (ar, en_US, fr) */
 const wl = (c) => { const l = String((c && c.lang) || 'ar').slice(0, 2); return ['ar', 'en', 'fr'].includes(l) ? l : 'ar'; };
-const ready = (c) => !!(c && c.enabled && c.phoneId && c.token);
+const ready = (c) => !!(c && c.enabled && routes(c).some(r => (r === 'cloud' ? cloudReady(c) : c.web)));
 const ownerOnly = (user) => { if (!auth.ORG_WIDE.has(user.role)) throw forbidden(); };
 
 function getSettings(db, user) {
@@ -63,7 +75,9 @@ function getSettings(db, user) {
   return { hook: { verify_token: auth.ORG_WIDE.has(user.role) ? r.verify_token || null : null, secret_set: !!(r.app_secret || process.env.WA_APP_SECRET), secret_from_env: !!process.env.WA_APP_SECRET, last_at: r.hook_at || null },
     enabled: !!r.enabled, phone_id: r.phone_id || '', token_set: !!(c && c.token), token_from_env: !!process.env.WA_TOKEN, sealed: !!process.env.APP_SECRET,
     lang: r.lang || 'ar', kinds: json(r.kinds, {}), owner_phone: r.owner_phone || '', day_hour: r.day_hour ?? null,
-    templates: Object.fromEntries(Object.entries(TEMPLATES).map(([k, [name, vars]]) => [k, { name: tpl[k] || name, default: name, vars }])), auto_kinds: AUTO_KINDS };
+    templates: Object.fromEntries(Object.entries(TEMPLATES).map(([k, [name, vars]]) => [k, { name: tpl[k] || name, default: name, vars }])), auto_kinds: AUTO_KINDS,
+    provider: r.provider || 'meta', providers: ['meta', '360dialog'], route: r.route || 'cloud', routes: Object.keys(ROUTES), web_daily: r.web_daily || 150,
+    web: { ...WEB.status(db, user.org_id), sent_today: WEB.sentToday(db, user.org_id) }, ready: ready(c) };
 }
 function setSettings(db, user, b) {
   need(user, 'config.edit'); ownerOnly(user); V.obj(b, 'body');
@@ -79,16 +93,20 @@ function setSettings(db, user, b) {
   const owner = b.owner_phone === undefined ? (cur.owner_phone ?? null) : (V.str(b.owner_phone, 'owner_phone', { max: 40, optional: true }) || null);
   const hour = b.day_hour === undefined ? (cur.day_hour ?? null) : (b.day_hour === null || b.day_hour === '' ? null : V.int(Number(b.day_hour), 'day_hour', { min: 0, max: 23 }));
   const enabled = b.enabled === undefined ? (cur.enabled || 0) : (V.bool(b.enabled) ? 1 : 0);
+  const provider = b.provider === undefined ? (cur.provider || 'meta') : V.oneOf(b.provider, 'provider', ['meta', '360dialog']);
+  const route = b.route === undefined ? (cur.route || 'cloud') : V.oneOf(b.route, 'route', Object.keys(ROUTES));
+  const webDaily = b.web_daily === undefined ? (cur.web_daily || 150) : V.int(Number(b.web_daily), 'web_daily', { min: 1, max: 1000 });
   let appSecret = cur.app_secret || null;   // the Meta app's secret: checks that a webhook call really comes from Meta (0.58.0)
   if (b.app_secret !== undefined) {
     const t = (V.str(b.app_secret, 'app_secret', { max: 200, optional: true }) || '').trim();
     if (t && !/^[A-Za-z0-9]{16,128}$/.test(t)) throw bad('VALIDATION', 'The App Secret is the letters and digits shown in the Meta app (Settings → Basic)');
     appSecret = t ? seal(Buffer.from(t, 'utf8')) : null;
   }
-  db.prepare(`INSERT INTO wa_settings(org_id,enabled,phone_id,token,lang,kinds,templates,owner_phone,day_hour,updated_by,app_secret) VALUES(?,?,?,?,?,?,?,?,?,?,?)
+  db.prepare(`INSERT INTO wa_settings(org_id,enabled,phone_id,token,lang,kinds,templates,owner_phone,day_hour,updated_by,app_secret,provider,route,web_daily) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(org_id) DO UPDATE SET enabled=excluded.enabled, phone_id=excluded.phone_id, token=excluded.token, lang=excluded.lang, kinds=excluded.kinds,
-      templates=excluded.templates, owner_phone=excluded.owner_phone, day_hour=excluded.day_hour, updated_by=excluded.updated_by, app_secret=excluded.app_secret, updated_at=datetime('now')`)
-    .run(user.org_id, enabled, phoneId, token, lang, JSON.stringify(kinds), JSON.stringify(templates), owner, hour, user.id, appSecret);
+      templates=excluded.templates, owner_phone=excluded.owner_phone, day_hour=excluded.day_hour, updated_by=excluded.updated_by, app_secret=excluded.app_secret,
+      provider=excluded.provider, route=excluded.route, web_daily=excluded.web_daily, updated_at=datetime('now')`)
+    .run(user.org_id, enabled, phoneId, token, lang, JSON.stringify(kinds), JSON.stringify(templates), owner, hour, user.id, appSecret, provider, route, webDaily);
   /* the audit says what changed, never the token or the secret */
   S.audit(db, user, null, 'wa.settings', 'wa_settings', null, { fields: Object.keys(b).map(k => (k === 'token' || k === 'app_secret' ? k + '(changed)' : k)) });
   return getSettings(db, user);
@@ -105,7 +123,7 @@ async function post(cfg, body, fetchImpl) {
   const f = fetchImpl || globalThis.fetch;
   if (typeof f !== 'function') return { ok: false, error: 'NO_NETWORK', retry: false };
   try {
-    const res = await f(`${API()}/${cfg.phoneId}/messages`, { method: 'POST', headers: { Authorization: 'Bearer ' + cfg.token, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined });
+    const res = await f(endpoint(cfg, 'messages'), { method: 'POST', headers: { ...authHeaders(cfg), 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined });
     const j = await res.json().catch(() => ({}));
     if (res.ok && j.messages && j.messages[0]) return { ok: true, id: j.messages[0].id };
     const e = j.error || {};
@@ -172,7 +190,7 @@ function sendNow(db, user, sid, b) {
 /* a test message: Meta's own «hello_world» template (every account has it) to the number typed, sent at once */
 async function test(db, user, b, fetchImpl) {
   need(user, 'config.edit'); ownerOnly(user);
-  const cfg = config(db, user.org_id); if (!cfg || !cfg.phoneId || !cfg.token) throw conflict('WA_OFF', 'Type the Phone Number ID and the token first');
+  const cfg = config(db, user.org_id); if (!cfg || !cfg.token || (cfg.provider !== '360dialog' && !cfg.phoneId)) throw conflict('WA_OFF', 'Type the Phone Number ID and the token first');
   const st = db.prepare('SELECT currency FROM stations WHERE org_id=? ORDER BY id LIMIT 1').get(user.org_id) || {};
   const to = MS.intlNumber(V.str(b && b.to, 'to', { max: 40 }), st.currency);
   let r = await post(cfg, payload(to, (b && b.template) || 'hello_world', (b && b.lang) || 'en_US', []), fetchImpl), via = 'template', hint = null;
@@ -194,11 +212,11 @@ function listOutbox(db, user, sid, q) {
   /* the outbox, plus the PDF files sent from the station number (0.58.0: src='pdf', no retry); dlv = what Meta said afterwards (webhook) */
   const PARTY = (t) => `CASE ${t}.party_type WHEN 'customer' THEN (SELECT name FROM customers WHERE id=${t}.party_id) WHEN 'supplier' THEN (SELECT name FROM suppliers WHERE id=${t}.party_id) END`;
   return db.prepare(`SELECT * FROM (
-    SELECT 'outbox' src, o.id, o.kind, o.party_type, o.party_id, o.ref_id, o.ref_date, o.to_number, o.template, o.status, o.tries, o.last_error, o.created_at, o.sent_at, o.channel, o.dlv, o.dlv_at, o.dlv_error, u.name user_name,
+    SELECT 'outbox' src, o.id, o.kind, o.party_type, o.party_id, o.ref_id, o.ref_date, o.to_number, o.template, o.status, o.tries, o.last_error, o.created_at, o.sent_at, o.channel, o.via, o.dlv, o.dlv_at, o.dlv_error, u.name user_name,
       (SELECT group_concat(a.channel || ':' || CASE a.ok WHEN 1 THEN 'ok' ELSE coalesce(a.error, 'x') END, ' | ') FROM msg_attempts a WHERE a.outbox_id=o.id) attempts, ${PARTY('o')} party_name, NULL file_name
     FROM wa_outbox o LEFT JOIN users u ON u.id=o.user_id WHERE o.station_id=? AND o.created_at>=? AND o.created_at<? AND (? IS NULL OR o.status=?)
     UNION ALL
-    SELECT 'pdf', a.id, 'pdf', a.party_type, a.party_id, NULL, NULL, coalesce(a.to_number, '-'), NULL, CASE a.ok WHEN 1 THEN 'sent' ELSE 'failed' END, 1, a.error, a.at, CASE a.ok WHEN 1 THEN a.at END, 'wa', a.dlv, a.dlv_at, a.dlv_error, u.name,
+    SELECT 'pdf', a.id, 'pdf', a.party_type, a.party_id, NULL, NULL, coalesce(a.to_number, '-'), NULL, CASE a.ok WHEN 1 THEN 'sent' ELSE 'failed' END, 1, a.error, a.at, CASE a.ok WHEN 1 THEN a.at END, 'wa', a.via, a.dlv, a.dlv_at, a.dlv_error, u.name,
       NULL, CASE WHEN a.party_type IN ('customer','supplier') THEN ${PARTY('a')} END, a.file_name
     FROM msg_attempts a LEFT JOIN users u ON u.id=a.user_id WHERE a.station_id=? AND a.kind='pdf' AND a.channel='wa' AND a.at>=? AND a.at<? AND (? IS NULL OR (CASE a.ok WHEN 1 THEN 'sent' ELSE 'failed' END)=?)
   ) ORDER BY created_at DESC, id DESC LIMIT 500`)
@@ -248,7 +266,7 @@ async function upload(cfg, buf, fileName, fetchImpl) {
     const fd = new FormData();
     fd.append('messaging_product', 'whatsapp'); fd.append('type', 'application/pdf');
     fd.append('file', new Blob([buf], { type: 'application/pdf' }), fileName);
-    const res = await f(`${API()}/${cfg.phoneId}/media`, { method: 'POST', headers: { Authorization: 'Bearer ' + cfg.token }, body: fd, signal: AbortSignal.timeout ? AbortSignal.timeout(120000) : undefined });
+    const res = await f(endpoint(cfg, 'media'), { method: 'POST', headers: authHeaders(cfg), body: fd, signal: AbortSignal.timeout ? AbortSignal.timeout(120000) : undefined });
     const j = await res.json().catch(() => ({}));
     if (res.ok && j.id) return { ok: true, id: String(j.id) };
     const e = j.error || {};
@@ -262,36 +280,54 @@ const titleOf = (meta) => param((meta.caption || '').split('\n')[0] || meta.file
  * needs no template; otherwise the «fp_statement» template with the file in its header. A template Meta does not have (132001) or
  * whose shape differs (132000, 132012) is retried as a plain document, which Meta takes only inside the window (131047 otherwise).
  */
+/* the official API: upload, then a plain document inside the 24-hour window, else the fp_statement template */
+async function cloudFile(db, user, t, buf, meta, fetchImpl) {
+  const up = await upload(t.cfg, buf, meta.fileName, fetchImpl);
+  if (!up.ok) return up;
+  let r, how = null;
+  const doc = { id: up.id, filename: meta.fileName };
+  const plain = () => post(t.cfg, { messaging_product: 'whatsapp', to: t.to, type: 'document', document: { ...doc, ...(meta.caption ? { caption: meta.caption.slice(0, 1024) } : {}) } }, fetchImpl);
+  if (WH.windowOpen(db, user.org_id, t.to)) { how = 'document'; r = await plain(); }
+  if (!r || !r.ok) {
+    how = 'template';
+    const tpl = t.cfg.templates.statement || TEMPLATES.statement[0];
+    r = await post(t.cfg, { messaging_product: 'whatsapp', to: t.to, type: 'template', template: { name: tpl, language: { code: t.cfg.lang || 'ar' }, components: [
+      { type: 'header', parameters: [{ type: 'document', document: doc }] },
+      { type: 'body', parameters: [param(t.name), titleOf(meta)].map(x => ({ type: 'text', text: x })) }] } }, fetchImpl);
+    if (!r.ok && /^(132001|132000|132012)\b/.test(r.error || '')) {
+      const why = r.error; how = 'document'; r = await plain();
+      if (!r.ok && /^131047\b/.test(r.error || '')) r = { ok: false, error: why, code: 'WA_NO_TEMPLATE' };   // no template and no open window
+    }
+  }
+  return { ...r, how };
+}
+/**
+ * Send the file by the org's WhatsApp route(s), in order (0.59.0): «cloud» = the official API (above), «web» = the phone linked
+ * by QR (no template, no Meta payment). The first that takes it wins; each try is a row in msg_attempts.
+ */
 async function sendFile(db, user, sid, t, buf, meta, fetchImpl, via) {
   const t0 = Date.now();
   if (buf.length > WA_MAX) throw new HttpError(413, 'PDF_TOO_BIG', 'WhatsApp takes files up to 100 MB: send a shorter period');
-  const up = await upload(t.cfg, buf, meta.fileName, fetchImpl);
-  let r, how = null;
-  if (!up.ok) r = up;
-  else {
-    const doc = { id: up.id, filename: meta.fileName };
-    const plain = () => post(t.cfg, { messaging_product: 'whatsapp', to: t.to, type: 'document', document: { ...doc, ...(meta.caption ? { caption: meta.caption.slice(0, 1024) } : {}) } }, fetchImpl);
-    if (WH.windowOpen(db, user.org_id, t.to)) { how = 'document'; r = await plain(); }
-    if (!r || !r.ok) {
-      how = 'template';
-      const tpl = t.cfg.templates.statement || TEMPLATES.statement[0];
-      r = await post(t.cfg, { messaging_product: 'whatsapp', to: t.to, type: 'template', template: { name: tpl, language: { code: t.cfg.lang || 'ar' }, components: [
-        { type: 'header', parameters: [{ type: 'document', document: doc }] },
-        { type: 'body', parameters: [param(t.name), titleOf(meta)].map(x => ({ type: 'text', text: x })) }] } }, fetchImpl);
-      if (!r.ok && /^(132001|132000|132012)\b/.test(r.error || '')) {
-        const why = r.error; how = 'document'; r = await plain();
-        if (!r.ok && /^131047\b/.test(r.error || '')) r = { ok: false, error: why, code: 'WA_NO_TEMPLATE' };   // no template and no open window
-      }
-    }
+  let r = null; const errs = [];
+  for (const way of routes(t.cfg)) {
+    if (way === 'cloud' && !cloudReady(t.cfg)) continue;
+    if (way === 'web' && !t.cfg.web) continue;
+    r = way === 'cloud' ? await cloudFile(db, user, t, buf, meta, fetchImpl)
+      : { ...(await WEB.sendDoc(db, user.org_id, t.cfg.webDaily, t.to, buf, meta.fileName, meta.caption)), how: 'web' };
+    TG.attempt(db, { org_id: user.org_id, station_id: sid, kind: 'pdf', party_type: t.type, party_id: t.p ? t.p.id : user.id, channel: 'wa', ok: r.ok, error: r.ok ? null : r.error,
+      file_name: meta.fileName, user_id: user.id, wa_id: r.ok && way === 'cloud' ? r.id : null, to_number: t.to, via: way });
+    if (r.ok) break;
+    errs.push({ way, ...r });
   }
-  TG.attempt(db, { org_id: user.org_id, station_id: sid, kind: 'pdf', party_type: t.type, party_id: t.p ? t.p.id : user.id, channel: 'wa', ok: r.ok, error: r.ok ? null : r.error,
-    file_name: meta.fileName, user_id: user.id, wa_id: r.ok ? r.id : null, to_number: t.to });
-  S.audit(db, user, sid, 'wa.pdf', t.type, t.p ? t.p.id : null, { file: meta.fileName, ok: r.ok, via, how, kb: Math.round(buf.length / 1024) });
+  if (!r) r = { ok: false, error: 'WA_OFF' };
+  S.audit(db, user, sid, 'wa.pdf', t.type, t.p ? t.p.id : null, { file: meta.fileName, ok: r.ok, via, how: r.how || null, kb: Math.round(buf.length / 1024) });
   if (!r.ok) {
-    if (r.code === 'WA_NO_TEMPLATE') throw new HttpError(409, 'WA_NO_TEMPLATE', 'Meta has no approved «' + (t.cfg.templates.statement || TEMPLATES.statement[0]) + '» template, and this number has not written to the station in the last 24 hours');
-    throw new HttpError(502, 'WA_FAILED', 'WhatsApp did not take the file: ' + r.error);
+    if (errs.length === 1 && errs[0].code === 'WA_NO_TEMPLATE') throw new HttpError(409, 'WA_NO_TEMPLATE', 'Meta has no approved «' + (t.cfg.templates.statement || TEMPLATES.statement[0]) + '» template, and this number has not written to the station in the last 24 hours');
+    const web = errs.find(e => e.way === 'web');
+    if (errs.length === 1 && web && /^(NOT_ON_WHATSAPP|WEB_DAILY_CAP|WEB_NOT_LINKED)$/.test(web.error)) throw conflict(web.error, 'WhatsApp (QR) did not send: ' + web.error);
+    throw new HttpError(502, 'WA_FAILED', 'WhatsApp did not take the file: ' + errs.map(e => (errs.length > 1 ? e.way + ': ' : '') + e.error).join(' | '));
   }
-  return { ok: true, sent: 1, how, wa_id: r.id, tg_ms: Date.now() - t0 };   // tg_ms: the time Meta itself took (the button shows it, like Telegram's)
+  return { ok: true, sent: 1, how: r.how, wa_id: r.id, tg_ms: Date.now() - t0 };   // tg_ms: the time WhatsApp itself took (the button shows it, like Telegram's)
 }
 /** the buttons ask first: WhatsApp set up, a number for the party / owner, and whether the server can draw the file */
 function pdfStatus(db, user, sid, q) {
@@ -316,6 +352,81 @@ async function sendRender(db, user, sid, b, fetchImpl) {
   return { ...(await sendFile(db, user, sid, t, buf, meta, fetchImpl, 'server')), render_ms };
 }
 
+/* one outbox row by WhatsApp: the org's routes in order (0.59.0) — the official API (template) and/or the phone linked by QR
+   (the written text, as Telegram gets it). Each real try is a row in msg_attempts (via cloud | web). */
+async function sendWa(db, cfg, o, fetchImpl) {
+  if (!ready(cfg)) return { ok: false, error: 'WA_OFF', off: true };
+  if (o.to_number === '-') return { ok: false, error: 'NO_PHONE' };
+  let last = null, retry = false; const errs = [];
+  for (const way of routes(cfg)) {
+    if (way === 'cloud' && (!cloudReady(cfg) || o.no_cloud)) continue;   // no_cloud: Meta already failed to deliver this one
+    if (way === 'web' && !cfg.web) continue;
+    const r = way === 'cloud' ? await post(cfg, payload(o.to_number, o.template, o.lang, json(o.params, [])), fetchImpl)
+      : o.text ? await WEB.sendText(db, o.org_id, cfg.webDaily, o.to_number, o.text) : { ok: false, error: 'NO_TEXT', retry: false };
+    TG.attempt(db, { org_id: o.org_id, station_id: o.station_id, outbox_id: o.id, kind: o.kind, party_type: o.party_type, party_id: o.party_id, channel: 'wa', via: way, ok: r.ok, error: r.ok ? null : r.error, user_id: o.user_id,
+      wa_id: r.ok && way === 'cloud' ? r.id : null, to_number: o.to_number });
+    if (r.ok) return { ok: true, id: r.id, via: way, recorded: true };
+    errs.push(`${way}: ${r.error}`); if (r.retry) retry = true; last = r;
+  }
+  if (!last) return { ok: false, error: 'WA_OFF', off: true };
+  return { ok: false, error: errs.length === 1 ? last.error : errs.join(' | '), retry, recorded: true };
+}
+/* Meta accepted a message, then reported it failed (webhook, 0.58.0): when another way can still carry it — the phone linked by QR,
+   or Telegram for a linked party — it goes back in the queue without the official API (0.59.0); otherwise the reason stays shown. */
+WH.setOnFailed((db, orgId, id, err) => {
+  const o = db.prepare("SELECT * FROM wa_outbox WHERE id=? AND org_id=? AND status='sent' AND no_cloud=0 AND (via IS NULL OR via='cloud')").get(id, orgId); if (!o) return;
+  const cfg = config(db, orgId); if (!cfg) return;
+  const web = routes(cfg).includes('web') && cfg.web && !!o.text, tg = TG.order(db, orgId).includes('tg') && TG.ready(db, orgId) && TG.chatsFor(db, o).length > 0;
+  if (!web && !tg) return;
+  db.prepare("UPDATE wa_outbox SET status='queued', no_cloud=1, tries=0, next_at=datetime('now'), last_error=?, dlv=NULL, dlv_at=NULL, dlv_error=NULL, wa_id=NULL WHERE id=?").run(('cloud: ' + (err || 'failed')).slice(0, 300), id);
+  if (wake) wake();
+});
+
+/* ---------------- the phone linked by QR, and the 360dialog webhook (0.59.0, ADR-55) ---------------- */
+const ownerCfg = (db, user) => { need(user, 'config.edit'); ownerOnly(user); return config(db, user.org_id); };
+function webStatus(db, user) { need(user, 'config.edit'); return { ...WEB.status(db, user.org_id), sent_today: WEB.sentToday(db, user.org_id) }; }
+async function webStart(db, user) {
+  ownerCfg(db, user);
+  if (!WEB.available()) throw conflict('WEB_OFF', WEB.reason() === 'off' ? 'WA_WEB=off on this server' : 'The WhatsApp (QR) library is not installed on this server');
+  const r = await WEB.start(db, user.org_id);
+  if (r.error === 'no_store') throw conflict('WEB_NO_STORE', 'Linking by QR needs the real database (not the page edition)');
+  S.audit(db, user, null, 'wa.web.start', 'wa_settings', null, {});
+  return { ...r, sent_today: WEB.sentToday(db, user.org_id) };
+}
+async function webLogout(db, user) {
+  ownerCfg(db, user);
+  const r = await WEB.logout(db, user.org_id);
+  S.audit(db, user, null, 'wa.web.logout', 'wa_settings', null, {});
+  return r;
+}
+/* a test from the linked phone to the number typed: plain text, no template */
+async function webTest(db, user, b) {
+  const cfg = ownerCfg(db, user) || { webDaily: 150 };
+  const st = db.prepare('SELECT currency FROM stations WHERE org_id=? ORDER BY id LIMIT 1').get(user.org_id) || {};
+  const to = MS.intlNumber(V.str(b && b.to, 'to', { max: 40 }), st.currency);
+  const r = await WEB.sendText(db, user.org_id, cfg.webDaily || 150, to, 'FuelPro ✓ (QR)');
+  TG.attempt(db, { org_id: user.org_id, kind: 'test', party_type: 'owner', party_id: user.id, channel: 'wa', via: 'web', ok: r.ok, error: r.ok ? null : r.error, user_id: user.id, to_number: to });
+  S.audit(db, user, null, 'wa.web.test', 'wa_settings', null, { ok: r.ok });
+  return { ok: r.ok, to, error: r.ok ? null : r.error };
+}
+/** 360dialog: tell it where to send its webhook calls (Meta's own is set in the Meta app) */
+async function registerHook(db, user, b, fetchImpl) {
+  const cfg = ownerCfg(db, user);
+  if (!cfg || cfg.provider !== '360dialog' || !cfg.token) throw conflict('WA_OFF', 'Choose 360dialog and save its API key first');
+  const tok = row(db, user.org_id).verify_token;
+  const origin = V.str(b.origin, 'origin', { max: 200 });
+  if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin)) throw bad('VALIDATION', 'The address must be https://your-domain');
+  const url = `${origin}/api/wa/webhook?k=${tok}`;
+  const f = fetchImpl || globalThis.fetch;
+  try {
+    const res = await f(`${D360()}/v1/configs/webhook`, { method: 'POST', headers: { ...authHeaders(cfg), 'Content-Type': 'application/json' }, body: JSON.stringify({ url }), signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined });
+    const j = await res.json().catch(() => ({}));
+    S.audit(db, user, null, 'wa.hook.register', 'wa_settings', null, { ok: res.ok });
+    if (!res.ok) return { ok: false, error: String((j.meta && j.meta.developer_message) || (j.error && j.error.message) || res.status).slice(0, 300) };
+    return { ok: true };
+  } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 300) }; }
+}
+
 /* ---------------- the sender ---------------- */
 let wake = null;
 /** one pass: send what is due; then, once a day per station, the owner's summary. Returns how many were tried. */
@@ -331,16 +442,15 @@ async function tick(db, fetchImpl, now = new Date()) {
        party without a number / not linked, passes to the next. Every real try is a row in msg_attempts. */
     let done = null, retry = false; const errs = [];
     for (const ch of TG.order(db, o.org_id)) {
-      const r = ch === 'wa'
-        ? (!ready(cfg) ? { ok: false, error: 'WA_OFF', off: true } : o.to_number === '-' ? { ok: false, error: 'NO_PHONE' } : await post(cfg, payload(o.to_number, o.template, o.lang, json(o.params, [])), fetchImpl))
-        : await TG.sendOutbox(db, o, fetchImpl);
-      if (!r.off) TG.attempt(db, { org_id: o.org_id, station_id: o.station_id, outbox_id: o.id, kind: o.kind, party_type: o.party_type, party_id: o.party_id, channel: ch, ok: r.ok, error: r.ok ? null : r.error, user_id: o.user_id,
-        wa_id: ch === 'wa' && r.ok ? r.id : null, to_number: ch === 'wa' ? o.to_number : null });
-      if (r.ok) { done = { ch, id: r.id }; break; }
+      const r = ch === 'wa' ? await sendWa(db, cfg, o, fetchImpl) : await TG.sendOutbox(db, o, fetchImpl);
+      if (!r.off && !r.recorded) TG.attempt(db, { org_id: o.org_id, station_id: o.station_id, outbox_id: o.id, kind: o.kind, party_type: o.party_type, party_id: o.party_id, channel: ch, ok: r.ok, error: r.ok ? null : r.error, user_id: o.user_id,
+        to_number: ch === 'wa' ? o.to_number : null });
+      if (r.ok) { done = { ch, id: r.id, via: r.via || null }; break; }
       errs.push([ch, r.error]); if (r.retry) retry = true;
     }
     const tries = o.tries + 1, err = errs.length === 1 ? errs[0][1] : errs.map(([c, e]) => `${c}: ${e}`).join(' | ').slice(0, 300);
-    if (done) db.prepare("UPDATE wa_outbox SET status='sent', tries=?, wa_id=?, channel=?, last_error=NULL, sent_at=? WHERE id=?").run(tries, done.id || null, done.ch, nowSql, o.id);
+    /* a message Meta failed to deliver and that went another way keeps Meta's reason as its note (0.59.0) */
+    if (done) db.prepare("UPDATE wa_outbox SET status='sent', tries=?, wa_id=?, channel=?, via=?, last_error=?, sent_at=? WHERE id=?").run(tries, done.via === 'cloud' ? done.id || null : null, done.ch, done.via, o.no_cloud ? o.last_error : null, nowSql, o.id);
     else if (!retry || tries >= MAX_TRIES) db.prepare("UPDATE wa_outbox SET status='failed', tries=?, last_error=? WHERE id=?").run(tries, err, o.id);
     else db.prepare('UPDATE wa_outbox SET tries=?, last_error=?, next_at=? WHERE id=?').run(tries, err, new Date(now.getTime() + 60000 * 2 ** (tries - 1)).toISOString().slice(0, 19).replace('T', ' '), o.id);
   }
@@ -384,4 +494,4 @@ function start(db, { everyMs = 15000, fetchImpl } = {}) {
   return () => { clearInterval(t); wake = null; };
 }
 
-module.exports = { ready, TEMPLATES, AUTO_KINDS, config, getSettings, setSettings, afterDoc, sendNow, test, listOutbox, retry, optOut, tick, start, payload, param, pdfStatus, sendPdf, sendRender };
+module.exports = { webStatus, webStart, webLogout, webTest, registerHook, ready, TEMPLATES, AUTO_KINDS, config, getSettings, setSettings, afterDoc, sendNow, test, listOutbox, retry, optOut, tick, start, payload, param, pdfStatus, sendPdf, sendRender };

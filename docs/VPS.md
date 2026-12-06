@@ -12,6 +12,7 @@
 | البيانات | `/var/lib/fuelpro/fuelpro.db`، النسخ اليومية في `backups/` (يحتفظ بآخر 30)، والملفات الواردة في `incoming/` |
 | الإعدادات والأسرار | `/etc/fuelpro/fuelpro.env` (صلاحية 640): `APP_SECRET` عشوائي، `REGISTRATION=first` |
 | محرك PDF (اختياري، 0.57.0) | `@napi-rs/canvas` في `/opt/fuelpro/node_modules`، يثبّته `deploy/vps/engine.sh` ويجرّبه قبل أن يعتمده؛ يرسم به الخادم ملف «تيليجرام PDF» (القسم 3ب) |
+| مكتبة واتساب عبر QR (اختيارية، 0.59.0) | `@whiskeysockets/baileys` يثبّتها `engine.sh` نفسه مع محرك PDF؛ مفاتيح الربط في `waweb/` بجانب قاعدة البيانات (`docs/WHATSAPP.md` §2د) |
 | HTTPS | Caddy بشهادة Let's Encrypt تلقائية، والبرنامج يستمع على `127.0.0.1:3000` فقط |
 | الجدار الناري | SSH و80 و443 فقط |
 | تحديثات الأمان | `unattended-upgrades` |

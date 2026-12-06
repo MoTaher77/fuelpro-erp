@@ -1,5 +1,11 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-06 — 0.59.0 WhatsApp without the payment wall — PR open, NOT merged until the owner says «ادمج»
+- After merge: `sudo fuelpro-update`, then once `sudo bash /opt/fuelpro/deploy/vps/engine.sh` (prints «WhatsApp QR library 6.7.24: installed»).
+- Owner: link a SPARE number by QR (not 737 100 070, which is on Meta), «تجربة», then choose the route (e.g. «الرسمي، ثم QR إن فشل»).
+- If he opens a 360dialog account: provider «360dialog», its API key, «تسجيل الـ Webhook لدى 360dialog».
+- If the QR link fails with 405 again: WhatsApp changed the protocol; check `fetchLatestWaWebVersion` and the library version (KI-37).
+
 ## 2026-12-06 — 0.58.0 WhatsApp webhooks + PDF from the station number — PR open, NOT merged until the owner says «ادمج»
 - After merge: `sudo fuelpro-update` (migration v28 runs by itself).
 - Owner, in Meta: Configuration → Webhook (Callback URL + Verify token from FuelPro) → Verify and save → subscribe «messages»; App Secret into FuelPro; create the `fp_statement` template (Utility, Arabic, Document header) — `docs/WHATSAPP.md` §2ب/§2ج.

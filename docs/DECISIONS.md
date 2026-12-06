@@ -174,6 +174,15 @@ v2 is built beside v1; each module (sales & shifts → stock → parties → fin
 - **Rejected.** Storing inbound texts (privacy; not needed); polling Meta for statuses (no such API); replacing the manual «واتساب PDF» (still useful without the Cloud API).
 - **Evidence.** `test/wahook.test.js` (7), e2e +1 (21). Migration v28, columns and one table only, no book data.
 
+
+### ADR-55 WhatsApp without Meta's payment wall: 360dialog (prepaid partner) and an unofficial QR-linked phone (2026-12-06, owner chose «3» = both)
+- **Why.** The webhook (ADR-54) showed the real reason: 131042, the WhatsApp Business account's payment is restricted (a Yemeni card). Every template message needs Meta billing.
+- **360dialog.** A Meta Solution Partner billed from a prepaid balance (PayPal / card / bank transfer by arrangement); Cloud-API-compatible messages at `https://waba-v2.360dialog.io/messages` and `/media` with header `D360-API-KEY`. `wa_settings.provider`. Its webhook is unsigned, so it is trusted by the org's random verify token in the URL (`?k=`), only for orgs on that provider; registered with `POST /v1/configs/webhook`.
+- **QR route.** `src/waweb.js` with `@whiskeysockets/baileys` 6.7.24 (optional, lazily required, pinned; 7.x was days old with a brand-new core package, so not taken). Protocol version read from web.whatsapp.com (`fetchLatestWaWebVersion`; the GitHub list 404s and gave 405). Session keys in `<data>/waweb/<org>/` (700). Serial sends 4–9 s apart, daily cap from `msg_attempts` (survives restarts), `onWhatsApp` check first. `wa_settings.route` orders cloud/web; `via` records which carried a message.
+- **Fallback.** A message Meta accepted and later reported failed is requeued with `no_cloud=1` when the QR phone or Telegram can carry it; Meta's reason stays as the note.
+- **Risks, accepted by the owner.** Unofficial: against WhatsApp's terms, a number can be banned; the library may break when WhatsApp changes. `libsignal` (a dependency of the library) is **GPL-3.0**: it is installed on the owner's own server, not shipped inside FuelPro; before selling FuelPro with this route switched on, get a licence opinion (KI-37). The real scan/send from a phone was not tried in the cloud session (no phone): only that WhatsApp answers with a real QR.
+- **Rejected.** whatsapp-web.js (a headless Chromium per org: heavy on a small VPS); 7.x (too new); storing message texts.
+- **Evidence.** `test/waweb.test.js` (5, fake library and fake 360dialog), engine.sh tried from scratch (installs both libraries), a real QR from WhatsApp's servers.
 ### ADR-52 Telegram as a second channel beside WhatsApp: a bot, one-time link codes, long polling, an ordered fallback (2026-12-04, owner's spec)
 - **Second channel, not a replacement.** `src/telegram.js` reuses the same outbox (`wa_outbox`) and the same `compose()` texts.
   - The org picks the order: `wa_tg` (default), `tg_wa` or `tg`. `WA.tick` tries each ready channel in that order; the first success marks the row `sent` with its `channel`.

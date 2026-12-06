@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # The optional PDF engine of FuelPro on the VPS (ADR-53): @napi-rs/canvas, so the SERVER draws «تيليجرام PDF» itself and the
 # phone sends a few KB instead of the whole file (28 s -> about 2 s on a weak mobile connection).
+# Since 0.59.0 the same step also installs the other optional library, @whiskeysockets/baileys («واتساب عبر QR», ADR-55):
+# every optional library must be present at the version in package-lock.json, or they are all installed again together.
 #   sudo bash /opt/fuelpro/deploy/vps/engine.sh        install it, or check it (run by install.sh and by fuelpro-update)
 # Optional and never fatal: without it the browser keeps making the file as before, slower on a weak connection; nothing else changes.
 # How: the exact version in package-lock.json is installed into a temporary folder (integrity-checked, --ignore-scripts: nothing from
@@ -34,13 +36,17 @@ smoke() {
 }
 
 have=$(node -p "try{require('$APP/node_modules/@napi-rs/canvas/package.json').version}catch(e){''}" 2>/dev/null)
-if [ "$have" = "$want" ]; then
+# the other optional libraries that are missing or at another version than package.json asks
+stale=$(node -e "const o=require('./package.json').optionalDependencies||{},out=[];for(const[k,v]of Object.entries(o)){let h='';try{h=require('$APP/node_modules/'+k+'/package.json').version}catch(e){}if(h!==v)out.push(k)}console.log(out.join(' '))" 2>/dev/null)
+qr() { local v; v=$(node -p "try{require('$APP/node_modules/@whiskeysockets/baileys/package.json').version}catch(e){''}" 2>/dev/null); [ -n "$v" ] && say "WhatsApp QR library $v: installed"; }
+if [ "$have" = "$want" ] && [ -z "$stale" ]; then
+  qr
   if smoke; then works "PDF engine $have: working"; fi
   say "PDF engine $have is installed but does not work here (see above): «تيليجرام PDF» stays on the browser's way"; exit 1
 fi
 
 command -v npm >/dev/null || { say "npm not found: the PDF engine is not installed (optional)"; exit 1; }
-say "installing the PDF engine @napi-rs/canvas $want (about 35 MB, once)"
+say "installing the optional libraries: PDF engine @napi-rs/canvas $want${stale:+ and $stale} (about 50 MB, once)"
 cp package.json package-lock.json "$TMPH/" || exit 1
 ( cd "$TMPH" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error ) \
   || { say "could not download the engine (no internet?): skipped, nothing was changed"; exit 1; }
@@ -51,5 +57,6 @@ mv "$TMPH/node_modules" "$APP/node_modules.new" || exit 1
 [ -d "$APP/node_modules" ] && mv "$APP/node_modules" "$APP/node_modules.old"
 mv "$APP/node_modules.new" "$APP/node_modules" && rm -rf "$APP/node_modules.old"
 chown -R root:root "$APP/node_modules" 2>/dev/null || true; chmod -R go-w "$APP/node_modules"
+qr
 if smoke; then works "PDF engine $want installed and working: the server now draws «تيليجرام PDF» (within a minute, no restart needed)"; fi
 say "installed, but it does not work from $APP/node_modules (see above)"; exit 1
