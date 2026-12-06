@@ -438,7 +438,7 @@ test('messages (0.54): the templates screen previews an edit; a reminder opens w
   const ta = page.locator('main#main .msg-card textarea').first();
   await ta.fill('Test {name}'); await page.waitForFunction(() => /^Test /.test(document.querySelector('main#main .msg-pv').textContent));
   await openTab(page, 'col'); await page.waitForSelector('main#main table');
-  await page.locator('main#main button.wa-btn').first().click(); await page.waitForSelector('.modal .qlist');
+  await (await openItem(page, /تذكير|remind|rappel/i)).click(); await page.waitForSelector('.modal .qlist');   // 0.61: inside the «إرسال» menu
   const sms = await page.locator('.modal .qlist a[href^="sms:"]').first().getAttribute('href');
   assert.match(decodeURIComponent(sms), /^sms:\+967\d+\?&body=/);
   await page.evaluate(() => { const a = document.querySelector('.modal .qlist a[href^="sms:"]'); a.addEventListener('click', (e) => e.preventDefault()); a.click(); });
@@ -469,6 +469,23 @@ test('PDF tables: rows given as plain arrays are not painted black (0.56.2)', as
   await ctx.close();
 });
 
+/* 0.61: the send buttons live in one «إرسال ▾» menu (a popover, filled again each time it opens). Open it, wait for the item to be
+   ready (enabled, and what the server can draw), press it, wait until it is idle; return the toast (a send) or the error box (a failure). */
+async function openItem(page, label, hint) {
+  if (await page.locator('.mn-pop:popover-open').count()) await page.keyboard.press('Escape');
+  await page.locator('main#main .mn-btn', { hasText: /إرسال|Send/ }).first().click();
+  await page.waitForSelector('.mn-pop:popover-open');
+  await page.waitForFunction(([src, h, fl]) => { const b = [...document.querySelectorAll('.mn-pop:popover-open button')].find(x => new RegExp(src, fl).test(x.textContent)); return b && !b.disabled && (h == null || b.dataset.render === h); }, [label.source, hint ?? null, label.flags]);
+  return page.locator('.mn-pop:popover-open button', { hasText: label }).first();
+}
+async function pressItem(page, label, hint) {
+  await page.evaluate(() => { document.getElementById('toast').textContent = ''; document.querySelectorAll('.form-err').forEach(x => x.remove()); });
+  const it = await openItem(page, label, hint), el = await it.elementHandle();
+  await it.click(); await page.waitForFunction((b) => !b.hasAttribute('aria-busy'), el);
+  assert.equal(await page.locator('.mn-pop:popover-open').count(), 0, 'the menu closes when an item is pressed');
+  return page.evaluate(() => ({ toast: document.getElementById('toast').textContent.trim(), err: [...document.querySelectorAll('.form-err')].map(x => x.textContent).join(' ') }));
+}
+
 test('«تيليجرام PDF» (0.57): a few KB of gzip description go to the server, which draws the file; when it cannot, the browser makes the file and uploads it as before', async () => {
   const { ctx, page, errors } = await signedIn({ width: 390, height: 900 });
   const sid = await page.evaluate(() => window.FP.S.sid);
@@ -481,13 +498,10 @@ test('«تيليجرام PDF» (0.57): a few KB of gzip description go to the se
   await page.route('**/tg/document', (r) => { const q = r.request(); seen.push({ path: 'document', body: JSON.parse(q.postData()) }); return r.fulfill({ status: 201, json: { ok: true, sent: 1, tg_ms: 90 } }); });
   await page.evaluate((id) => { window.FP.S.stmt = id; }, cust.id);
   await openTab(page, 'cust'); await page.waitForSelector('.stmt-screen table.stmt');
-  const btn = page.locator('main#main button.wa-btn', { hasText: /تيليجرام PDF|Telegram PDF/ });
-  await page.evaluate(() => { [...document.querySelectorAll('main#main button.wa-btn')].find(x => /تيليجرام PDF|Telegram PDF/.test(x.textContent)).id = 'tgx'; });
-  const ready = (hint) => page.waitForFunction((h) => { const b = document.getElementById('tgx'); return b && !b.disabled && b.dataset.render === h; }, hint);
-  /* press it, wait until it is idle again; what it said: the toast (a send) or the error box beside the button (a failure) */
-  const press = async () => { seen.length = 0; await page.evaluate(() => { document.getElementById('toast').textContent = ''; document.querySelectorAll('.form-err').forEach(x => x.remove()); }); await btn.click(); await page.waitForFunction(() => !document.querySelector('#tgx[aria-busy]')); return page.evaluate(() => ({ toast: document.getElementById('toast').textContent.trim(), err: [...document.querySelectorAll('.form-err')].map(x => x.textContent).join(' ') })); };
-  const recheck = async (s, hint) => { status = s; await page.evaluate(() => document.dispatchEvent(new CustomEvent('fp-tg-link'))); await ready(hint); };
-  await ready('700');
+  const TGL = /^\s*(تيليجرام|Telegram)\s*$/;
+  let hint = '700';
+  const press = () => { seen.length = 0; return pressItem(page, TGL, hint); };
+  const recheck = (s, h) => { status = s; hint = h; };
 
   /* 1) the server can draw it: one small gzip request, no file, no letterhead (the server has its own) */
   let said = await press();
@@ -534,20 +548,16 @@ test('«PDF من رقم المحطة» (0.58): the same small description goes t
   await page.route('**/tg/status*', (r) => r.fulfill({ json: { ready: false, linked: false } }));
   await page.route('**/wa/status*', (r) => r.fulfill({ json: { ready: true, linked: true, render: true, render_rows: 6000 } }));
   await page.route('**/wa/render', (r) => { const q = r.request(); seen.push({ path: 'render', body: JSON.parse(zlib.gunzipSync(q.postDataBuffer()).toString('utf8')) }); return r.fulfill(render); });
-  const label = /PDF من رقم المحطة|PDF from the station number/;
-  /* not set up: no button at all */
+  const label = /من رقم المحطة|from the station number/;
+  /* not set up: no such item in the menu */
   await page.evaluate((id) => { window.FP.S.stmt = id; window.FP.S.waReady = false; }, cust.id);
   await openTab(page, 'cust'); await page.waitForSelector('.stmt-screen table.stmt');
-  await page.locator('main#main button', { hasText: /عرض|Show|Run/ }).first().click(); await page.waitForTimeout(500);
-  assert.equal(await page.locator('main#main button.wa-btn', { hasText: label }).count(), 0);
-  /* set up: the button sends the description to /wa/render */
+  await page.locator('main#main .mn-btn', { hasText: /إرسال|Send/ }).first().click(); await page.waitForSelector('.mn-pop:popover-open');
+  assert.equal(await page.locator('.mn-pop:popover-open button', { hasText: label }).count(), 0);
+  await page.keyboard.press('Escape');
+  /* set up: the item sends the description to /wa/render */
   await page.evaluate(() => { window.FP.S.waReady = true; });
-  await openTab(page, 'dash'); await openTab(page, 'cust'); await page.waitForSelector('.stmt-screen table.stmt');
-  const btn = page.locator('main#main button.wa-btn', { hasText: label });
-  await btn.waitFor(); await page.waitForFunction(() => { const b = [...document.querySelectorAll('main#main button.wa-btn')].find(x => /PDF من رقم المحطة|PDF from the station/.test(x.textContent)); return b && !b.disabled && b.dataset.render === '6000'; });
-  const press = async () => { seen.length = 0; await page.evaluate(() => { document.getElementById('toast').textContent = ''; document.querySelectorAll('.form-err').forEach(x => x.remove()); }); await btn.click();
-    await page.waitForFunction(() => { const b = [...document.querySelectorAll('main#main button.wa-btn')].find(x => /PDF من رقم المحطة|PDF from the station/.test(x.textContent)); return b && !b.getAttribute('aria-busy'); });
-    return page.evaluate(() => ({ toast: document.getElementById('toast').textContent.trim(), err: [...document.querySelectorAll('.form-err')].map(x => x.textContent).join(' ') })); };
+  const press = () => { seen.length = 0; return pressItem(page, label, '6000'); };
   let said = await press();
   assert.deepEqual(seen.map(s => s.path), ['render']);
   assert.equal(seen[0].body.party_type, 'customer'); assert.equal(seen[0].body.party_id, cust.id); assert.ok(seen[0].body.doc.rows.length >= 1);
