@@ -12,6 +12,7 @@ Verified 2026-11-23 against `src/auth.js`, `src/server.js`, `src/services.js`, `
 | `viewer` | assigned stations | read + reports |
 Base operations `OPS` = read, sale.create, customer.create, payment.create, shift.open, shift.close.
 Every route checks `need(user, perm)` on the server; the menu (`NAV` in `public/app.js`) only hides what the user can't use.
+- **Reads of payroll and suppliers (0.61.2, ADR-57):** employees, advances, payroll runs, suppliers, what is owed to them and their statements need one of `payroll.manage` / `payroll.pay` / `report.read` (payroll) or `supplier.manage` / `supplier.pay` / `report.read` (suppliers), through `S.needAny` — the same «or» as the screens (`SCREEN_PERMS`). Plain `read`, which every role has, is not enough. Boxes, deliveries, expenses, transfers and stock moves still are (KI-41).
 - **Own permissions per user (0.52.0, ADR-48):** table `user_perms(user_id, perm, allow)`. A grant (1) or refusal (0) on one user wins over the role for any name in `auth.GRANTABLE`, which is every role permission except `read`. Owner/admin are not adjustable, and `users.manage` is never grantable. Rows are read in `loadSession` on each request, so changes apply at once. Changes are audited with before/after. `GET /api/users/perms` gives the catalogue. `copy_from` copies role and rows.
 - **Control permissions (G-19):** `doc.backdate` (vouchers/expenses/deliveries before today), `sale.backdate` (sales), `sale.belowcost` (a discount or list price under the average stock cost: warning with it, refusal without).
 
@@ -22,7 +23,7 @@ Every route checks `need(user, perm)` on the server; the menu (`NAV` in `public/
 ## Authentication
 - Passwords: scrypt (`hashPassword`/`verifyPassword`), policy ≥10 chars (`checkPasswordPolicy`); dummy hash for unknown users (timing).
 - Sessions: random token in cookie `sid` (HttpOnly, SameSite=Strict, `Secure` when `COOKIE_SECURE=1`), stored **hashed** in `sessions`, 7 days. Password change/reset signs out other devices.
-- Login throttling (`assertNotLocked`/`recordFail`), separate throttling for 2FA codes and reset requests.
+- Login throttling (`assertNotLocked`/`recordFail`, ADR-57): 5 wrong sign-ins per (address, e-mail) and **30 per address whatever the e-mail** lock for 15 minutes, checked before the (synchronous) password hash; a success does not refill the address's budget; IPv6 is keyed by its /64; the tables never lift a lock in force. Separate throttling for 2FA codes (10 per account) and reset requests.
 - 2FA: TOTP RFC 6238 with replay guard (`totp_last_step`), recovery codes stored hashed, secrets sealed with AES-256-GCM using `APP_SECRET`. `scripts/reset-2fa.js` for lock-outs.
 - Password reset: single-use, expiring token; link built from `APP_URL`, never the Host header; same answer for unknown e-mails.
 

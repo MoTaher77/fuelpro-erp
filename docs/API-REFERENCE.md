@@ -10,7 +10,7 @@ Generated from `src/server.js` on 2026-11-23 (124 routes). VERIFIED route list; 
 - Lists accept paging/date filters (`from`, `to`, `limit`, `before` …) via `pageArgs`/`resolveDate` in `services.js` — exact names per handler.
 - Sales use an idempotency key `client_id` (unique per station): retrying the same POST returns the same sale.
 - 0.26: `limit` (≤ 200) + `before_id` page **in the list's own order**. Journals, vouchers and expenses are ordered by (business_date DESC, id DESC): the next page starts after the `before_id` row in that order (earlier versions used `id < before_id`, which skipped back-dated entries).
-- 0.28 employees & payroll (perms `payroll.manage`, `payroll.pay`; reads need `read`/`report.read`): `GET|POST /api/stations/:sid/employees` (`?all=1` = with inactive; each row has derived `advance` and `payable`), `PATCH …/employees/:id`, `GET …/employees/:id/statement?from&to`, `GET|POST …/employee-moves` (`kind` advance | salary_pay, `method` cash | bank), `POST …/employee-moves/:id/void {reason}`, `GET …/payroll/draft?month=YYYY-MM`, `GET|POST …/payroll` (`{month, lines:[{employee_id, base, allowances, deductions, recovered, note}]}`), `GET …/payroll/:id`, `POST …/payroll/:id/void {reason}`; carry-over of old per-employee accounts (owner/admin): `GET …/payroll/carry-groups`, `GET …/payroll/carry?group_account_id=` (preview), `POST …/payroll/carry {group_account_id}` (backup first), `POST …/payroll/carry/undo {reason}`.
+- 0.28 employees & payroll (perms `payroll.manage`, `payroll.pay`; reads need one of `payroll.manage` / `payroll.pay` / `report.read` since 0.61.2): `GET|POST /api/stations/:sid/employees` (`?all=1` = with inactive; each row has derived `advance` and `payable`), `PATCH …/employees/:id`, `GET …/employees/:id/statement?from&to`, `GET|POST …/employee-moves` (`kind` advance | salary_pay, `method` cash | bank), `POST …/employee-moves/:id/void {reason}`, `GET …/payroll/draft?month=YYYY-MM`, `GET|POST …/payroll` (`{month, lines:[{employee_id, base, allowances, deductions, recovered, note}]}`), `GET …/payroll/:id`, `POST …/payroll/:id/void {reason}`; carry-over of old per-employee accounts (owner/admin): `GET …/payroll/carry-groups`, `GET …/payroll/carry?group_account_id=` (preview), `POST …/payroll/carry {group_account_id}` (backup first), `POST …/payroll/carry/undo {reason}`.
 - 0.27: `POST /api/auth/register` follows `REGISTRATION` (open | first = only while there is no organisation | closed → 403 `REGISTRATION_CLOSED`); `GET /api/health` → `{ ok, register }` so the sign-in page hides «create account».
 - 0.26: replies ≥ 1.4 KB are gzip-compressed when the request has `Accept-Encoding: gzip` (browsers always send it); `Cache-Control: no-store` on every API reply.
 
@@ -164,10 +164,10 @@ Generated from `src/server.js` on 2026-11-23 (124 routes). VERIFIED route list; 
 ### station: suppliers
 | Method | Path | Handler | |
 |---|---|---|---|
-| GET | `/api/stations/:sid/suppliers` | ops.js listSuppliers |  |
+| GET | `/api/stations/:sid/suppliers` | ops.js listSuppliers | `supplier.manage` \| `supplier.pay` \| `report.read` |
 | POST | `/api/stations/:sid/suppliers` | ops.js createSupplier |  |
 | PATCH | `/api/stations/:sid/suppliers/:id` | ops.js updateSupplier |  |
-| GET | `/api/stations/:sid/suppliers/:id/statement` | ops.js supplierStatement |  |
+| GET | `/api/stations/:sid/suppliers/:id/statement` | ops.js supplierStatement | `supplier.manage` \| `supplier.pay` \| `report.read` |
 
 ### station: supplier-payments
 | Method | Path | Handler | |

@@ -24,6 +24,8 @@ function audit(db, user, stationId, action, entity, entityId, detail) {
     .run(user.org_id, stationId || null, user.id, action, entity || null, entityId || null, detail ? JSON.stringify(detail) : null);
 }
 function need(user, perm) { if (!auth.can(user, perm)) throw forbidden(); }
+/** Any ONE of these permissions will do: the same «or» the screens use to decide who may open them (SCREEN_PERMS in public/app.js). */
+function needAny(user, perms) { if (!perms.some((p) => auth.can(user, p))) throw forbidden(); }
 
 function station(db, user, sid) {
   const s = db.prepare('SELECT * FROM stations WHERE id=? AND org_id=?').get(sid, user.org_id);
@@ -879,5 +881,5 @@ function resetPassword(db, input, ip) {
   });
 }
 
-module.exports = { permCatalog, openShift, customerBalance, partyBalances, beforeDate, scoped, need, audit, tzToday, addDays, resolveDate, pageArgs, voidRow, forgotPassword, resetPassword, twoFactorSetup, twoFactorEnable, twoFactorDisable, twoFactorNewCodes, recoveryLeft, statement, exportSales, changePassword, registerOrg, login, listUsers, createUser, updateUser, listStations, createStation, updateStation, station, listFuels, createFuel, updateFuelPrice, listTanks, createTank, listPumps, createPump, updatePump, correctMeter, saleMoney, bookSale, assertPaperNo, customerCard, assertNoPendingReadings, MAX_SALE_ML,
+module.exports = { permCatalog, openShift, customerBalance, partyBalances, beforeDate, scoped, need, needAny, audit, tzToday, addDays, resolveDate, pageArgs, voidRow, forgotPassword, resetPassword, twoFactorSetup, twoFactorEnable, twoFactorDisable, twoFactorNewCodes, recoveryLeft, statement, exportSales, changePassword, registerOrg, login, listUsers, createUser, updateUser, listStations, createStation, updateStation, station, listFuels, createFuel, updateFuelPrice, listTanks, createTank, listPumps, createPump, updatePump, correctMeter, saleMoney, bookSale, assertPaperNo, customerCard, assertNoPendingReadings, MAX_SALE_ML,
   listCustomers, createCustomer, createSale, voidSale, listSales, createDelivery, voidDelivery, listDeliveries, createAdjustment, createExpense, voidExpense, listExpenses, createPayment, voidPayment, dashboard, summary, auditLog, logout, signOutUser, loginHistory };

@@ -57,45 +57,75 @@ function loadSession(db, token) {
 function destroySession(db, token) { if (token) db.prepare('DELETE FROM sessions WHERE id=?').run(sha(token)); }
 function destroyUserSessions(db, userId) { db.prepare('DELETE FROM sessions WHERE user_id=?').run(userId); }
 
-/* login throttling: 5 failures per (ip,email) => 15 min lock. In-memory; use Redis if you run several instances. */
-const fails = new Map();
-const MAX_FAILS = 5, LOCK_MS = 15 * 60 * 1000;
-function throttleKey(ip, email) { return `${ip}|${String(email).toLowerCase()}`; }
+/* ---- throttling (in memory; use Redis if you run several instances) ----
+   A password check (`scryptSync`) is ~26 ms in which this single process answers nobody. So every limit below is applied BEFORE the
+   check, and an address has a budget of its own whatever e-mails it tries (0.61.2: 150 wrong sign-ins from one address, each with a
+   different e-mail, held /healthz for 4.4 s because the limit per (address, e-mail) never added up). The check stays synchronous on
+   purpose (ADR-57): an asynchronous one would let parallel guesses pass the lock test before the first failure is recorded. */
+const LOCK_MS = 15 * 60 * 1000;
+const MAX_FAILS = 5;       // wrong sign-ins per (address, e-mail) → 15 min lock
+const IP_MAX_FAILS = 30;   // wrong sign-ins per address, whatever the e-mail → 15 min lock (a success does not give them back)
+const TABLE_MAX = 10000;   // entries kept per throttle table
+const tooMany = (what = 'sign-in attempts') => new HttpError(429, 'TOO_MANY_ATTEMPTS', what === 'sign-in attempts' ? 'Too many failed sign-in attempts. Try again later.' : 'Too many requests. Try again later.');
+
+/** The key of an address: IPv4 as it is; IPv6 by its /64 (a subscriber owns the whole /64, so rotating inside it must not buy fresh budgets). */
+function ipKey(ip) {
+  const s = String(ip || '').trim().toLowerCase().replace(/%.*$/, '');
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(s);   // ::ffff:1.2.3.4 is the IPv4 address 1.2.3.4
+  if (mapped) return mapped[1];
+  if (!s.includes(':')) return s;
+  const [head, tail] = s.split('::');                        // tail is undefined when the address has no '::'
+  const h = head ? head.split(':') : [], t = tail ? tail.split(':') : [];
+  const groups = tail === undefined ? h : [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t];
+  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '') || '0').join(':') + '::/64';
+}
+/** One more failure on an entry; at `max` failures inside the window the entry locks for LOCK_MS. Failures older than the window are forgotten. */
+function bump(map, key, max, now) {
+  const f = map.get(key) || { n: 0, until: 0, at: now };
+  if (f.until <= now && now - f.at > LOCK_MS) f.n = 0;
+  f.at = now; f.n += 1;
+  if (f.n >= max) { f.until = now + LOCK_MS; f.n = 0; }
+  map.set(key, f);
+}
+/** Keep a table bounded without lifting a lock in force: entries that are not locked go first, oldest first. (The old code emptied the
+    whole table at 10 000 keys, which freed every locked address at once.) Only when the table has doubled — a flood of fresh keys from
+    thousands of addresses — does memory come first and the oldest entries go, locked or not. */
+function trim(map, now, isFree = (v) => v.until <= now, max = TABLE_MAX) {
+  if (map.size <= max) return;
+  for (const [k, v] of map) { if (isFree(v)) { map.delete(k); if (map.size <= max * 0.9) return; } }
+  if (map.size > max * 2) for (const k of map.keys()) { map.delete(k); if (map.size <= max) return; }
+}
+
+const fails = new Map(), ipFails = new Map();
+const throttleKey = (ip, email) => `${ipKey(ip)}|${String(email).toLowerCase()}`;
 function assertNotLocked(ip, email) {
-  const f = fails.get(throttleKey(ip, email));
-  if (f && f.until > Date.now()) throw new HttpError(429, 'TOO_MANY_ATTEMPTS', 'Too many failed sign-in attempts. Try again later.');
+  const now = Date.now(), g = ipFails.get(ipKey(ip)), f = fails.get(throttleKey(ip, email));
+  if ((g && g.until > now) || (f && f.until > now)) throw tooMany();
 }
 function recordFail(ip, email) {
-  const k = throttleKey(ip, email), f = fails.get(k) || { n: 0, until: 0 };
-  f.n += 1; if (f.n >= MAX_FAILS) { f.until = Date.now() + LOCK_MS; f.n = 0; }
-  fails.set(k, f);
-  if (fails.size > 10000) fails.clear();
+  const now = Date.now();
+  bump(fails, throttleKey(ip, email), MAX_FAILS, now); bump(ipFails, ipKey(ip), IP_MAX_FAILS, now);
+  trim(fails, now); trim(ipFails, now);
 }
+/** A successful sign-in clears the (address, e-mail) count only: the address's own budget stays spent, or one valid account would refill it. */
 function clearFails(ip, email) { fails.delete(throttleKey(ip, email)); }
 
 /* second-factor failures per account (any IP): 10 => 15 min lock. Stops distributed guessing of 6-digit codes. */
 const tfFails = new Map();
-function assertTfNotLocked(userId) {
-  const f = tfFails.get(userId);
-  if (f && f.until > Date.now()) throw new HttpError(429, 'TOO_MANY_ATTEMPTS', 'Too many failed sign-in attempts. Try again later.');
-}
-function recordTfFail(userId) {
-  const f = tfFails.get(userId) || { n: 0, until: 0 };
-  f.n += 1; if (f.n >= 10) { f.until = Date.now() + LOCK_MS; f.n = 0; }
-  tfFails.set(userId, f); if (tfFails.size > 10000) tfFails.clear();
-}
+function assertTfNotLocked(userId) { const f = tfFails.get(userId); if (f && f.until > Date.now()) throw tooMany(); }
+function recordTfFail(userId) { const now = Date.now(); bump(tfFails, userId, 10, now); trim(tfFails, now); }
 const clearTfFails = (userId) => tfFails.delete(userId);
 
 /* password-reset requests: 5 per IP and 3 per address per hour */
 const resetHits = new Map();
 function assertResetAllowed(ip, email) {
   const now = Date.now(), hour = 3600_000;
-  for (const [k, max] of [['ip|' + ip, 5], ['em|' + String(email).toLowerCase(), 3]]) {
+  for (const [k, max] of [['ip|' + ipKey(ip), 5], ['em|' + String(email).toLowerCase(), 3]]) {
     const arr = (resetHits.get(k) || []).filter(t => now - t < hour);
-    if (arr.length >= max) throw new HttpError(429, 'TOO_MANY_ATTEMPTS', 'Too many requests. Try again later.');
+    if (arr.length >= max) throw tooMany('requests');
     arr.push(now); resetHits.set(k, arr);
   }
-  if (resetHits.size > 20000) resetHits.clear();
+  trim(resetHits, now, (arr) => arr.every((t) => now - t >= hour), 20000);
 }
 
 /* Server-side permissions. Hiding buttons in the UI is a convenience only; every route checks these. */
@@ -136,4 +166,4 @@ function effectivePerms(user) {
   return [...s].sort();
 }
 
-module.exports = { PERMS, ROLES, GRANTABLE, effectivePerms, ORG_WIDE, sha, assertTfNotLocked, recordTfFail, clearTfFails, assertResetAllowed, hashPassword, verifyPassword, DUMMY, checkPasswordPolicy, createSession, sessionUser, loadSession, destroySession, SESSION_IDLE_MS, destroyUserSessions, assertNotLocked, recordFail, clearFails, can };
+module.exports = { MAX_FAILS, IP_MAX_FAILS, ipKey, PERMS, ROLES, GRANTABLE, effectivePerms, ORG_WIDE, sha, assertTfNotLocked, recordTfFail, clearTfFails, assertResetAllowed, hashPassword, verifyPassword, DUMMY, checkPasswordPolicy, createSession, sessionUser, loadSession, destroySession, SESSION_IDLE_MS, destroyUserSessions, assertNotLocked, recordFail, clearFails, can };

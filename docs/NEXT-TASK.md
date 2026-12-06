@@ -1,5 +1,10 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-06 — 0.61.2 server audit: sign-in flood + who reads salaries and suppliers — on branch `ccr-1cc9b0ca-13djxj`, NO PR yet (the owner has not asked)
+- After merge: `sudo fuelpro-update` (no migration, no front-end change). Nothing else to do.
+- Owner decision left open (ADR-57): supervisors and viewers (`report.read`) still read salaries, because their screen opens with it. To hide them: take `report.read` out of `SCREEN_PERMS.emp` (public/app.js, bump `CACHE`) and out of `VIEW` in `src/payroll.js`, together.
+- Next from the same audit, in this order: **KI-39** a `client_id` key on payments, vouchers, supplier payments, expenses, deliveries, cash moves, transfers (migration v30, like `sales`); **KI-40** one log line per request with an id (and the two 500s that should be 400/403); **KI-41** the same server-side gate for boxes, deliveries, expenses, transfers, stock moves; **KI-42** `synchronous=FULL` measured with `scripts/bench-api.js`, and compare the live Caddyfile's 2 MB body limit with the 16–30 MB routes.
+
 ## 2026-12-06 — 0.60.1 fix for the refused update — PR open, NOT merged until the owner says «ادمج»
 - After merge: `sudo fuelpro-update` must now pass the tests and reach 0.60.1 (it installs the QR library at its end); then the 0.60.0 steps below.
 

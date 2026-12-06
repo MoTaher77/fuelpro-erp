@@ -5,7 +5,10 @@ const { bad, conflict, notFound } = require('./errors');
 const V = require('./validate');
 const L = require('./ledger');
 const S = require('./services');
-const { need, audit, scoped, tzToday, addDays, pageArgs, voidRow, openShift, partyBalances } = S;
+const { need, needAny, audit, scoped, tzToday, addDays, pageArgs, voidRow, openShift, partyBalances } = S;
+/* Who may READ the suppliers, what is owed to them and their statements: the same «or» that opens the screen (SCREEN_PERMS.supp in
+   public/app.js) and fills the supplier pick-list of the delivery and voucher forms. A cashier is not in it (0.61.2, ADR-57). */
+const SUPPLIER_VIEW = ['supplier.manage', 'supplier.pay', 'report.read'];
 const station = S.station;
 
 /* =============================== SHIFTS =============================== */
@@ -142,7 +145,7 @@ function supplierBalance(db, id, asOf) {
     WHERE l.party_type='supplier' AND l.party_id=? AND a.sys='ap' AND j.status='posted' AND j.business_date<=?`).get(id, asOf || '9999-12-31').v;
 }
 function listSuppliers(db, user, sid) {
-  station(db, user, sid);
+  needAny(user, SUPPLIER_VIEW); station(db, user, sid);
   const bal = partyBalances(db, 'supplier', sid);
   return db.prepare('SELECT * FROM suppliers WHERE station_id=? AND active=1 ORDER BY name').all(sid).map(s => ({ ...s, balance: bal.get(s.id) || 0 }));
 }
@@ -188,7 +191,7 @@ function supplierPayment(db, user, sid, b) {
 }
 const voidSupplierPayment = (db, user, sid, id, reason) => voidRow(db, user, sid, 'supplier_payments', id, reason, 'supplier.pay');
 function supplierStatement(db, user, sid, id, q) {
-  station(db, user, sid); const s = scoped(db, 'suppliers', id, sid, 'Supplier');
+  needAny(user, SUPPLIER_VIEW); station(db, user, sid); const s = scoped(db, 'suppliers', id, sid, 'Supplier');
   const e = [];
   if (s.opening_balance) e.push({ kind: 'opening', id: 0, date: s.created_on, created_at: '', debit: Math.max(-s.opening_balance, 0), credit: Math.max(s.opening_balance, 0), voided: false });
   for (const d of db.prepare("SELECT d.*, t.name tank_name FROM deliveries d JOIN tanks t ON t.id=d.tank_id WHERE d.supplier_id=? AND d.pay_type='credit'").all(id))

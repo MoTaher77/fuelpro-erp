@@ -47,7 +47,7 @@ Front end stays vanilla JS, no framework/build (ADR-24); SQLite stays the engine
 ```
 npm ci                   # installs pg + dev tools (lock file committed); not needed just to run the SQLite app
 npm run lint             # eslint (errors fail CI)
-npm test                 # node:test, 184 pass + 1 skipped (PostgreSQL), ~8 s, in-memory DBs — must stay green (the PDF-drawing tests skip where @napi-rs/canvas is not installed)
+npm test                 # node:test, 195 pass + 1 skipped (PostgreSQL), ~8 s, in-memory DBs — must stay green (the PDF-drawing tests skip where @napi-rs/canvas is not installed)
 npm run test:e2e         # Playwright on a seeded demo DB, 21 tests, ~70 s
 npm run typecheck        # tsc on files marked // @ts-check
 npm start                # PORT=3000, DB_PATH=./data/fuelpro.db by default

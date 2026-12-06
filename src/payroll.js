@@ -12,7 +12,10 @@ const L = require('./ledger');
 const { tx } = require('./db');
 const { bad, conflict, notFound } = require('./errors');
 const S = require('./services');
-const { need, audit, scoped, tzToday, openShift, station } = S;
+const { need, needAny, audit, scoped, tzToday, openShift, station } = S;
+/* Who may READ employees, salaries, advances and payroll runs: the same «or» that opens the screen (SCREEN_PERMS.emp in public/app.js).
+   Plain `read` (every role, a cashier included) used to be enough: 0.61.2 closes that (ADR-57). */
+const VIEW = ['payroll.manage', 'payroll.pay', 'report.read'];
 
 const MAX = 10 ** 13;
 const monthEnd = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
@@ -30,7 +33,7 @@ const balanceOf = (db, sid, eid, asOf) => balances(db, sid, asOf).get(eid) || { 
 
 /* ---------------------------- employees ---------------------------- */
 function listEmployees(db, user, sid, q = {}) {
-  need(user, 'read'); station(db, user, sid);
+  needAny(user, VIEW); station(db, user, sid);
   const bal = balances(db, sid);
   const all = q.all === '1' || q.all === true;
   return db.prepare(`SELECT * FROM employees WHERE station_id=? ${all ? '' : 'AND active=1'} ORDER BY active DESC, name`).all(sid)
@@ -111,7 +114,7 @@ function voidMove(db, user, sid, id, reason) {
   });
 }
 function listMoves(db, user, sid, q) {
-  need(user, 'read'); station(db, user, sid);
+  needAny(user, VIEW); station(db, user, sid);
   const from = V.date(q.from, 'from', { optional: true }) || '0000-01-01', to = V.date(q.to, 'to', { optional: true }) || '9999-12-31';
   const eid = q.employee_id ? V.int(Number(q.employee_id), 'employee_id', { min: 1 }) : null;
   return db.prepare(`SELECT m.*, e.name employee_name FROM employee_moves m JOIN employees e ON e.id=m.employee_id
@@ -169,11 +172,11 @@ function createPayroll(db, user, sid, b) {
   });
 }
 function listPayrolls(db, user, sid) {
-  need(user, 'read'); station(db, user, sid);
+  needAny(user, VIEW); station(db, user, sid);
   return db.prepare('SELECT r.*, (SELECT COUNT(*) FROM payroll_lines WHERE run_id=r.id) employees FROM payroll_runs r WHERE r.station_id=? ORDER BY r.month DESC, r.id DESC LIMIT 120').all(sid);
 }
 function getPayroll(db, user, sid, id) {
-  need(user, 'read'); station(db, user, sid);
+  needAny(user, VIEW); station(db, user, sid);
   const r = scoped(db, 'payroll_runs', id, sid, 'Payroll');
   return { ...r, lines: db.prepare('SELECT l.*, e.name, e.job_title FROM payroll_lines l JOIN employees e ON e.id=l.employee_id WHERE l.run_id=? ORDER BY e.name').all(id) };
 }
@@ -197,7 +200,7 @@ function voidPayroll(db, user, sid, id, reason) {
 /* ---------------------------- employee statement ---------------------------- */
 /** Every posted movement of one employee with a running balance: + = the station owes the employee, − = the employee owes the station. */
 function statement(db, user, sid, id, q) {
-  need(user, 'report.read'); station(db, user, sid);
+  needAny(user, VIEW); station(db, user, sid);   // one rule for every employee read; it was report.read alone, which left payroll.* holders without their own statements
   const e = scoped(db, 'employees', id, sid, 'Employee');
   const from = V.date(q.from, 'from', { optional: true }) || '0000-01-01', to = V.date(q.to, 'to', { optional: true }) || '9999-12-31';
   const rows = db.prepare(`SELECT j.id journal_id, j.business_date date, j.source, j.source_id, j.memo jmemo, l.memo, a.sys, l.debit, l.credit FROM journal_lines l JOIN journals j ON j.id=l.journal_id JOIN accounts a ON a.id=l.account_id
