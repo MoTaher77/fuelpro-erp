@@ -70,7 +70,8 @@ test('engine.sh: a version without the optional engine, and a missing app folder
 test('engine.sh: where the engine is installed it draws a real PDF as proof, and says when the owner switched it off', { skip: skipBash || (require('../src/pdfdoc').available() ? false : 'optional PDF engine (@napi-rs/canvas) is not installed') }, () => {
   const me = os.userInfo().username, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fp-eng-')), envf = path.join(dir, 'fuelpro.env');
   try {
-    const base = { FUELPRO_APP: ROOT, FUELPRO_USER: me, FUELPRO_ENV: envf };
+    /* check only: this runs inside /opt/fuelpro during «fuelpro-update», where an install would swap the live server's node_modules (0.60.1) */
+    const base = { FUELPRO_APP: ROOT, FUELPRO_USER: me, FUELPRO_ENV: envf, FUELPRO_ENGINE_CHECK: '1' };
     const ok = sh('engine.sh', base);
     assert.equal(ok.status, 0, ok.stdout + ok.stderr); assert.match(ok.stdout, /PDF engine \d+\.\d+\.\d+: working/);
     assert.doesNotMatch(ok.stdout, /PDF_ENGINE=off/);

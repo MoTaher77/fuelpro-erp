@@ -1,5 +1,8 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-06 — 0.60.1 fix for the refused update — PR open, NOT merged until the owner says «ادمج»
+- After merge: `sudo fuelpro-update` must now pass the tests and reach 0.60.1 (it installs the QR library at its end); then the 0.60.0 steps below.
+
 ## 2026-12-06 — 0.60.0 QR route like a person — PR open, NOT merged until the owner says «ادمج»
 - After merge: `sudo fuelpro-update` (no migration; the QR library from 0.59.0 stays).
 - Owner: a spare number on WhatsApp Business with the station's name and photo → link by QR → «تجربة» → route «QR فقط» (Meta cannot be paid) → let the warm-up run (20/day, +20/day).
