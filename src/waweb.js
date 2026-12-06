@@ -13,7 +13,11 @@
    · «typing…» for a moment before each message; a longer pause when many went out in the last minutes;
    · WhatsApp's own receipts (sent → delivered → read) are kept like the webhook's (src/wahook.js applyStatus);
    · a customer who answers «توقف» / STOP gets no more automatic messages (msg_off), and «تشغيل» / START turns them back on;
-   · WhatsApp refusing the number (403), or rate limits, stop sending at once and tell the owner (Telegram), instead of insisting. */
+   · WhatsApp refusing the number (403), or rate limits, stop sending at once and tell the owner (Telegram), instead of insisting.
+   0.61.1 — «في انتظار هذه الرسالة، قد يستغرق ذلك بعض الوقت»: a phone that could not decrypt a message asks the sender for it again
+   (a retry receipt). The library can answer only if it is given getMessage(); without it the message stayed «waiting» for ever.
+   Every message sent is now kept (its content, as WhatsApp's own encoding) for 3 days in <data>/waweb/<org>/sent.json (mode 600,
+   at most 500), so a retry asked after a restart is answered too; with a retry counter and a cached key store, as the library advises. */
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -46,8 +50,39 @@ const dirOf = (db, orgId) => (base(db) ? path.join(base(db), String(Number(orgId
 function st(db, orgId) {
   if (!STATES.has(db)) STATES.set(db, new Map());
   const m = STATES.get(db);
-  if (!m.has(orgId)) m.set(orgId, { status: 'off', qr: null, me: null, error: null, sock: null, tries: 0, chain: Promise.resolve(), timer: null, pausedUntil: 0, recent: [], seen: new Map() });
+  if (!m.has(orgId)) m.set(orgId, { status: 'off', qr: null, me: null, error: null, sock: null, tries: 0, chain: Promise.resolve(), timer: null, pausedUntil: 0, recent: [], seen: new Map(), sent: null, retries: ttlCache(3600000) });
   return m.get(orgId);
+}
+/* a small cache with the get/set/del/flushAll the library expects (its retry counter), entries forgotten after ttl ms */
+function ttlCache(ttl) {
+  const m = new Map();
+  return { get: (k) => { const e = m.get(k); if (!e) return undefined; if (Date.now() - e.at > ttl) { m.delete(k); return undefined; } return e.v; },
+    set: (k, v) => { m.set(k, { v, at: Date.now() }); if (m.size > 5000) m.delete(m.keys().next().value); }, del: (k) => { m.delete(k); }, flushAll: () => m.clear() };
+}
+/* ---------------- the messages sent, kept for retries (0.61.1) ---------------- */
+const KEEP_MS = 3 * 86400000, KEEP_N = 500;
+function sentStore(db, orgId) {
+  const s = st(db, orgId); if (s.sent) return s.sent;
+  s.sent = new Map();
+  const d = dirOf(db, orgId);
+  if (d) { try { for (const [id, e] of Object.entries(JSON.parse(fs.readFileSync(path.join(d, 'sent.json'), 'utf8')))) if (Date.now() - e.at < KEEP_MS) s.sent.set(id, e); } catch { /* none yet */ } }
+  return s.sent;
+}
+function keepSent(db, orgId, id, message) {
+  if (!id || !message) return;
+  const L = load(), store = sentStore(db, orgId);
+  let enc;
+  try { enc = L && L.proto && L.proto.Message ? { b: Buffer.from(L.proto.Message.encode(message).finish()).toString('base64') } : { j: JSON.stringify(message) }; } catch { return; }
+  store.set(String(id), { ...enc, at: Date.now() });
+  for (const [k, e] of store) { if (store.size <= KEEP_N && Date.now() - e.at < KEEP_MS) break; store.delete(k); }
+  const d = dirOf(db, orgId); if (!d) return;
+  try { const f = path.join(d, 'sent.json'); fs.writeFileSync(f + '.tmp', JSON.stringify(Object.fromEntries(store)), { mode: 0o600 }); fs.renameSync(f + '.tmp', f); } catch { /* the copy in memory still answers */ }
+}
+/** what the library asks when a phone wants a message again */
+function sentMessage(db, orgId, id) {
+  const e = sentStore(db, orgId).get(String(id || '')); if (!e) return undefined;
+  const L = load();
+  try { return e.b && L && L.proto ? L.proto.Message.decode(Buffer.from(e.b, 'base64')) : e.j ? JSON.parse(e.j) : undefined; } catch { return undefined; }
 }
 const hasSession = (db, orgId) => { const d = dirOf(db, orgId); return !!(d && fs.existsSync(path.join(d, 'creds.json'))); };
 /* when this number was linked (the warm-up counts days from it), kept beside the keys */
@@ -89,7 +124,11 @@ async function start(db, orgId) {
     if (version || typeof get !== 'function') continue;
     try { const r = await within(get({}), 8000); if (r && r.isLatest !== false && Array.isArray(r.version)) version = r.version; } catch { /* the next source */ }
   }
-  const sock = makeSocket({ auth, logger: SILENT, printQRInTerminal: false, browser: ['FuelPro', 'Chrome', '1.0'], markOnlineOnConnect: false, syncFullHistory: false, ...(version ? { version } : {}) });
+  /* the library's advice for a long-lived sender: cached keys, a retry counter, and getMessage() so a message a phone could not
+     decrypt is sent again instead of staying «في انتظار هذه الرسالة» */
+  const keys = typeof L.makeCacheableSignalKeyStore === 'function' ? L.makeCacheableSignalKeyStore(auth.keys, SILENT) : auth.keys;
+  const sock = makeSocket({ auth: { creds: auth.creds, keys }, logger: SILENT, printQRInTerminal: false, browser: ['FuelPro', 'Chrome', '1.0'], markOnlineOnConnect: false, syncFullHistory: false,
+    msgRetryCounterCache: s.retries, getMessage: async (key) => sentMessage(db, orgId, key && key.id), ...(version ? { version } : {}) });
   s.sock = sock;
   sock.ev.on('creds.update', saveCreds);
   /* WhatsApp's receipts for what we sent: the same states the official webhook gives */
@@ -137,7 +176,7 @@ async function start(db, orgId) {
   });
   return status(db, orgId);
 }
-function wipe(db, orgId) { const d = dirOf(db, orgId); if (d) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* already gone */ } } }
+function wipe(db, orgId) { const d = dirOf(db, orgId); st(db, orgId).sent = null; if (d) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* already gone */ } } }
 /** «فصل»: unlink the phone and forget the keys */
 async function logout(db, orgId) {
   const s = st(db, orgId); s.stopping = true;
@@ -189,6 +228,7 @@ function send(db, orgId, daily, to, content) {
       try { if (s.sock.sendPresenceUpdate) { await s.sock.sendPresenceUpdate('composing', jid); if (typing) await later(typing); await s.sock.sendPresenceUpdate('paused', jid); } } catch { /* presence is a courtesy */ }
       wrote = true;
       const m = await within(s.sock.sendMessage(jid, content), 120000);
+      if (m && m.key) keepSent(db, orgId, m.key.id, m.message);   // for a phone that asks for it again (0.61.1)
       s.recent.push(Date.now());
       return { ok: true, id: (m && m.key && m.key.id) || null };
     } catch (e) {
@@ -209,4 +249,7 @@ function send(db, orgId, daily, to, content) {
 const sendText = (db, orgId, daily, to, text) => send(db, orgId, daily, to, { text: String(text).slice(0, 4096) });
 const sendDoc = (db, orgId, daily, to, buf, fileName, caption) => send(db, orgId, daily, to, { document: buf, mimetype: 'application/pdf', fileName, ...(caption ? { caption: String(caption).slice(0, 1024) } : {}) });
 
-module.exports = { init, available, reason, start, logout, status, resume, stopAll, linked, sendText, sendDoc, sentToday, capToday, setHandlers, _setLib };
+/* the tests: forget what is in memory, as a restart would */
+const _forgetMemory = (db, orgId) => { st(db, orgId).sent = null; };
+
+module.exports = { sentMessage, _forgetMemory, init, available, reason, start, logout, status, resume, stopAll, linked, sendText, sendDoc, sentToday, capToday, setHandlers, _setLib };

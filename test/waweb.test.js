@@ -13,17 +13,18 @@ const WA = require('../src/wa');
 const WEB = require('../src/waweb');
 
 /* a stand-in for @whiskeysockets/baileys: one socket per start, events fired by the test */
-const sent = [], presence = []; let sock = null, sendFails = null;
+const sent = [], presence = []; let sock = null, sendFails = null, lastCfg = null;
 process.env.WA_WEB_HOURS = '0-24';   // the tests run at any hour; the quiet-hours test sets its own window
 const fakeLib = {
   DisconnectReason: { loggedOut: 401 },
   fetchLatestBaileysVersion: async () => ({ version: [2, 3000, 1] }),
   useMultiFileAuthState: async (dir) => ({ state: {}, saveCreds: () => fs.writeFileSync(path.join(dir, 'creds.json'), '{}') }),
-  default: () => {
+  default: (cfg) => {
+    lastCfg = cfg;
     const on = {};
     sock = { ev: { on: (e, f) => { on[e] = f; } }, emit: (e, v) => on[e] && on[e](v), user: null,
       onWhatsApp: async (n) => [{ exists: !String(n).endsWith('000'), jid: n + '@s.whatsapp.net' }],
-      sendMessage: async (jid, c) => { if (sendFails) throw new Error(sendFails); sent.push({ jid, c }); return { key: { id: 'WEB' + sent.length } }; },
+      sendMessage: async (jid, c) => { if (sendFails) throw new Error(sendFails); sent.push({ jid, c }); return { key: { id: 'WEB' + sent.length, remoteJid: jid, fromMe: true }, message: c.text ? { conversation: c.text } : { documentMessage: { fileName: c.fileName } } }; },
       sendPresenceUpdate: async (p, jid) => { presence.push([p, jid]); },
       logout: async () => {}, end: () => {} };
     return sock;
@@ -273,4 +274,26 @@ test('0.60: warm-up (20 the first day, +20 a day), WhatsApp refusing the number 
   assert.equal(ok(await s.c.get('/api/wa/web')).status, 'banned');
   const t = ok(await s.c.post('/api/wa/web/test', { to: '771234567' })); assert.equal(t.error, 'WEB_BANNED');
   WEB.stopAll(db);
+});
+
+test('0.61.1: «في انتظار هذه الرسالة» — a phone asking for a message again gets it (getMessage), also after a restart; a retry counter is given', async () => {
+  const s = await org();
+  ok(await s.c.post('/api/wa/web/start')); await link();
+  assert.equal(typeof lastCfg.getMessage, 'function', 'the library is told how to find a sent message');
+  for (const f of ['get', 'set', 'del', 'flushAll']) assert.equal(typeof lastCfg.msgRetryCounterCache[f], 'function');
+  lastCfg.msgRetryCounterCache.set('x', 2); assert.equal(lastCfg.msgRetryCounterCache.get('x'), 2);
+  sent.length = 0;
+  const t = ok(await s.c.post('/api/wa/web/test', { to: '771234567' })); assert.equal(t.ok, true);
+  const id = 'WEB' + sent.length;
+  assert.deepEqual(await lastCfg.getMessage({ id, remoteJid: '967771234567@s.whatsapp.net', fromMe: true }), { conversation: 'FuelPro ✓ (QR)' });
+  assert.equal(await lastCfg.getMessage({ id: 'unknown' }), undefined);
+  const f = path.join(dir, 'waweb', String(s.orgId), 'sent.json');
+  assert.equal((fs.statSync(f).mode & 0o777).toString(8), '600', 'kept beside the keys, readable by the service only');
+  /* the server restarts: a retry asked later is still answered from the file */
+  WEB.stopAll(db); WEB._forgetMemory(db, s.orgId);
+  ok(await s.c.post('/api/wa/web/start'));
+  assert.deepEqual(await lastCfg.getMessage({ id }), { conversation: 'FuelPro ✓ (QR)' });
+  /* unlinking forgets them with the keys */
+  ok(await s.c.post('/api/wa/web/logout')); assert.equal(fs.existsSync(f), false);
+  assert.equal(WEB.sentMessage(db, s.orgId, id), undefined);
 });
