@@ -1,0 +1,91 @@
+'use strict';
+/* WhatsApp webhooks (0.58.0, ADR-54): Meta calls the server back with what became of each message it accepted.
+   · GET  /api/wa/webhook — Meta's one-time check when the owner saves the Callback URL: hub.verify_token must be the random
+     token shown on «واتساب التلقائي»; the answer is hub.challenge as plain text.
+   · POST /api/wa/webhook — every later call. It is public (Meta has no session), so it is trusted only when the
+     X-Hub-Signature-256 header is the HMAC-SHA256 of the exact body with the Meta app's secret (sealed in wa_settings, or
+     WA_APP_SECRET), and only for the organisation whose Phone Number ID the call names.
+   What is kept: for each message (wa_outbox / msg_attempts, by Meta's message id) the furthest state reached — sent, delivered,
+   read — or failed with Meta's code and reason; and for a number that writes to the station, only the time (it opens Meta's
+   24-hour window, when a document may go without a template). Message texts are never stored. Nothing here touches the books. */
+const crypto = require('node:crypto');
+const { unseal } = require('./totp');
+const { HttpError } = require('./errors');
+
+const RANK = { sent: 1, delivered: 2, read: 3, failed: 4 };
+const sql = (d) => d.toISOString().slice(0, 19).replace('T', ' ');
+const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+function secretOf(r) {
+  if (process.env.WA_APP_SECRET) return process.env.WA_APP_SECRET;
+  if (!r.app_secret) return null;
+  try { return unseal(r.app_secret).toString('utf8'); } catch { return null; }
+}
+
+/** Meta's subscription check: the challenge back as it is, when the verify token is one of ours */
+function verify(db, q) {
+  const mode = q['hub.mode'], tok = String(q['hub.verify_token'] || ''), ch = String(q['hub.challenge'] || '');
+  if (mode !== 'subscribe' || !tok || !/^[\w.-]{1,200}$/.test(ch)) throw new HttpError(403, 'WEBHOOK_REFUSED', 'Not a valid subscription request');
+  const envOk = process.env.WA_VERIFY_TOKEN && same(process.env.WA_VERIFY_TOKEN, tok);
+  const rows = db.prepare('SELECT org_id, verify_token FROM wa_settings WHERE verify_token IS NOT NULL').all();
+  if (!envOk && !rows.some(r => same(r.verify_token, tok))) throw new HttpError(403, 'WEBHOOK_REFUSED', 'The verify token does not match');
+  return ch;
+}
+
+/** Meta's text for an error: «131026 Message undeliverable: …» (what the outbox shows) */
+function errText(errors) {
+  const e = Array.isArray(errors) && errors[0]; if (!e) return null;
+  const det = e.error_data && e.error_data.details;
+  return [e.code, e.title || e.message, det && det !== e.title ? '— ' + det : null].filter(Boolean).join(' ').slice(0, 300);
+}
+
+/** one signed call from Meta. Always quick; a call Meta signed but we cannot place is answered ok (Meta would only retry it). */
+function receive(db, raw, headers) {
+  const sig = String((headers && headers['x-hub-signature-256']) || '');
+  if (!raw || !raw.length || !/^sha256=[0-9a-f]{64}$/i.test(sig)) throw new HttpError(401, 'BAD_SIGNATURE', 'Unsigned webhook call');
+  /* the organisations whose app secret signed these exact bytes */
+  const rows = db.prepare('SELECT org_id, phone_id, app_secret FROM wa_settings').all();
+  const signed = rows.filter((r) => { const s = secretOf(r); return s && same('sha256=' + crypto.createHmac('sha256', s).update(raw).digest('hex'), sig.toLowerCase()); });
+  if (!signed.length) throw new HttpError(401, 'BAD_SIGNATURE', 'The signature does not match');
+  let body; try { body = JSON.parse(raw.toString('utf8')); } catch { throw new HttpError(400, 'BAD_JSON', 'Body is not valid JSON'); }
+  const envPhone = process.env.WA_PHONE_ID || null, now = sql(new Date());
+  let statuses = 0, inbound = 0;
+  for (const entry of Array.isArray(body && body.entry) ? body.entry : []) {
+    for (const ch of Array.isArray(entry && entry.changes) ? entry.changes : []) {
+      const v = ch && ch.value; if (!v || typeof v !== 'object') continue;
+      const pid = String((v.metadata && v.metadata.phone_number_id) || '');
+      /* only the organisation that owns this number (and whose secret signed the call) */
+      const org = signed.find(r => pid && (r.phone_id === pid || envPhone === pid));
+      if (!org) continue;
+      db.prepare('UPDATE wa_settings SET hook_at=? WHERE org_id=?').run(now, org.org_id);
+      for (const s of Array.isArray(v.statuses) ? v.statuses : []) {
+        if (!s || !RANK[s.status] || !s.id) continue;
+        const at = Number(s.timestamp) > 0 ? sql(new Date(Number(s.timestamp) * 1000)) : now, err = s.status === 'failed' ? errText(s.errors) : null;
+        statuses += mark(db, 'wa_outbox', org.org_id, String(s.id), s.status, at, err) + mark(db, 'msg_attempts', org.org_id, String(s.id), s.status, at, err);
+      }
+      for (const m of Array.isArray(v.messages) ? v.messages : []) {
+        const from = String((m && m.from) || '').replace(/\D/g, ''); if (!from || from.length > 20) continue;
+        const at = Number(m.timestamp) > 0 ? sql(new Date(Number(m.timestamp) * 1000)) : now;
+        db.prepare('INSERT INTO wa_inbound(org_id,phone,last_at) VALUES(?,?,?) ON CONFLICT(org_id,phone) DO UPDATE SET last_at=MAX(last_at, excluded.last_at)').run(org.org_id, from, at);
+        inbound++;
+      }
+    }
+  }
+  return { ok: true, statuses, inbound };
+}
+/* the furthest state wins (Meta may send «delivered» after «read»); «failed» is final and keeps its reason */
+function mark(db, table, orgId, waId, st, at, err) {
+  let n = 0;
+  for (const r of db.prepare(`SELECT id, dlv FROM ${table} WHERE org_id=? AND wa_id=?`).all(orgId, waId)) {
+    if (r.dlv && RANK[r.dlv] >= RANK[st]) continue;
+    db.prepare(`UPDATE ${table} SET dlv=?, dlv_at=?, dlv_error=? WHERE id=?`).run(st, at, err, r.id); n++;
+  }
+  return n;
+}
+
+/** the 24-hour window: this number wrote to the station in the last 23 hours (a margin under Meta's 24) */
+function windowOpen(db, orgId, phone, now = new Date()) {
+  const r = db.prepare('SELECT last_at FROM wa_inbound WHERE org_id=? AND phone=?').get(orgId, String(phone || ''));
+  return !!(r && r.last_at >= sql(new Date(now.getTime() - 23 * 3600 * 1000)));
+}
+
+module.exports = { verify, receive, windowOpen, errText };

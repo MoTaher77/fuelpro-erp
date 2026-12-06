@@ -89,7 +89,7 @@
     const step = (n) => () => { const v = addDay(d.value || todayIso(), n); if (v > todayIso()) return; d.value = v; run(); };
     const doPrint = async () => { if (!r) return; await brand(); F.printDoc(`${T('dayReport')} ${r.date}`, h('div', { class: 'a4 xdoc' }, F.letterhead(T('dayReport'), slash(r.date)), ...body(true), signs('cashierSig', 'accountantSig', 'managerSig'), foot())); };
     main.append(sec(T('day'), h('div', { class: 'row' }, h('button', { class: 'btn ghost sm', onclick: step(-1) }, '→ ', T('prevDay')), field(T('date'), d), h('button', { class: 'btn ghost sm', onclick: step(1) }, T('nextDay'), ' ←'),
-      h('button', { class: 'btn', onclick: run }, T('run')), h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T('printPdf')), F.waDialog ? h('button', { class: 'btn wa-btn', onclick: waDay }, F.waIcon(), ' ', T('waSend')) : null, F.reportPdf ? h('button', { class: 'btn wa-btn', onclick: guard(dayPdf) }, F.waIcon(), ' ', T('waPdf')) : null, F.tgPdfDirect ? F.tgPdfDirect('owner', null, () => dayPdf(true)) : null)), out);
+      h('button', { class: 'btn', onclick: run }, T('run')), h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T('printPdf')), F.waDialog ? h('button', { class: 'btn wa-btn', onclick: waDay }, F.waIcon(), ' ', T('waSend')) : null, F.reportPdf ? h('button', { class: 'btn wa-btn', onclick: guard(dayPdf) }, F.waIcon(), ' ', T('waPdf')) : null, ...(F.pdfDirect ? F.pdfDirect('owner', null, () => dayPdf(true)) : []))), out);
     await run();
   };
 
@@ -126,7 +126,7 @@
         text: `${T('boxesReport')} — ${per}\n${T('closingBal')}: ${nf(r.totals.closing)}` });
     };
     main.append(sec(T('box'), h('p', { class: 'hint' }, T('boxHelp')), h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), h('button', { class: 'btn', onclick: run }, T('run')), h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T('printPdf')),
-      F.reportPdf ? h('button', { class: 'btn wa-btn', onclick: guard(boxPdf) }, F.waIcon(), ' ', T('waPdf')) : null, F.tgPdfDirect ? F.tgPdfDirect('owner', null, () => boxPdf(true)) : null)), out);
+      F.reportPdf ? h('button', { class: 'btn wa-btn', onclick: guard(boxPdf) }, F.waIcon(), ' ', T('waPdf')) : null, ...(F.pdfDirect ? F.pdfDirect('owner', null, () => boxPdf(true)) : []))), out);
     await run();
   };
 
@@ -214,7 +214,7 @@
     const exp = () => r && csv(`collections-${r.as_of}.csv`, ['ref', 'name', 'phone', 'balance', 'credit_limit', 'last_sale', 'last_payment', 'last_payment_amount', 'days_since'],
       rows().map(c => [c.ref || '', c.name, c.phone || '', (c.balance / 10 ** dec()).toFixed(2), (c.credit_limit / 10 ** dec()).toFixed(2), c.last_debit || '', c.last_credit || '', (c.last_credit_amount / 10 ** dec()).toFixed(2), c.days_since_payment ?? '']));
     main.append(sec(T('col'), h('p', { class: 'hint' }, T('colHelp')), h('div', { class: 'row' }, field(T('noPayFor'), dd), h('button', { class: 'btn', onclick: run }, T('run')), field(T('search'), q), h('label', { class: 'chk' }, ov, ' ', T('overLimit')),
-      h('button', { class: 'btn ghost sm', onclick: exp }, 'CSV'), h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T('printPdf')), F.waDialog ? h('button', { class: 'btn wa-btn', onclick: queue }, F.waIcon(), ' ', T('waQueue')) : null, F.reportPdf ? h('button', { class: 'btn wa-btn', onclick: guard(colPdf) }, F.waIcon(), ' ', T('waPdf')) : null, F.tgPdfDirect ? F.tgPdfDirect('owner', null, () => colPdf(true)) : null)), out);
+      h('button', { class: 'btn ghost sm', onclick: exp }, 'CSV'), h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T('printPdf')), F.waDialog ? h('button', { class: 'btn wa-btn', onclick: queue }, F.waIcon(), ' ', T('waQueue')) : null, F.reportPdf ? h('button', { class: 'btn wa-btn', onclick: guard(colPdf) }, F.waIcon(), ' ', T('waPdf')) : null, ...(F.pdfDirect ? F.pdfDirect('owner', null, () => colPdf(true)) : []))), out);
     await run();
   };
 
@@ -333,13 +333,25 @@
       const b = { enabled: en.checked, phone_id: pid.value.trim(), kinds: Object.fromEntries(Object.entries(kinds).map(([k, c]) => [k, c.checked])), owner_phone: owner.value.trim(), day_hour: hour.value === '' ? null : +hour.value,
         lang: lang.value.trim() || 'ar', templates: Object.fromEntries(Object.entries(tpl).map(([k, i]) => [k, i.value.trim()]).filter(([, v]) => v)) };
       if (tok.value.trim()) b.token = tok.value.trim();
+      const secEl = document.getElementById('waSecret'); if (secEl && secEl.value.trim()) b.app_secret = secEl.value.trim();
       Object.assign(w, await api('PUT', '/api/wa/settings', b)); tok.value = ''; tok.placeholder = w.token_set ? T('waTokSet') : 'EAAG…';
+      if (secEl) { secEl.value = ''; secEl.placeholder = w.hook && w.hook.secret_set ? T('waSecretSet') : '0123abcd…'; }
       S.waReady = !!(w.enabled && w.token_set && w.phone_id); head.lastChild.replaceWith(state()); toast(T('saved'));
     });
     const tTo = h('input', { type: 'tel', dir: 'ltr', placeholder: '7XXXXXXXX', 'aria-label': T('waTestTo') }), tOut = h('p', { class: 'hint', style: 'margin:0' });
     const testBtn = h('button', { class: 'btn ghost', type: 'button', onclick: guard(async () => {
       const r = await api('POST', '/api/wa/test', { to: tTo.value.trim() }); tOut.textContent = r.ok ? T('waTestOk', { to: r.to }) : r.hint === 'window' ? T('waTestWindow', { to: r.to }) : T('waTestBad') + ' ' + (r.error || ''); tOut.className = 'hint ' + (r.ok ? 'good' : 'bad'); }) }, F.waIcon(), ' ', T('waTest'));
     const kindRow = h('div', { class: 'msg-vars' }, w.auto_kinds.map(k => h('label', { class: 'chk' }, kinds[k], ' ', T('mk.' + (k === 'owner_day' ? 'owner_day' : k)))));
+    /* Meta's webhook (0.58.0, ADR-54): the address and token to paste in Meta, the app secret that proves a call is Meta's */
+    const hk = w.hook || {}, hookUrl = location.origin + '/api/wa/webhook', local = /^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname);
+    const sec2 = h('input', { id: 'waSecret', type: 'password', dir: 'ltr', autocomplete: 'off', placeholder: hk.secret_set ? T('waSecretSet') : '0123abcd…', disabled: hk.secret_from_env });
+    const copyBtn = (v) => h('button', { class: 'btn ghost sm', type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(v); toast(T('copied')); } catch { toast(v); } } }, T('tgCopy'));
+    const hookBox = own ? h('details', { open: hk.secret_set && hk.last_at ? null : '' }, h('summary', null, T('waHook'), ' ', h('span', { class: 'pill ' + (hk.last_at ? 'cash' : '') }, hk.last_at ? T('waHookLast', { t: F.fdt(hk.last_at) }) : T('waHookNever'))),
+      h('p', { class: 'hint' }, T('waHookHelp')), h('ol', { class: 'hint steps' }, ['waHookS1', 'waHookS2', 'waHookS3', 'waHookS4'].map(k => h('li', null, T(k)))), local ? h('p', { class: 'note warn' }, T('waHookLocal')) : null,
+      h('div', { class: 'stack' },
+        F.field(T('waHookUrl'), h('div', { class: 'row', style: 'margin:0' }, h('code', { class: 'key', dir: 'ltr', style: 'overflow-wrap:anywhere' }, hookUrl), copyBtn(hookUrl))),
+        hk.verify_token ? F.field(T('waHookToken'), h('div', { class: 'row', style: 'margin:0' }, h('code', { class: 'key', dir: 'ltr', style: 'overflow-wrap:anywhere' }, hk.verify_token), copyBtn(hk.verify_token))) : null,
+        F.field(T('waAppSecret'), sec2))) : null;
     const dis = !own; for (const el of [en, pid, tok, owner, hour, lang, ...Object.values(kinds), ...Object.values(tpl)]) el.disabled = dis;
     return sec(null, head, h('p', { class: 'hint' }, T('waAutoHelp')),
       !w.sealed ? h('p', { class: 'note warn' }, T('waNotSealed')) : null,
@@ -348,6 +360,7 @@
       h('p', { class: 'muted small', style: 'margin:0' }, T('waKinds')), kindRow,
       h('div', { class: 'grid' }, F.field(T('waOwnerPhone'), owner), F.field(T('waDayHour'), hour)),
       h('details', null, h('summary', null, T('waTplNames')), h('p', { class: 'hint' }, T('waTplHelp')), h('div', { class: 'grid' }, Object.entries(tpl).map(([k, i]) => F.field(T('mk.' + k) + ' (' + w.templates[k].vars.length + ')', i)))),
+      hookBox,
       own ? h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: save }, T('save'))) : h('p', { class: 'hint' }, T('waOwnerOnly')),
       own ? h('div', { class: 'row' }, tTo, testBtn) : null, tOut);
   }
@@ -358,9 +371,12 @@
     const run = guard(async () => { S.obSt = st.value;
       const rows = await api('GET', sp('/wa/outbox' + (st.value ? '?status=' + st.value : '')));
       out.replaceChildren(rows.length ? grid([[T('time')], [T('msgKind')], [T('party')], [T('phone')], [T('status')], [T('note')], ['']],
-        rows.map(r => [F.fdt(r.created_at), T('mk.' + r.kind), r.party_name || '—', h('span', { class: 'ltr-num' }, r.to_number), h('span', { class: 'pill ' + ({ sent: 'cash', failed: 'credit' })[r.status] || '' }, T('ws.' + r.status), r.channel ? ' · ' + T('ch.' + r.channel) : ''),
-          r.last_error ? (D_WR[r.last_error] ? T('wr.' + r.last_error) : h('span', { class: 'small ltr' }, r.last_error)) : r.attempts && r.attempts.includes('|') ? h('span', { class: 'small ltr' }, r.attempts) : (r.tries > 1 ? T('waTries', { n: r.tries }) : ''),
-          r.status === 'failed' && F.cd('config.edit') ? h('button', { class: 'btn ghost sm', onclick: guard(async () => { await api('POST', sp(`/wa/outbox/${r.id}/retry`)); toast(T('waQueued')); run(); }) }, T('waRetry')) : '']), null, false)
+        rows.map(r => [F.fdt(r.created_at), r.src === 'pdf' ? h('span', null, T('mk.pdf'), r.file_name ? h('div', { class: 'muted small' }, r.file_name) : null) : T('mk.' + r.kind), r.party_name || (r.party_type === 'owner' ? T('owner') : '—'), h('span', { class: 'ltr-num' }, r.to_number),
+          h('span', { class: 'stack', style: 'gap:4px' }, h('span', { class: 'pill ' + ({ sent: 'cash', failed: 'credit' })[r.status] || '' }, T('ws.' + r.status), r.channel ? ' · ' + T('ch.' + r.channel) : ''),
+            r.dlv && r.status === 'sent' ? h('span', { class: 'pill ' + ({ delivered: 'cash', read: 'cash', failed: 'credit' })[r.dlv] || '', title: r.dlv_at ? F.fdt(r.dlv_at) : '' }, T('dl.' + r.dlv)) : null),   // what Meta said afterwards (webhook, 0.58.0)
+          r.dlv === 'failed' && r.dlv_error ? h('span', { class: 'small ltr bad' }, r.dlv_error)
+            : r.last_error ? (D_WR[r.last_error] ? T('wr.' + r.last_error) : h('span', { class: 'small ltr' }, r.last_error)) : r.attempts && r.attempts.includes('|') ? h('span', { class: 'small ltr' }, r.attempts) : (r.tries > 1 ? T('waTries', { n: r.tries }) : ''),
+          r.src !== 'pdf' && r.status === 'failed' && F.cd('config.edit') ? h('button', { class: 'btn ghost sm', onclick: guard(async () => { await api('POST', sp(`/wa/outbox/${r.id}/retry`)); toast(T('waQueued')); run(); }) }, T('waRetry')) : '']), null, false)
         : h('p', { class: 'muted' }, T('waOutboxNone')));
     });
     st.onchange = run; await run();

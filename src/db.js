@@ -589,6 +589,29 @@ CREATE TABLE IF NOT EXISTS msg_attempts(
 );
 CREATE INDEX IF NOT EXISTS msg_attempts_box ON msg_attempts(outbox_id);
 CREATE INDEX IF NOT EXISTS msg_attempts_st ON msg_attempts(station_id, at);
+`,
+/* v28 (0.58.0): WhatsApp webhooks + PDF files from the station number (ADR-54). Meta tells the server afterwards what became of
+   each message it accepted (dlv: sent → delivered → read, or failed with Meta's reason); the webhook is checked with the Meta
+   app's secret (sealed like the token) and a random verify token. wa_inbound keeps only WHEN a number last wrote to the station
+   (the 24-hour window in which a free-form document may be sent at no template cost) — never what it wrote. */
+`
+ALTER TABLE wa_settings ADD COLUMN app_secret TEXT;
+ALTER TABLE wa_settings ADD COLUMN verify_token TEXT;
+ALTER TABLE wa_settings ADD COLUMN hook_at TEXT;
+ALTER TABLE wa_outbox ADD COLUMN dlv TEXT CHECK(dlv IS NULL OR dlv IN('sent','delivered','read','failed'));
+ALTER TABLE wa_outbox ADD COLUMN dlv_at TEXT;
+ALTER TABLE wa_outbox ADD COLUMN dlv_error TEXT;
+CREATE INDEX IF NOT EXISTS wa_outbox_waid ON wa_outbox(wa_id);
+ALTER TABLE msg_attempts ADD COLUMN wa_id TEXT;
+ALTER TABLE msg_attempts ADD COLUMN to_number TEXT;
+ALTER TABLE msg_attempts ADD COLUMN dlv TEXT CHECK(dlv IS NULL OR dlv IN('sent','delivered','read','failed'));
+ALTER TABLE msg_attempts ADD COLUMN dlv_at TEXT;
+ALTER TABLE msg_attempts ADD COLUMN dlv_error TEXT;
+CREATE INDEX IF NOT EXISTS msg_attempts_waid ON msg_attempts(wa_id);
+CREATE TABLE IF NOT EXISTS wa_inbound(
+  org_id INTEGER NOT NULL REFERENCES orgs(id), phone TEXT NOT NULL, last_at TEXT NOT NULL,
+  PRIMARY KEY(org_id, phone)
+);
 `
 ];
 
