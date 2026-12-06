@@ -386,12 +386,15 @@
     const draw = (r) => {
       stop();
       const st = r.available ? r.status : 'missing';
-      pill.className = 'pill ' + (st === 'open' ? 'cash' : st === 'logged_out' ? 'credit' : '');
+      pill.className = 'pill ' + (st === 'open' && !r.paused_until ? 'cash' : ['logged_out', 'banned', 'replaced'].includes(st) || r.paused_until ? 'credit' : '');
       pill.textContent = T('wws.' + st) + (st === 'open' && r.me ? ' — +' + r.me : '');
       let qr = null; if (r.qr) { try { qr = window.QR ? QR.svg(r.qr, 260) : null; } catch { qr = null; } }
       qrSlot.replaceChildren(...(qr ? [qr] : [])); qrSlot.hidden = !qr;
-      line.textContent = !r.available ? T(r.reason === 'off' ? 'wwOffEnv' : 'wwMissing') : st === 'qr' ? T('wwScan') : st === 'open' ? T('wwToday', { n: r.sent_today || 0, m: daily.value || w.web_daily }) : r.error && st !== 'off' ? T('wwErr', { e: r.error }) : '';
-      linkBtn.hidden = !r.available || st === 'open' || st === 'qr'; outBtn.hidden = !(st === 'open' || st === 'connecting' || st === 'qr');
+      line.textContent = !r.available ? T(r.reason === 'off' ? 'wwOffEnv' : 'wwMissing') : st === 'qr' ? T('wwScan')
+        : st === 'banned' ? T('wwBanned') : st === 'replaced' ? T('wwReplaced') : r.paused_until ? T('wwPaused', { t: F.fdt(r.paused_until.slice(0, 19).replace('T', ' ')) })
+        : st === 'open' ? T('wwToday', { n: r.sent_today || 0, m: r.cap_today || daily.value || w.web_daily }) + ' ' + T('wwHours', { h: r.hours || '8-21' }) + (r.cap_today < (+daily.value || w.web_daily) ? ' ' + T('wwWarm') : '')
+        : r.error && st !== 'off' ? T('wwErr', { e: r.error }) : '';
+      linkBtn.hidden = !r.available || st === 'open' || st === 'qr'; outBtn.hidden = !(['open', 'connecting', 'qr', 'banned', 'replaced'].includes(st));
       testRow.hidden = st !== 'open';
       /* while a QR is shown or the link is being made, look again every 2 s (the QR changes about every 20 s) */
       if (['qr', 'starting', 'connecting'].includes(st) && box.isConnected !== false) timer = setTimeout(() => { if (!box.isConnected) return stop(); api('GET', '/api/wa/web').then(draw, stop); }, 2000);
@@ -425,7 +428,7 @@
     st.onchange = run; await run();
     return sec(T('waOutbox'), h('p', { class: 'hint' }, T('waOutboxHint')), h('div', { class: 'row' }, F.field(T('status'), st), h('button', { class: 'btn ghost', onclick: run }, T('run'))), out);
   }
-  const D_WR = { NO_PHONE: 1, OPTED_OUT: 1, WA_OFF: 1, TG_NOT_LINKED: 1 };
+  const D_WR = { NO_PHONE: 1, OPTED_OUT: 1, WA_OFF: 1, TG_NOT_LINKED: 1, WEB_LATER: 1 };
 
   function confirmBox(msg, onYes) {
     const m = modal(T('yc'), h('div', { class: 'stack' }, h('p', null, msg), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => { m.remove(); onYes(); } }, T('confirmYes')), h('button', { class: 'btn ghost', onclick: () => m.remove() }, T('cancel2')))));

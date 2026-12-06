@@ -77,7 +77,7 @@ function getSettings(db, user) {
     lang: r.lang || 'ar', kinds: json(r.kinds, {}), owner_phone: r.owner_phone || '', day_hour: r.day_hour ?? null,
     templates: Object.fromEntries(Object.entries(TEMPLATES).map(([k, [name, vars]]) => [k, { name: tpl[k] || name, default: name, vars }])), auto_kinds: AUTO_KINDS,
     provider: r.provider || 'meta', providers: ['meta', '360dialog'], route: r.route || 'cloud', routes: Object.keys(ROUTES), web_daily: r.web_daily || 150,
-    web: { ...WEB.status(db, user.org_id), sent_today: WEB.sentToday(db, user.org_id) }, ready: ready(c) };
+    web: webInfo(db, user.org_id), ready: ready(c) };
 }
 function setSettings(db, user, b) {
   need(user, 'config.edit'); ownerOnly(user); V.obj(b, 'body');
@@ -315,7 +315,7 @@ async function sendFile(db, user, sid, t, buf, meta, fetchImpl, via) {
     r = way === 'cloud' ? await cloudFile(db, user, t, buf, meta, fetchImpl)
       : { ...(await WEB.sendDoc(db, user.org_id, t.cfg.webDaily, t.to, buf, meta.fileName, meta.caption)), how: 'web' };
     TG.attempt(db, { org_id: user.org_id, station_id: sid, kind: 'pdf', party_type: t.type, party_id: t.p ? t.p.id : user.id, channel: 'wa', ok: r.ok, error: r.ok ? null : r.error,
-      file_name: meta.fileName, user_id: user.id, wa_id: r.ok && way === 'cloud' ? r.id : null, to_number: t.to, via: way });
+      file_name: meta.fileName, user_id: user.id, wa_id: r.ok ? r.id || null : null, to_number: t.to, via: way });
     if (r.ok) break;
     errs.push({ way, ...r });
   }
@@ -354,22 +354,38 @@ async function sendRender(db, user, sid, b, fetchImpl) {
 
 /* one outbox row by WhatsApp: the org's routes in order (0.59.0) — the official API (template) and/or the phone linked by QR
    (the written text, as Telegram gets it). Each real try is a row in msg_attempts (via cloud | web). */
-async function sendWa(db, cfg, o, fetchImpl) {
+async function sendWa(db, cfg, o, fetchImpl, now = new Date()) {
   if (!ready(cfg)) return { ok: false, error: 'WA_OFF', off: true };
   if (o.to_number === '-') return { ok: false, error: 'NO_PHONE' };
-  let last = null, retry = false; const errs = [];
+  let last = null, retry = false, defer = null; const errs = [];
   for (const way of routes(cfg)) {
     if (way === 'cloud' && (!cloudReady(cfg) || o.no_cloud)) continue;   // no_cloud: Meta already failed to deliver this one
     if (way === 'web' && !cfg.web) continue;
+    /* the QR phone writes to customers in the day only, like a person (0.60.0); the owner's own summary goes at any hour */
+    if (way === 'web' && o.kind !== 'owner_day') { const q = quietUntil(db, o.station_id, now); if (q) { defer = defer || q; continue; } }
     const r = way === 'cloud' ? await post(cfg, payload(o.to_number, o.template, o.lang, json(o.params, [])), fetchImpl)
-      : o.text ? await WEB.sendText(db, o.org_id, cfg.webDaily, o.to_number, o.text) : { ok: false, error: 'NO_TEXT', retry: false };
+      : o.text ? await WEB.sendText(db, o.org_id, cfg.webDaily, o.to_number, o.party_type ? o.text + '\n\n' + STOP_HINT[o.lang && o.lang.slice(0, 2)] : o.text) : { ok: false, error: 'NO_TEXT', retry: false };
     TG.attempt(db, { org_id: o.org_id, station_id: o.station_id, outbox_id: o.id, kind: o.kind, party_type: o.party_type, party_id: o.party_id, channel: 'wa', via: way, ok: r.ok, error: r.ok ? null : r.error, user_id: o.user_id,
-      wa_id: r.ok && way === 'cloud' ? r.id : null, to_number: o.to_number });
+      wa_id: r.ok ? r.id : null, to_number: o.to_number });
     if (r.ok) return { ok: true, id: r.id, via: way, recorded: true };
+    if (r.until) defer = defer || sqlTime(new Date(r.until));            // the phone is resting (WhatsApp said «too many»): after the pause
     errs.push(`${way}: ${r.error}`); if (r.retry) retry = true; last = r;
   }
-  if (!last) return { ok: false, error: 'WA_OFF', off: true };
-  return { ok: false, error: errs.length === 1 ? last.error : errs.join(' | '), retry, recorded: true };
+  if (!last) return defer ? { ok: false, error: 'WEB_LATER', defer, recorded: true } : { ok: false, error: 'WA_OFF', off: true };
+  return { ok: false, error: errs.length === 1 ? last.error : errs.join(' | '), retry, defer, recorded: true };
+}
+/* a line under every QR message to a customer / supplier: how to stop them (being reported as spam is the commonest road to a ban) */
+const STOP_HINT = new Proxy({ ar: 'لإيقاف هذه الرسائل أرسل: توقف', en: 'To stop these messages, reply: STOP', fr: 'Pour ne plus recevoir ces messages, répondez : STOP' }, { get: (o, k) => o[k] || o.ar });
+const sqlTime = (d) => d.toISOString().slice(0, 19).replace('T', ' ');
+/* the hours the QR phone may write to customers, in the station's time: WA_WEB_HOURS «from-to» (8-21 by default) */
+function quietUntil(db, sid, now = new Date()) {
+  const [from, to] = String(process.env.WA_WEB_HOURS || '8-21').split('-').map(Number);
+  if (!(from >= 0 && to <= 24 && from < to) || (from === 0 && to === 24)) return null;
+  const tz = (db.prepare('SELECT timezone FROM stations WHERE id=?').get(sid) || {}).timezone || 'UTC';
+  const hourAt = (d) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(d));
+  if (hourAt(now) >= from && hourAt(now) < to) return null;
+  for (let k = 1; k <= 96; k++) { const t = new Date(now.getTime() + k * 900000); if (hourAt(t) >= from && hourAt(t) < to) return sqlTime(new Date(Math.floor(t.getTime() / 3600000) * 3600000)); }
+  return null;
 }
 /* Meta accepted a message, then reported it failed (webhook, 0.58.0): when another way can still carry it — the phone linked by QR,
    or Telegram for a linked party — it goes back in the queue without the official API (0.59.0); otherwise the reason stays shown. */
@@ -384,14 +400,16 @@ WH.setOnFailed((db, orgId, id, err) => {
 
 /* ---------------- the phone linked by QR, and the 360dialog webhook (0.59.0, ADR-55) ---------------- */
 const ownerCfg = (db, user) => { need(user, 'config.edit'); ownerOnly(user); return config(db, user.org_id); };
-function webStatus(db, user) { need(user, 'config.edit'); return { ...WEB.status(db, user.org_id), sent_today: WEB.sentToday(db, user.org_id) }; }
+const webInfo = (db, orgId) => { const c = config(db, orgId), daily = (c && c.webDaily) || 150;
+  return { ...WEB.status(db, orgId), sent_today: WEB.sentToday(db, orgId), cap_today: WEB.capToday(db, orgId, daily), hours: process.env.WA_WEB_HOURS || '8-21' }; };
+function webStatus(db, user) { need(user, 'config.edit'); return webInfo(db, user.org_id); }
 async function webStart(db, user) {
   ownerCfg(db, user);
   if (!WEB.available()) throw conflict('WEB_OFF', WEB.reason() === 'off' ? 'WA_WEB=off on this server' : 'The WhatsApp (QR) library is not installed on this server');
   const r = await WEB.start(db, user.org_id);
   if (r.error === 'no_store') throw conflict('WEB_NO_STORE', 'Linking by QR needs the real database (not the page edition)');
   S.audit(db, user, null, 'wa.web.start', 'wa_settings', null, {});
-  return { ...r, sent_today: WEB.sentToday(db, user.org_id) };
+  return { ...r, ...webInfo(db, user.org_id) };
 }
 async function webLogout(db, user) {
   ownerCfg(db, user);
@@ -427,6 +445,34 @@ async function registerHook(db, user, b, fetchImpl) {
   } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 300) }; }
 }
 
+/* what the QR-linked phone hears (0.60.0, ADR-56): receipts, a customer writing, trouble with the number */
+const STOP_RE = /^\s*(توقف|إيقاف|ايقاف|الغاء|إلغاء|stop|unsubscribe|arrêt)\s*[.!]?\s*$/i, START_RE = /^\s*(تشغيل|start|reprendre)\s*[.!]?\s*$/i;
+WEB.setHandlers({
+  status: (db, orgId, id, st) => WH.applyStatus(db, orgId, id, st),
+  inbound: (db, orgId, phone, text) => {
+    WH.inbound(db, orgId, phone);
+    const off = STOP_RE.test(text) ? 1 : START_RE.test(text) ? 0 : null; if (off === null) return;
+    /* every customer / supplier of the organisation whose number this is (stored as typed: compared in international form) */
+    let n = 0;
+    for (const t of ['customers', 'suppliers']) {
+      for (const p of db.prepare(`SELECT p.id, p.phone, s.currency, p.station_id FROM ${t} p JOIN stations s ON s.id=p.station_id WHERE s.org_id=? AND p.phone IS NOT NULL AND p.phone<>''`).all(orgId)) {
+        if (MS.intlNumber(p.phone, p.currency) !== phone) continue;
+        db.prepare(`UPDATE ${t} SET msg_off=? WHERE id=?`).run(off, p.id); n++;
+        S.audit(db, { org_id: orgId, id: null }, p.station_id, 'wa.optout', t === 'customers' ? 'customer' : 'supplier', p.id, { off: !!off, by: 'reply' });   // the customer's own answer, not a user
+      }
+    }
+    const cfg = config(db, orgId);
+    if (n && cfg) WEB.sendText(db, orgId, cfg.webDaily, phone, off ? 'تم إيقاف الرسائل التلقائية ✓\nلإعادتها أرسل: تشغيل' : 'تمت إعادة الرسائل التلقائية ✓').catch(() => {});
+  },
+  alert: (db, orgId, what) => {
+    console.warn('[waweb] org', orgId, what);
+    const say = { banned: '⚠️ واتساب رفض رقم الربط بـ QR (403). أوقف البرنامج الإرسال منه. لا تعِد الربط بالرقم نفسه قبل أيام.', paused: '⚠️ قال واتساب «رسائل كثيرة» لرقم الربط بـ QR. توقف الإرسال منه 6 ساعات، ثم يكمل وحده.',
+      logged_out: 'رقم واتساب المربوط بـ QR فُصل من الهاتف. أعد الربط من: الرسائل ← واتساب عبر QR.', replaced: 'رقم واتساب المربوط بـ QR فُتح في مكان آخر، فتوقف هنا. أعد الربط من: الرسائل ← واتساب عبر QR.' }[what];
+    if (!say || !TG.ready(db, orgId)) return;
+    for (const c of TG.ownerChats(db, orgId)) TG.sendText(db, orgId, c, 'FuelPro: ' + say).catch(() => {});
+  }
+});
+
 /* ---------------- the sender ---------------- */
 let wake = null;
 /** one pass: send what is due; then, once a day per station, the owner's summary. Returns how many were tried. */
@@ -440,9 +486,10 @@ async function tick(db, fetchImpl, now = new Date()) {
     const cfg = cfgs.get(o.org_id);
     /* the channels in the org's order (src/telegram.js): the first that delivers wins; a channel that is not set up, or a
        party without a number / not linked, passes to the next. Every real try is a row in msg_attempts. */
-    let done = null, retry = false; const errs = [];
+    let done = null, retry = false, deferTo = null; const errs = [];
     for (const ch of TG.order(db, o.org_id)) {
-      const r = ch === 'wa' ? await sendWa(db, cfg, o, fetchImpl) : await TG.sendOutbox(db, o, fetchImpl);
+      const r = ch === 'wa' ? await sendWa(db, cfg, o, fetchImpl, now) : await TG.sendOutbox(db, o, fetchImpl);
+      if (r.defer) deferTo = deferTo || r.defer;
       if (!r.off && !r.recorded) TG.attempt(db, { org_id: o.org_id, station_id: o.station_id, outbox_id: o.id, kind: o.kind, party_type: o.party_type, party_id: o.party_id, channel: ch, ok: r.ok, error: r.ok ? null : r.error, user_id: o.user_id,
         to_number: ch === 'wa' ? o.to_number : null });
       if (r.ok) { done = { ch, id: r.id, via: r.via || null }; break; }
@@ -450,7 +497,9 @@ async function tick(db, fetchImpl, now = new Date()) {
     }
     const tries = o.tries + 1, err = errs.length === 1 ? errs[0][1] : errs.map(([c, e]) => `${c}: ${e}`).join(' | ').slice(0, 300);
     /* a message Meta failed to deliver and that went another way keeps Meta's reason as its note (0.59.0) */
-    if (done) db.prepare("UPDATE wa_outbox SET status='sent', tries=?, wa_id=?, channel=?, via=?, last_error=?, sent_at=? WHERE id=?").run(tries, done.via === 'cloud' ? done.id || null : null, done.ch, done.via, o.no_cloud ? o.last_error : null, nowSql, o.id);
+    if (done) db.prepare("UPDATE wa_outbox SET status='sent', tries=?, wa_id=?, channel=?, via=?, last_error=?, sent_at=? WHERE id=?").run(tries, done.ch === 'wa' ? done.id || null : null, done.ch, done.via, o.no_cloud ? o.last_error : null, nowSql, o.id);
+    /* only the QR phone could carry it, and it may not now (night, or resting after «too many»): wait, without spending a try */
+    else if (deferTo) db.prepare("UPDATE wa_outbox SET next_at=?, last_error='WEB_LATER' WHERE id=?").run(deferTo, o.id);
     else if (!retry || tries >= MAX_TRIES) db.prepare("UPDATE wa_outbox SET status='failed', tries=?, last_error=? WHERE id=?").run(tries, err, o.id);
     else db.prepare('UPDATE wa_outbox SET tries=?, last_error=?, next_at=? WHERE id=?').run(tries, err, new Date(now.getTime() + 60000 * 2 ** (tries - 1)).toISOString().slice(0, 19).replace('T', ' '), o.id);
   }

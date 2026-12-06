@@ -1,5 +1,10 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-06 — 0.60.0 QR route like a person — PR open, NOT merged until the owner says «ادمج»
+- After merge: `sudo fuelpro-update` (no migration; the QR library from 0.59.0 stays).
+- Owner: a spare number on WhatsApp Business with the station's name and photo → link by QR → «تجربة» → route «QR فقط» (Meta cannot be paid) → let the warm-up run (20/day, +20/day).
+- Watch: Telegram alerts (403 / «too many»); the outbox «وصلت/قُرئت».
+
 ## 2026-12-06 — 0.59.0 WhatsApp without the payment wall — PR open, NOT merged until the owner says «ادمج»
 - After merge: `sudo fuelpro-update`, then once `sudo bash /opt/fuelpro/deploy/vps/engine.sh` (prints «WhatsApp QR library 6.7.24: installed»).
 - Owner: link a SPARE number by QR (not 737 100 070, which is on Meta), «تجربة», then choose the route (e.g. «الرسمي، ثم QR إن فشل»).
