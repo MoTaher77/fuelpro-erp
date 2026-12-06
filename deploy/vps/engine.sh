@@ -9,6 +9,8 @@
 # the package runs while installing), drawn with there as the service user, and only then put in /opt/fuelpro/node_modules.
 # Switch it off without removing it: PDF_ENGINE=off in /etc/fuelpro/fuelpro.env, then  sudo systemctl restart fuelpro.
 # Exit status: 0 = the engine works, 1 = it is not available (the reason is printed).
+# FUELPRO_ENGINE_CHECK=1: only check what is there, never install or change anything (the test suite uses it: the update runs
+# the tests inside /opt/fuelpro, where an install would replace the running server's node_modules; 0.60.1).
 set -uo pipefail
 APP="${FUELPRO_APP:-/opt/fuelpro}"; RUN_AS="${FUELPRO_USER:-fuelpro}"; ENVF="${FUELPRO_ENV:-/etc/fuelpro/fuelpro.env}"
 say() { printf '   %s\n' "$*"; }
@@ -39,6 +41,12 @@ have=$(node -p "try{require('$APP/node_modules/@napi-rs/canvas/package.json').ve
 # the other optional libraries that are missing or at another version than package.json asks
 stale=$(node -e "const o=require('./package.json').optionalDependencies||{},out=[];for(const[k,v]of Object.entries(o)){let h='';try{h=require('$APP/node_modules/'+k+'/package.json').version}catch(e){}if(h!==v)out.push(k)}console.log(out.join(' '))" 2>/dev/null)
 qr() { local v; v=$(node -p "try{require('$APP/node_modules/@whiskeysockets/baileys/package.json').version}catch(e){''}" 2>/dev/null); [ -n "$v" ] && say "WhatsApp QR library $v: installed"; }
+if [ "${FUELPRO_ENGINE_CHECK:-}" = "1" ] && [ "$have" = "$want" ]; then
+  qr; [ -n "$stale" ] && say "not installed yet: $stale (the next real run installs it)"
+  if smoke; then works "PDF engine $have: working"; fi
+  say "PDF engine $have is installed but does not work here (see above)"; exit 1
+fi
+[ "${FUELPRO_ENGINE_CHECK:-}" = "1" ] && { say "PDF engine not installed (check only: nothing was changed)"; exit 1; }
 if [ "$have" = "$want" ] && [ -z "$stale" ]; then
   qr
   if smoke; then works "PDF engine $have: working"; fi
