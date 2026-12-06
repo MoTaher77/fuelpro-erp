@@ -63,10 +63,11 @@
     const q = party_type === 'owner' ? '?party_type=owner' : `?party_type=${party_type}&party_id=${party_id}`;
     const check = () => api('GET', sp(`/${ch}/status` + q)).then((s) => {
       b.disabled = !(s.ready && s.linked);
+      if (b.closest('.mn-pop')) b.hidden = !s.ready;   // in the «إرسال» menu a channel that is not set up at all is left out (0.61.0)
       b.title = !s.ready ? T(K(ch, 'tgPdfOff')) : !s.linked ? T(K(ch, party_type === 'owner' ? 'tgPdfNoOwner' : 'tgPdfNoLink')) : '';
       b.dataset.render = s.render ? String(s.render_rows || 0) : '';   // '' = the browser makes the file (as before 0.57.0)
       if (s.ready && !s.render && F.warmPdf) F.warmPdf();              // …and then it needs the letterhead and the fonts ready before the tap
-    }, () => { b.disabled = true; b.title = T(K(ch, 'tgPdfOff')); b.dataset.render = ''; });
+    }, () => { b.disabled = true; b.title = T(K(ch, 'tgPdfOff')); b.dataset.render = ''; if (b.closest('.mn-pop')) b.hidden = true; });
     const on = () => { if (!b.isConnected) return document.removeEventListener('fp-tg-link', on); check(); };
     document.addEventListener('fp-tg-link', on);
     check();

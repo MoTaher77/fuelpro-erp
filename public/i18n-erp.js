@@ -848,13 +848,13 @@ window.FP_I18N = {
     tgPdfBreakR: ['تجهيز {a} ث · وصول للخادم {b} ث · رسم الملف {r} ث · تيليجرام {c} ث', 'prepare {a} s · to the server {b} s · drawing the file {r} s · Telegram {c} s', 'préparation {a} s · vers le serveur {b} s · dessin du fichier {r} s · Telegram {c} s'],
     tgPdfSlow: ['الشبكة بطيئة: لم يكتمل الإرسال خلال دقيقة. قد يصل الملف متأخراً، فتحقق من تيليجرام قبل أن تعيد المحاولة.', 'The network is slow: the upload did not finish in a minute. The file may still arrive; check Telegram before you try again.', 'Réseau lent : l\'envoi n\'a pas fini en une minute. Le fichier peut encore arriver ; vérifiez Telegram avant de réessayer.'],
     tgPdfNet: ['انقطع الاتصال قبل أن يكتمل الإرسال. تحقق من تيليجرام ثم أعد المحاولة.', 'The connection dropped before the upload finished. Check Telegram, then try again.', 'La connexion a été coupée avant la fin de l\'envoi. Vérifiez Telegram puis réessayez.'],
-    tgSendPdf: ['إرسال عبر تيليجرام', 'Send by Telegram', 'Envoyer par Telegram'], tgPdf: ['تيليجرام PDF', 'Telegram PDF', 'Telegram PDF'],
+    tgSendPdf: ['إرسال عبر تيليجرام', 'Send by Telegram', 'Envoyer par Telegram'], tgPdf: ['تيليجرام', 'Telegram', 'Telegram'],
     tgPdfOff: ['تيليجرام غير مُعدّ: «الإعداد ← تيليجرام».', 'Telegram is not set up (Setup → Telegram).', 'Telegram non configuré.'],
     tgPdfNoLink: ['هذا الطرف غير مربوط بتيليجرام بعد. افتح كشف حسابه واضغط «رابط تيليجرام».', 'This party is not linked to Telegram yet. Open their statement and press «Telegram link».', 'Ce tiers n\'est pas encore lié à Telegram.'],
     tgPdfNoOwner: ['المالك غير مربوط بتيليجرام بعد: «الإعداد ← تيليجرام».', 'The owner is not linked to Telegram yet (Setup → Telegram).', 'Le propriétaire n\'est pas lié.'],
     tgPdfSent: ['أُرسل الملف عبر تيليجرام ✓', 'File sent by Telegram ✓', 'Fichier envoyé par Telegram ✓'],
     /* 0.58.0 (ADR-54): PDF files from the station's WhatsApp number, and Meta's webhook */
-    waSendPdf: ['إرسال من رقم المحطة', 'Send from the station number', 'Envoyer depuis le numéro de la station'], waPdfAuto: ['PDF من رقم المحطة', 'PDF from the station number', 'PDF depuis le numéro de la station'],
+    waSendPdf: ['إرسال من رقم المحطة', 'Send from the station number', 'Envoyer depuis le numéro de la station'], waPdfAuto: ['واتساب — من رقم المحطة', 'WhatsApp — from the station number', 'WhatsApp — depuis le numéro de la station'],
     waPdfOff: ['واتساب التلقائي غير مُعدّ: «الرسائل ← واتساب التلقائي».', 'Automatic WhatsApp is not set up (Messages → Automatic WhatsApp).', 'WhatsApp automatique non configuré.'],
     waPdfNoLink: ['لا يوجد رقم هاتف لهذا الطرف. أضفه في بطاقته.', 'This party has no phone number. Add it on their card.', 'Ce tiers n\'a pas de numéro.'],
     waPdfNoOwner: ['أدخل «رقم المالك» في «واتساب التلقائي».', 'Type the owner\'s number in Automatic WhatsApp.', 'Saisissez le numéro du propriétaire.'],
@@ -902,6 +902,9 @@ window.FP_I18N = {
     'err.NOT_ON_WHATSAPP': ['هذا الرقم ليس على واتساب.', 'This number is not on WhatsApp.', 'Ce numéro n\'est pas sur WhatsApp.'], 'err.WEB_DAILY_CAP': ['بلغ الحد اليومي لرسائل QR.', 'The daily cap of QR messages is reached.', 'Plafond quotidien atteint.'], 'err.WEB_NOT_LINKED': ['هاتف QR غير مربوط الآن.', 'The QR phone is not linked now.', 'Téléphone QR non lié.'],
     'err.WEB_OFF': ['مكتبة الربط بـ QR غير متاحة على هذا الخادم.', 'Linking by QR is not available on this server.', 'QR indisponible.'], 'err.WEB_NO_STORE': ['الربط بـ QR يعمل على الخادم فقط.', 'Linking by QR works on the server only.', 'QR seulement sur le serveur.'],
     'via.web': ['QR', 'QR', 'QR'],
+    /* 0.61.0: one «إرسال» menu */
+    mnSend: ['إرسال', 'Send', 'Envoyer'], mnMore: ['المزيد', 'More', 'Plus'], mnPdf: ['ملف PDF', 'PDF file', 'Fichier PDF'], mnText: ['رسالة نصية', 'Text message', 'Message texte'],
+    mnPdfPhone: ['واتساب من هاتفي (مشاركة)', 'WhatsApp from my phone (share)', 'WhatsApp depuis mon téléphone'],
     /* 0.60.0 (ADR-56): the QR phone behaves like a person */
     'wws.banned': ['رفضه واتساب', 'Refused by WhatsApp', 'Refusé par WhatsApp'], 'wws.replaced': ['فُتح في مكان آخر', 'Opened elsewhere', 'Ouvert ailleurs'],
     wwBanned: ['رفض واتساب هذا الرقم (403)، فتوقف الإرسال منه. افصل الهاتف، ولا تعِد ربط الرقم نفسه قبل أيام. الرسائل تذهب عبر الرسمي أو تيليجرام إن كانا مفعّلين.', 'WhatsApp refused this number (403); sending from it stopped. Unlink, and do not link the same number again for some days.', 'WhatsApp a refusé ce numéro (403).'],

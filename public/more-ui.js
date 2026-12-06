@@ -89,7 +89,7 @@
     const step = (n) => () => { const v = addDay(d.value || todayIso(), n); if (v > todayIso()) return; d.value = v; run(); };
     const doPrint = async () => { if (!r) return; await brand(); F.printDoc(`${T('dayReport')} ${r.date}`, h('div', { class: 'a4 xdoc' }, F.letterhead(T('dayReport'), slash(r.date)), ...body(true), signs('cashierSig', 'accountantSig', 'managerSig'), foot())); };
     main.append(sec(T('day'), h('div', { class: 'row' }, h('button', { class: 'btn ghost sm', onclick: step(-1) }, '→ ', T('prevDay')), field(T('date'), d), h('button', { class: 'btn ghost sm', onclick: step(1) }, T('nextDay'), ' ←'),
-      h('button', { class: 'btn', onclick: run }, T('run')), h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T('printPdf')), F.waDialog ? h('button', { class: 'btn wa-btn', onclick: waDay }, F.waIcon(), ' ', T('waSend')) : null, F.reportPdf ? h('button', { class: 'btn wa-btn', onclick: guard(dayPdf) }, F.waIcon(), ' ', T('waPdf')) : null, ...(F.pdfDirect ? F.pdfDirect('owner', null, () => dayPdf(true)) : []))), out);
+      h('button', { class: 'btn', onclick: run }, T('run')), h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T('printPdf')), F.sendMenu({ party_type: 'owner', make: () => dayPdf(true), sharePdf: F.reportPdf ? () => dayPdf() : null, texts: F.waDialog ? [[T('waSend'), waDay]] : [] }))), out);
     await run();
   };
 
@@ -126,7 +126,7 @@
         text: `${T('boxesReport')} — ${per}\n${T('closingBal')}: ${nf(r.totals.closing)}` });
     };
     main.append(sec(T('box'), h('p', { class: 'hint' }, T('boxHelp')), h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), h('button', { class: 'btn', onclick: run }, T('run')), h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T('printPdf')),
-      F.reportPdf ? h('button', { class: 'btn wa-btn', onclick: guard(boxPdf) }, F.waIcon(), ' ', T('waPdf')) : null, ...(F.pdfDirect ? F.pdfDirect('owner', null, () => boxPdf(true)) : []))), out);
+      F.sendMenu({ party_type: 'owner', make: () => boxPdf(true), sharePdf: F.reportPdf ? () => boxPdf() : null }))), out);
     await run();
   };
 
@@ -214,7 +214,9 @@
     const exp = () => r && csv(`collections-${r.as_of}.csv`, ['ref', 'name', 'phone', 'balance', 'credit_limit', 'last_sale', 'last_payment', 'last_payment_amount', 'days_since'],
       rows().map(c => [c.ref || '', c.name, c.phone || '', (c.balance / 10 ** dec()).toFixed(2), (c.credit_limit / 10 ** dec()).toFixed(2), c.last_debit || '', c.last_credit || '', (c.last_credit_amount / 10 ** dec()).toFixed(2), c.days_since_payment ?? '']));
     main.append(sec(T('col'), h('p', { class: 'hint' }, T('colHelp')), h('div', { class: 'row' }, field(T('noPayFor'), dd), h('button', { class: 'btn', onclick: run }, T('run')), field(T('search'), q), h('label', { class: 'chk' }, ov, ' ', T('overLimit')),
-      h('button', { class: 'btn ghost sm', onclick: exp }, 'CSV'), h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T('printPdf')), F.waDialog ? h('button', { class: 'btn wa-btn', onclick: queue }, F.waIcon(), ' ', T('waQueue')) : null, F.reportPdf ? h('button', { class: 'btn wa-btn', onclick: guard(colPdf) }, F.waIcon(), ' ', T('waPdf')) : null, ...(F.pdfDirect ? F.pdfDirect('owner', null, () => colPdf(true)) : []))), out);
+      h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T('printPdf')),
+      F.sendMenu({ party_type: 'owner', make: () => colPdf(true), sharePdf: F.reportPdf ? () => colPdf() : null, texts: F.waDialog ? [[T('waQueue'), queue]] : [] }),
+      F.moreMenu([F.mnItem(null, 'CSV', exp)]))), out);
     await run();
   };
 
