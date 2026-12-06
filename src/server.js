@@ -15,6 +15,7 @@ const AN = require('./analytics');
 const AL = require('./alerts');
 const MS = require('./messages');
 const WA = require('./wa');
+const WH = require('./wahook');
 const TG = require('./telegram');
 const BR = require('./bankrec');
 const PR = require('./payroll');
@@ -42,7 +43,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   const route = (method, pattern, handler, opts = {}) => {
     const keys = [];
     const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$');
-    routes.push({ method, re, keys, handler, public: !!opts.public, maxBody: opts.maxBody });
+    routes.push({ method, re, keys, handler, public: !!opts.public, maxBody: opts.maxBody, raw: !!opts.raw });
   };
   const id = (v) => { const n = Number(v); if (!Number.isSafeInteger(n) || n < 1) throw new HttpError(400, 'VALIDATION', 'Invalid id'); return n; };
 
@@ -224,6 +225,12 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('GET', '/api/stations/:sid/wa/outbox', (c) => ({ body: WA.listOutbox(db, c.user, st(c), c.q) }));
   route('POST', '/api/stations/:sid/wa/outbox/:id/retry', (c) => ({ body: WA.retry(db, c.user, st(c), id(c.p.id)) }));
   route('PUT', '/api/stations/:sid/wa/optout', (c) => ({ body: WA.optOut(db, c.user, st(c), c.body || {}) }));
+  /* 0.58.0 (ADR-54): Meta's webhook (public: Meta signs every call with the app secret) and PDF files from the station number */
+  route('GET', '/api/wa/webhook', (c) => ({ text: WH.verify(db, c.q) }), { public: true });
+  route('POST', '/api/wa/webhook', (c) => ({ body: WH.receive(db, c.raw, c.headers) }), { public: true, raw: true });
+  route('GET', '/api/stations/:sid/wa/status', (c) => ({ body: WA.pdfStatus(db, c.user, st(c), c.q) }));
+  route('POST', '/api/stations/:sid/wa/document', async (c) => ({ status: 201, body: await WA.sendPdf(db, c.user, st(c), c.body || {}, waFetch) }), { maxBody: 30_000_000 });
+  route('POST', '/api/stations/:sid/wa/render', async (c) => ({ status: 201, body: await WA.sendRender(db, c.user, st(c), c.body || {}, waFetch) }), { maxBody: 16_000_000 });
   TG.routes(route, { db, id, fetchImpl: waFetch });   /* Telegram, the second channel (0.56.0) */
   route('GET', '/api/stations/:sid/alerts', (c) => ({ body: AL.alerts(db, c.user, st(c), { offsite: BK.offsite(dbPath) }) }));
   /* history carried over from the old M7 system */
@@ -269,7 +276,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
 
   /* ----- plumbing ----- */
   const parseCookies = (h) => Object.fromEntries((h || '').split(';').map(s => s.trim().split('=')).filter(a => a[0]).map(([k, ...v]) => [k, v.join('=')]));
-  function readBody(req, limit = 1_000_000) {
+  function readBody(req, limit = 1_000_000, keepRaw = false) {
     return new Promise((resolve, reject) => {
       let size = 0; const chunks = [];
       req.on('data', (d) => { size += d.length; if (size > limit) { reject(new HttpError(413, 'PAYLOAD_TOO_LARGE', 'Request body is too large')); req.destroy(); } else chunks.push(d); });
@@ -277,6 +284,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
         if (!chunks.length) return resolve(undefined);
         const json = (raw) => { try { resolve(JSON.parse(raw.toString('utf8'))); } catch { reject(new HttpError(400, 'BAD_JSON', 'Body is not valid JSON')); } };
         const raw = Buffer.concat(chunks);
+        if (keepRaw) return resolve(raw);   // the WhatsApp webhook: its signature is over these exact bytes (0.58.0)
         /* a phone on a weak connection compresses what it uploads (0.57.0): Content-Encoding: gzip. The limit applies to the unpacked size too. */
         if (/^gzip$/i.test(String(req.headers['content-encoding'] || '').trim())) {
           if (!HAS_ZLIB) return reject(new HttpError(415, 'UNSUPPORTED_ENCODING', 'gzip request bodies are not supported here'));
@@ -391,18 +399,23 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
         const ct = String(req.headers['content-type'] || '');
         if (!ct.startsWith('application/json') && Number(req.headers['content-length'] || 0) > 0) throw new HttpError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Use application/json');
       }
-      const body = mutating ? await readBody(req, r.maxBody) : undefined;
+      const rawBody = mutating && r.raw ? (await readBody(req, r.maxBody, true)) || Buffer.alloc(0) : null;
+      const body = mutating && !r.raw ? await readBody(req, r.maxBody) : undefined;
       const token = parseCookies(req.headers.cookie)[COOKIE];
       const out = { headers: {} };
       const ctx = {
         p: Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])])),
-        q: Object.fromEntries(url.searchParams), body, ip, token, ua: String(req.headers['user-agent'] || '').slice(0, 300),
+        q: Object.fromEntries(url.searchParams), body, raw: rawBody, headers: req.headers, ip, token, ua: String(req.headers['user-agent'] || '').slice(0, 300),
         setSession: (t) => { out.headers['Set-Cookie'] = `${COOKIE}=${t}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${7 * 24 * 3600}${secureCookie ? '; Secure' : ''}`; },
         clearSession: () => { out.headers['Set-Cookie'] = `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${secureCookie ? '; Secure' : ''}`; }
       };
       if (!r.public) ctx.user = auth.loadSession(db, token);
       let result = r.handler(ctx);
       if (result && typeof result.then === 'function') result = await result;   // the WhatsApp test calls Meta
+      if (result.text !== undefined) {   // a plain answer (Meta's webhook check echoes hub.challenge as it is)
+        res.writeHead(result.status || 200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...secHeaders() });
+        return res.end(String(result.text));
+      }
       if (result.file) {   // a download (backups): stream the file
         const st = fs.statSync(result.file);
         res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': st.size, 'Content-Disposition': `attachment; filename="${path.basename(result.file)}"`, 'Cache-Control': 'no-store', ...secHeaders() });

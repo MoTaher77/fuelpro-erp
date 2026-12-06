@@ -49,7 +49,7 @@
   /** the statement screen calls this after loading a customer / supplier (books-ui.js) */
   F.tgSlot = (slot, r, make) => {
     if (!r || !r.partyType) return slot.replaceChildren();
-    slot.replaceChildren(...[make ? F.tgPdfDirect(r.partyType, r.partyId, make) : null,
+    slot.replaceChildren(...[...(make ? F.pdfDirect(r.partyType, r.partyId, make) : []),
       F.cd(r.partyType === 'customer' ? 'customer.edit' : 'supplier.manage') ? F.tgLinkBtn(r.partyType, r.partyId, r.name) : null].filter(Boolean));
   };
 
@@ -57,14 +57,16 @@
      Checked again whenever a link card changes (event fp-tg-link), so linking from the same screen enables it.
      It also learns whether the server can draw the PDF itself (render_rows = the longest table it takes, 0.57.0, ADR-53): then the
      button sends a few KB describing the document instead of the file, which on a weak connection was nearly all of the waiting. */
-  function gate(b, party_type, party_id) {
+  /* the same buttons for WhatsApp from the station number (0.58.0, ADR-54): ch 'wa' uses /wa/… and the wa* words */
+  const K = (ch, k) => (ch === 'wa' ? 'wa' + k.slice(2) : k);
+  function gate(b, party_type, party_id, ch = 'tg') {
     const q = party_type === 'owner' ? '?party_type=owner' : `?party_type=${party_type}&party_id=${party_id}`;
-    const check = () => api('GET', sp('/tg/status' + q)).then((s) => {
+    const check = () => api('GET', sp(`/${ch}/status` + q)).then((s) => {
       b.disabled = !(s.ready && s.linked);
-      b.title = !s.ready ? T('tgPdfOff') : !s.linked ? T(party_type === 'owner' ? 'tgPdfNoOwner' : 'tgPdfNoLink') : '';
+      b.title = !s.ready ? T(K(ch, 'tgPdfOff')) : !s.linked ? T(K(ch, party_type === 'owner' ? 'tgPdfNoOwner' : 'tgPdfNoLink')) : '';
       b.dataset.render = s.render ? String(s.render_rows || 0) : '';   // '' = the browser makes the file (as before 0.57.0)
       if (s.ready && !s.render && F.warmPdf) F.warmPdf();              // …and then it needs the letterhead and the fonts ready before the tap
-    }, () => { b.disabled = true; b.title = T('tgPdfOff'); b.dataset.render = ''; });
+    }, () => { b.disabled = true; b.title = T(K(ch, 'tgPdfOff')); b.dataset.render = ''; });
     const on = () => { if (!b.isConnected) return document.removeEventListener('fp-tg-link', on); check(); };
     document.addEventListener('fp-tg-link', on);
     check();
@@ -82,26 +84,26 @@
     return j;
   }
   /* the time is shown after every send; when it was slow, where it went: preparing, the trip to the server, the server drawing the file, Telegram itself */
-  function done(j, t0, t1) {
+  function done(j, t0, t1, ch = 'tg') {
     const t2 = Date.now(), tg = +j.tg_ms || 0, rd = +j.render_ms || 0, secs = (ms) => (ms / 1000).toFixed(1);
     const total = t2 - (t0 || t1), slow = total >= 4000, a = secs(t1 - (t0 || t1));
-    toast(T('tgPdfSent') + ' · ' + T('tgPdfTook', { s: secs(total) }) + (slow ? ' — ' + (rd ? T('tgPdfBreakR', { a, b: secs(Math.max(0, t2 - t1 - tg - rd)), r: secs(rd), c: secs(tg) }) : T('tgPdfBreak', { a, b: secs(Math.max(0, t2 - t1 - tg)), c: secs(tg) })) : ''));
+    toast(T(K(ch, 'tgPdfSent')) + ' · ' + T('tgPdfTook', { s: secs(total) }) + (slow ? ' — ' + (rd ? T(K(ch, 'tgPdfBreakR'), { a, b: secs(Math.max(0, t2 - t1 - tg - rd)), r: secs(rd), c: secs(tg) }) : T(K(ch, 'tgPdfBreak'), { a, b: secs(Math.max(0, t2 - t1 - tg)), c: secs(tg) })) : ''));
   }
   /** the file the browser made, uploaded as base64 (the PDF windows, and the old way when the server cannot draw it) */
-  async function sendBlob({ blob, fileName, caption, party_type, party_id }, onStage, t0) {
+  async function sendBlob({ blob, fileName, caption, party_type, party_id }, onStage, t0, ch = 'tg') {
     const t1 = Date.now(); if (onStage) onStage(T('tgPdfSending', { kb: Math.max(1, Math.round(blob.size / 1024)) }));
     const data = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = () => no(fr.error); fr.readAsDataURL(blob); });
-    done(await post('/tg/document', JSON.stringify({ party_type, party_id: party_id || undefined, file_name: fileName, caption: caption || '', data })), t0, t1);
+    done(await post(`/${ch}/document`, JSON.stringify({ party_type, party_id: party_id || undefined, file_name: fileName, caption: caption || '', data }), {}, ch === 'wa' ? 180000 : 60000), t0, t1, ch);
   }
   const gzip = async (text) => {   // null where the browser cannot compress: the description then travels as plain JSON
     if (typeof CompressionStream !== 'function') return null;
     try { return new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); } catch { return null; }
   };
   /** the server draws the PDF (0.57.0): only the rows and totals travel, gzip-compressed (a few KB instead of the file) */
-  async function sendDoc({ doc, fileName, caption, party_type, party_id }, onStage, t0) {
+  async function sendDoc({ doc, fileName, caption, party_type, party_id }, onStage, t0, ch = 'tg') {
     const t1 = Date.now(), raw = JSON.stringify({ party_type, party_id: party_id || undefined, file_name: fileName, caption: caption || '', doc }), z = await gzip(raw);
     if (onStage) onStage(T('tgPdfSending', { kb: Math.max(1, Math.round((z ? z.length : raw.length) / 1024)) }));
-    done(await post('/tg/render', z || raw, z ? { 'Content-Encoding': 'gzip' } : {}, 180000), t0, t1);   // a year's statement: the server draws ~100 pages (0.57.1)
+    done(await post(`/${ch}/render`, z || raw, z ? { 'Content-Encoding': 'gzip' } : {}, 180000), t0, t1, ch);   // a year's statement: the server draws ~100 pages (0.57.1)
   }
   /* what the server answers when it did NOT send anything and the browser can make the file itself instead */
   /* …also when something on the way refuses the gzip body (a proxy, the Artifact page): that is answered before anything is sent */
@@ -113,30 +115,38 @@
     try { await run(say); } finally { b.replaceChildren(...keep); }
   });
   /** «إرسال عبر تيليجرام» in a PDF window. party_type 'owner' = the reports (to the linked owner). */
-  F.tgPdfBtn = ({ blob, fileName, caption, party_type, party_id }) => {
-    if (!F.cd('report.read')) return null;
-    const b = h('button', { class: 'btn ghost', type: 'button', disabled: true }, tgIcon(), ' ', T('tgSendPdf'));
-    b.onclick = staged(b, (say) => sendBlob({ blob, fileName, caption, party_type, party_id }, say, Date.now()));
-    return gate(b, party_type, party_id);
+  const pdfBtn = (ch) => ({ blob, fileName, caption, party_type, party_id }) => {
+    if (!F.cd('report.read') || (ch === 'wa' && !S.waReady)) return null;
+    const b = h('button', { class: 'btn ghost', type: 'button', disabled: true }, ch === 'wa' ? F.waIcon() : tgIcon(), ' ', T(K(ch, 'tgSendPdf')));
+    b.onclick = staged(b, (say) => sendBlob({ blob, fileName, caption, party_type, party_id }, say, Date.now(), ch));
+    return gate(b, party_type, party_id, ch);
   };
+  F.tgPdfBtn = pdfBtn('tg');
+  /** «إرسال من رقم المحطة» in a PDF window (0.58.0): only where automatic WhatsApp is set up */
+  F.waPdfBtn = pdfBtn('wa');
   /** «تيليجرام PDF» beside «واتساب PDF» (0.56.1): make() → {doc, fileName, caption, local()} describes the PDF (0.57.0: nothing is drawn on the phone);
       it goes straight to the party, or the owner. The server draws it when it can; otherwise local() makes the file here, as before. */
-  F.tgPdfDirect = (party_type, party_id, make) => {
-    if (!F.cd('report.read')) return null;
-    const icon = tgIcon(); icon.style.color = 'var(--accent)';
-    const b = h('button', { class: 'btn wa-btn', type: 'button', disabled: true }, icon, ' ', T('tgPdf'));
+  const pdfDirect = (ch) => (party_type, party_id, make) => {
+    if (!F.cd('report.read') || (ch === 'wa' && !S.waReady)) return null;
+    const icon = ch === 'wa' ? F.waIcon() : tgIcon(); if (ch === 'tg') icon.style.color = 'var(--accent)';
+    const b = h('button', { class: 'btn wa-btn', type: 'button', disabled: true }, icon, ' ', T(ch === 'wa' ? 'waPdfAuto' : 'tgPdf'));   // 'waPdf' is the hand-sent «واتساب PDF»
     b.onclick = staged(b, async (say) => {
       const t0 = Date.now(); say(T('tgPdfMaking')); const p = await make(); if (!p) return;
       const max = +b.dataset.render;
       if (p.doc && max && rowCount(p.doc) <= max) {
-        try { return await sendDoc({ ...p, party_type, party_id }, say, t0); }
+        try { return await sendDoc({ ...p, party_type, party_id }, say, t0, ch); }
         catch (e) { if (!MAKE_LOCALLY.includes(e && e.code)) throw e; say(T('tgPdfMaking')); }   // nothing was sent: do it the old way
       }
       const blob = p.blob || (p.local ? await p.local() : null);
-      if (blob) await sendBlob({ ...p, blob, party_type, party_id }, say, t0);
+      if (blob) await sendBlob({ ...p, blob, party_type, party_id }, say, t0, ch);
     });
-    return gate(b, party_type, party_id);
+    return gate(b, party_type, party_id, ch);
   };
+  F.tgPdfDirect = pdfDirect('tg');
+  /** «PDF من رقم المحطة» beside «تيليجرام PDF» (0.58.0, ADR-54): the station's own WhatsApp number sends the file */
+  F.waPdfDirect = pdfDirect('wa');
+  /** both direct buttons for a party or the owner (the reports and the statement use this) */
+  F.pdfDirect = (party_type, party_id, make) => [F.tgPdfDirect(party_type, party_id, make), F.waPdfDirect(party_type, party_id, make)].filter(Boolean);
 
   /* ================================ «الإعداد ← تيليجرام» ================================ */
   F.VIEWS.tg = async (main) => {

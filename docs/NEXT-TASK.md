@@ -1,5 +1,10 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-06 — 0.58.0 WhatsApp webhooks + PDF from the station number — PR open, NOT merged until the owner says «ادمج»
+- After merge: `sudo fuelpro-update` (migration v28 runs by itself).
+- Owner, in Meta: Configuration → Webhook (Callback URL + Verify token from FuelPro) → Verify and save → subscribe «messages»; App Secret into FuelPro; create the `fp_statement` template (Utility, Arabic, Document header) — `docs/WHATSAPP.md` §2ب/§2ج.
+- Then resend «رصيد العميل»: the outbox shows Meta's real reason if it does not arrive (expected suspects: 131042 payment, 131049, a paused template).
+
 ## 2026-12-04 — 0.57.1 a year's statement drawn by the server — PR open, NOT merged until the owner says «ادمج»
 - After merge: `sudo fuelpro-update`, and (if not done yet for 0.57.0) `sudo bash /opt/fuelpro/deploy/vps/engine.sh` — must print «PDF engine 1.2.1 … working». Without the engine every statement still goes the slow way.
 - Then the owner sends the same 2026/01/01→12/04 statement: the button must NOT show «(KB 15971)»; expect a few seconds with «رسم الملف» in the stages.

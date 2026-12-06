@@ -302,7 +302,8 @@
     const m = modal(T('pdfReady'), h('div', { class: 'stack', style: 'gap:12px' },
       h('p', { style: 'margin:0' }, h('b', null, title), subtitle ? ' · ' + subtitle : '', ` · ${kb} KB`),
       h('div', { class: 'row', style: 'margin-top:0' }, shareBtn, saveBtn, chat,
-        F.tgPdfBtn ? F.tgPdfBtn({ blob, fileName: file.name, caption: text, party_type: party ? party.type : 'owner', party_id: party && party.id }) : null),   // Telegram (0.56)
+        F.tgPdfBtn ? F.tgPdfBtn({ blob, fileName: file.name, caption: text, party_type: party ? party.type : 'owner', party_id: party && party.id }) : null,
+        F.waPdfBtn ? F.waPdfBtn({ blob, fileName: file.name, caption: text, party_type: party ? party.type : 'owner', party_id: party && party.id }) : null),   // Telegram (0.56)
       h('p', { class: 'hint', style: 'margin:0' }, canShare ? T('pdfShareHint') : T('pdfSaveHint'))));
     return m;
   }
@@ -404,7 +405,8 @@
       const m = modal(T('pdfReady'), h('div', { class: 'stack', style: 'gap:12px' },
         h('p', { style: 'margin:0' }, h('b', null, r.name), ' · ', `${live.length} ${T('rowsN')} · ${kb} KB`),
         h('div', { class: 'row', style: 'margin-top:0' }, shareBtn, saveBtn, chat,
-          F.tgPdfBtn ? F.tgPdfBtn({ blob, fileName: name, caption: text, party_type: r.partyType || 'owner', party_id: r.partyId }) : null),   // Telegram (0.56)
+          F.tgPdfBtn ? F.tgPdfBtn({ blob, fileName: name, caption: text, party_type: r.partyType || 'owner', party_id: r.partyId }) : null,
+          F.waPdfBtn ? F.waPdfBtn({ blob, fileName: name, caption: text, party_type: r.partyType || 'owner', party_id: r.partyId }) : null),   // Telegram (0.56)
         h('p', { class: 'hint', style: 'margin:0' }, canShare ? T('pdfShareHint') : T('pdfSaveHint'))));
     };
     const sendPdf = guard(makePdf);
@@ -804,7 +806,7 @@
     const doPrint = async () => { if (!r) return; if (!S.brand) await loadBrand(); printDoc(`${T('sreg')} ${from.value} - ${to.value}`, h('div', { class: 'a4 wide-doc' }, letterhead(T('sreg'), `${from.value.replace(/-/g, '/')} — ${to.value.replace(/-/g, '/')}`), tbl(true), printFooter())); };
     q.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
     main.append(sec(T('sreg'), h('div', { class: 'row' }, field(T('from'), from), field(T('to'), to), field(T('fuel'), fu), field(T('payType'), pt), field(T('customer'), cu), field(T('srEnteredBy'), by), field(T('srUnitPrice'), price), field(T('search'), q),
-      h('button', { class: 'btn', onclick: run }, T('run')), h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T('printPdf')), h('button', { class: 'btn wa-btn', onclick: guard(sregPdf) }, waIcon(), ' ', T('waPdf')), F.tgPdfDirect ? F.tgPdfDirect('owner', null, () => sregPdf(true)) : null)), out);
+      h('button', { class: 'btn', onclick: run }, T('run')), h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T('printPdf')), h('button', { class: 'btn wa-btn', onclick: guard(sregPdf) }, waIcon(), ' ', T('waPdf')), ...(F.pdfDirect ? F.pdfDirect('owner', null, () => sregPdf(true)) : []))), out);
     await run();
   };
   async function billModal(bill) {

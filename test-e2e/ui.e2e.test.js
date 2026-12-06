@@ -524,3 +524,38 @@ test('«تيليجرام PDF» (0.57): a few KB of gzip description go to the se
   assert.deepEqual(errors.filter(e => !/401|Failed to load resource/.test(e)), []);
   await ctx.close();
 });
+
+test('«PDF من رقم المحطة» (0.58): the same small description goes to /wa/render; the button is there only where automatic WhatsApp is set up, and a missing template is told plainly', async () => {
+  const { ctx, page, errors } = await signedIn({ width: 390, height: 900 });
+  const sid = await page.evaluate(() => window.FP.S.sid);
+  const cust = db.prepare('SELECT id FROM customers WHERE station_id=? ORDER BY id LIMIT 1').get(sid);
+  let render = { status: 201, json: { ok: true, sent: 1, how: 'template', tg_ms: 300, render_ms: 80 } };
+  const seen = [];
+  await page.route('**/tg/status*', (r) => r.fulfill({ json: { ready: false, linked: false } }));
+  await page.route('**/wa/status*', (r) => r.fulfill({ json: { ready: true, linked: true, render: true, render_rows: 6000 } }));
+  await page.route('**/wa/render', (r) => { const q = r.request(); seen.push({ path: 'render', body: JSON.parse(zlib.gunzipSync(q.postDataBuffer()).toString('utf8')) }); return r.fulfill(render); });
+  const label = /PDF من رقم المحطة|PDF from the station number/;
+  /* not set up: no button at all */
+  await page.evaluate((id) => { window.FP.S.stmt = id; window.FP.S.waReady = false; }, cust.id);
+  await openTab(page, 'cust'); await page.waitForSelector('.stmt-screen table.stmt');
+  await page.locator('main#main button', { hasText: /عرض|Show|Run/ }).first().click(); await page.waitForTimeout(500);
+  assert.equal(await page.locator('main#main button.wa-btn', { hasText: label }).count(), 0);
+  /* set up: the button sends the description to /wa/render */
+  await page.evaluate(() => { window.FP.S.waReady = true; });
+  await openTab(page, 'dash'); await openTab(page, 'cust'); await page.waitForSelector('.stmt-screen table.stmt');
+  const btn = page.locator('main#main button.wa-btn', { hasText: label });
+  await btn.waitFor(); await page.waitForFunction(() => { const b = [...document.querySelectorAll('main#main button.wa-btn')].find(x => /PDF من رقم المحطة|PDF from the station/.test(x.textContent)); return b && !b.disabled && b.dataset.render === '6000'; });
+  const press = async () => { seen.length = 0; await page.evaluate(() => { document.getElementById('toast').textContent = ''; document.querySelectorAll('.form-err').forEach(x => x.remove()); }); await btn.click();
+    await page.waitForFunction(() => { const b = [...document.querySelectorAll('main#main button.wa-btn')].find(x => /PDF من رقم المحطة|PDF from the station/.test(x.textContent)); return b && !b.getAttribute('aria-busy'); });
+    return page.evaluate(() => ({ toast: document.getElementById('toast').textContent.trim(), err: [...document.querySelectorAll('.form-err')].map(x => x.textContent).join(' ') })); };
+  let said = await press();
+  assert.deepEqual(seen.map(s => s.path), ['render']);
+  assert.equal(seen[0].body.party_type, 'customer'); assert.equal(seen[0].body.party_id, cust.id); assert.ok(seen[0].body.doc.rows.length >= 1);
+  assert.match(said.toast, /أُرسل الملف عبر واتساب من رقم المحطة|File sent by WhatsApp/);
+  /* no fp_statement template at Meta: said in words, and nothing is retried another way */
+  render = { status: 409, json: { error: { code: 'WA_NO_TEMPLATE', message: 'no template' } } };
+  said = await press();
+  assert.deepEqual(seen.map(s => s.path), ['render']); assert.match(said.err, /fp_statement/);
+  assert.deepEqual(errors.filter(e => !/401|409|Failed to load resource/.test(e)), []);
+  await ctx.close();
+});
