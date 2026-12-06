@@ -13,6 +13,8 @@ const { unseal } = require('./totp');
 const { HttpError } = require('./errors');
 
 const RANK = { sent: 1, delivered: 2, read: 3, failed: 4 };
+let onFailed = null;   // src/wa.js: send a message Meta failed to deliver another way (0.59.0)
+const setOnFailed = (fn) => { onFailed = fn; };
 const sql = (d) => d.toISOString().slice(0, 19).replace('T', ' ');
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 function secretOf(r) {
@@ -38,13 +40,20 @@ function errText(errors) {
   return [e.code, e.title || e.message, det && det !== e.title ? '— ' + det : null].filter(Boolean).join(' ').slice(0, 300);
 }
 
-/** one signed call from Meta. Always quick; a call Meta signed but we cannot place is answered ok (Meta would only retry it). */
-function receive(db, raw, headers) {
+/** one signed call from Meta. Always quick; a call Meta signed but we cannot place is answered ok (Meta would only retry it).
+    360dialog (0.59.0) does not sign its calls: for an organisation on that provider the webhook address carries its verify token
+    (?k=…), and only that organisation's messages are touched. */
+function receive(db, raw, headers, q = {}) {
   const sig = String((headers && headers['x-hub-signature-256']) || '');
-  if (!raw || !raw.length || !/^sha256=[0-9a-f]{64}$/i.test(sig)) throw new HttpError(401, 'BAD_SIGNATURE', 'Unsigned webhook call');
-  /* the organisations whose app secret signed these exact bytes */
-  const rows = db.prepare('SELECT org_id, phone_id, app_secret FROM wa_settings').all();
-  const signed = rows.filter((r) => { const s = secretOf(r); return s && same('sha256=' + crypto.createHmac('sha256', s).update(raw).digest('hex'), sig.toLowerCase()); });
+  if (!raw || !raw.length) throw new HttpError(401, 'BAD_SIGNATURE', 'Unsigned webhook call');
+  const rows = db.prepare('SELECT org_id, phone_id, app_secret, verify_token, provider FROM wa_settings').all();
+  let signed;
+  if (/^sha256=[0-9a-f]{64}$/i.test(sig)) {   // Meta: the organisations whose app secret signed these exact bytes
+    signed = rows.filter((r) => { const s = secretOf(r); return s && same('sha256=' + crypto.createHmac('sha256', s).update(raw).digest('hex'), sig.toLowerCase()); });
+  } else {
+    const k = String((q && q.k) || '');
+    signed = k ? rows.filter(r => r.provider === '360dialog' && r.verify_token && same(r.verify_token, k)).map(r => ({ ...r, any: true })) : [];
+  }
   if (!signed.length) throw new HttpError(401, 'BAD_SIGNATURE', 'The signature does not match');
   let body; try { body = JSON.parse(raw.toString('utf8')); } catch { throw new HttpError(400, 'BAD_JSON', 'Body is not valid JSON'); }
   const envPhone = process.env.WA_PHONE_ID || null, now = sql(new Date());
@@ -54,7 +63,7 @@ function receive(db, raw, headers) {
       const v = ch && ch.value; if (!v || typeof v !== 'object') continue;
       const pid = String((v.metadata && v.metadata.phone_number_id) || '');
       /* only the organisation that owns this number (and whose secret signed the call) */
-      const org = signed.find(r => pid && (r.phone_id === pid || envPhone === pid));
+      const org = signed.find(r => r.any || (pid && (r.phone_id === pid || envPhone === pid)));
       if (!org) continue;
       db.prepare('UPDATE wa_settings SET hook_at=? WHERE org_id=?').run(now, org.org_id);
       for (const s of Array.isArray(v.statuses) ? v.statuses : []) {
@@ -78,6 +87,7 @@ function mark(db, table, orgId, waId, st, at, err) {
   for (const r of db.prepare(`SELECT id, dlv FROM ${table} WHERE org_id=? AND wa_id=?`).all(orgId, waId)) {
     if (r.dlv && RANK[r.dlv] >= RANK[st]) continue;
     db.prepare(`UPDATE ${table} SET dlv=?, dlv_at=?, dlv_error=? WHERE id=?`).run(st, at, err, r.id); n++;
+    if (st === 'failed' && table === 'wa_outbox' && onFailed) { try { onFailed(db, orgId, r.id, err); } catch (e) { console.warn('[wa] fallback after a failed delivery:', e && e.message); } }
   }
   return n;
 }
@@ -88,4 +98,4 @@ function windowOpen(db, orgId, phone, now = new Date()) {
   return !!(r && r.last_at >= sql(new Date(now.getTime() - 23 * 3600 * 1000)));
 }
 
-module.exports = { verify, receive, windowOpen, errText };
+module.exports = { verify, receive, windowOpen, errText, setOnFailed };

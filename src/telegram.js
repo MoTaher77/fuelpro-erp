@@ -260,8 +260,8 @@ function start(db, { fetchImpl } = {}) {
 
 /* ---------------- sending ---------------- */
 function attempt(db, a) {
-  db.prepare('INSERT INTO msg_attempts(org_id,station_id,outbox_id,kind,party_type,party_id,channel,ok,error,file_name,user_id,wa_id,to_number) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')
-    .run(a.org_id, a.station_id || null, a.outbox_id || null, a.kind, a.party_type || null, a.party_id || null, a.channel, a.ok ? 1 : 0, a.error || null, a.file_name || null, a.user_id || null, a.wa_id || null, a.to_number || null);
+  db.prepare('INSERT INTO msg_attempts(org_id,station_id,outbox_id,kind,party_type,party_id,channel,ok,error,file_name,user_id,wa_id,to_number,via) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .run(a.org_id, a.station_id || null, a.outbox_id || null, a.kind, a.party_type || null, a.party_id || null, a.channel, a.ok ? 1 : 0, a.error || null, a.file_name || null, a.user_id || null, a.wa_id || null, a.to_number || null, a.via || null);
 }
 async function sendText(db, orgId, chatId, text, fetchImpl) {
   const t = tokenOf(db, orgId); if (!t) return { ok: false, error: 'TG_OFF', retry: false };
