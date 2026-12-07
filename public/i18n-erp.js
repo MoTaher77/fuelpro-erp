@@ -961,5 +961,7 @@ window.FP_I18N = {
   'u.sumCr': ['إجمالي الدائن','Total credit','Total crédit'],
   'u.sumLate': ['المتأخر','Overdue','En retard'],
   'u.noMatch': ['لا نتائج بهذه التصفية','Nothing matches this filter','Aucun résultat'],
-  'u.sort': ['الترتيب','Sort','Tri']
+  'u.sort': ['الترتيب','Sort','Tri'],
+  'u.levelCol': ['المستوى','Level','Niveau'],
+  'u.capCol': ['السعة','Capacity','Capacité']
 };

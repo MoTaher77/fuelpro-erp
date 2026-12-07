@@ -268,3 +268,32 @@ main > form.card > h2,main > section.card > h2{margin-bottom:var(--s2)}
   .lines td:nth-child(6),.lines td:nth-child(8){font-weight:700}
   .lines td:nth-child(5) .fe{margin-top:var(--s1)}
 }
+
+/* ---------- #shift: summary without a card in a card; the close form is the bar at the bottom ---------- */
+main[data-screen=shift] > section.shiftsum{padding:0;background:none;border:0;box-shadow:none;margin:0}
+main[data-screen=shift] .shiftsum > .row.between{margin-bottom:var(--s2)}
+main[data-screen=shift] .shiftsum h2{font-size:var(--t-17);margin:0}
+main[data-screen=shift] .shiftsum .hint{font-size:var(--t-12);margin:var(--s1) 0 0}
+main[data-screen=shift] .shiftsum .grid > .stat .v{font-size:var(--t-17)}
+main[data-screen=shift] .shiftsum .grid > .stat{flex:1 1 110px}
+main form.shiftclose{position:sticky;bottom:0;z-index:var(--z-sticky);display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--s2) var(--s4);margin:var(--s3) calc(var(--s4) * -1) 0;padding:var(--s2) var(--s4);background:var(--surface);border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:0 -6px 16px -12px rgba(0,0,0,.25)}
+main form.shiftclose > h2{font-size:var(--t-14);margin:0;align-self:center}
+main form.shiftclose > .grid{display:flex;gap:var(--s3);margin:0}main form.shiftclose > .grid .field{margin:0}
+main form.shiftclose > .hint{align-self:center;margin:0}
+main form.shiftclose > .row{margin:0;margin-inline-start:auto}
+main form.shiftclose .btn{height:var(--h-form)}
+@media (max-width:900px){body:has(.shiftclose) .bottom{display:none}main form.shiftclose{margin-inline:calc(var(--s3) * -1)}main form.shiftclose > .grid{flex-wrap:wrap;width:100%}}
+
+/* a table that is not the screen's one scroller grows with the page: no scroll inside scroll */
+main .tw:not(.fill){max-height:none;overflow-y:visible}
+
+/* #ana: the period bar in one line (dates, run, print, quick periods) */
+@media (min-width:901px){main[data-screen=ana] > section.card:first-of-type .row{flex-wrap:nowrap;align-items:flex-end}main[data-screen=ana] .presets{display:flex;gap:var(--s2);margin-inline-start:auto;flex-wrap:nowrap}main[data-screen=ana] .presets .btn{white-space:nowrap}}
+
+/* settings folded under their heading (#msgs, #tg) */
+details.card.fold{padding:0}
+details.fold > summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:var(--s3);min-height:var(--h-form);padding:var(--s2) var(--s4);font-weight:700;font-size:var(--t-14)}
+details.fold > summary::-webkit-details-marker{display:none}
+details.fold > summary::after{content:"▾";color:var(--muted);transition:transform var(--dur) var(--ease)}
+details.fold[open] > summary::after{transform:rotate(180deg)}
+details.fold > :not(summary){margin-inline:var(--s4)}details.fold > :last-child{margin-bottom:var(--s4)}

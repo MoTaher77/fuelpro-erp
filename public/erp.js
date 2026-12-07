@@ -81,13 +81,20 @@
     const box = h('div', { class: 'stack' }); main.append(box);
     if (S.invTab === 'tanks') {
       const tanks = await api('GET', sp('/tanks'));
-      box.append(h('div', { class: 'grid3' }, tanks.map(t => {
-        const mi = h('input', { id: 'min' + t.id, inputmode: 'decimal', value: t.min_ml ? F.volFree(t.min_ml) : '' });
-        return h('section', { class: 'card' }, h('h2', null, t.name), h('div', { class: 'tanks' }, F.tankViz(t)),
-          h('dl', { class: 'kv' }, h('dt', null, T('tankValue')), h('dd', null, h('b', null, money(t.value))), h('dt', null, T('avgCost')), h('dd', null, priceShow(t.avg_cost_e4), ' / ', uLbl()),
-            h('dt', null, T('minLevel')), h('dd', null, t.min_ml ? vol(t.min_ml, 0) : '—')),
-          cd('config.edit') ? h('form', { class: 'row', onsubmit: guard(async (e) => { e.preventDefault(); await api('PATCH', sp('/tanks/' + t.id), { min_ml: mi.value.trim() ? num(mi.value, volMl) : 0 }); toast(T('saved')); render(); }) }, field(T('minLevel') + ` (${uLbl()})`, mi), h('button', { class: 'btn ghost sm', type: 'submit' }, T('saveMin'))) : null);
-      })));
+      /* one row per tank: gauge with the reorder mark, litres of capacity, value, average cost, the minimum level (editable) */
+      const fuelCls = (n) => /ديزل|diesel|gasoil|gazole|سولار/i.test(n || '') ? 'dsl' : /غاز|gas\b|lpg/i.test(n || '') ? 'gas' : 'pet';
+      const canMin = cd('config.edit');
+      const tot = tanks.reduce((a, t) => a + (t.value || 0), 0);
+      box.append(h('div', { class: 'sumline' }, T('tankValue'), ': ', h('b', { class: 'num' }, money(tot)), ' · ', String(tanks.length), ' ', T('tanks')));
+      box.append(table([T('tank'), T('u.levelCol'), T('u.capCol'), T('tankValue'), T('avgCost'), T('minLevel') + ` (${uLbl()})`, ''],
+        tanks.map(t => {
+          const pct = t.capacity_ml ? Math.min(100, Math.round(t.level_ml * 100 / t.capacity_ml)) : 0, minPct = t.capacity_ml ? Math.min(100, t.min_ml * 100 / t.capacity_ml) : 0;
+          const g = h('div', { class: 'gauge ' + fuelCls(t.fuel_name), role: 'img', 'aria-label': `${t.name} ${pct}%`, style: 'min-width:120px' }, h('i', { style: `width:${pct}%` }), minPct ? h('u', { style: `inset-inline-start:${minPct}%`, title: T('u.reorder') }) : null);
+          const mi = h('input', { id: 'min' + t.id, inputmode: 'decimal', value: t.min_ml ? F.volFree(t.min_ml) : '', disabled: canMin ? null : 'disabled', style: 'max-width:110px', 'aria-label': t.name + ' — ' + T('minLevel') });
+          const save = canMin ? h('button', { class: 'btn ghost sm', type: 'button', onclick: guard(async () => { await api('PATCH', sp('/tanks/' + t.id), { min_ml: mi.value.trim() ? num(mi.value, volMl) : 0 }); toast(T('saved')); render(); }) }, T('saveMin')) : '';
+          return [h('span', null, h('span', { class: 'fd ' + fuelCls(t.fuel_name), 'aria-hidden': 'true' }), h('b', null, t.name), h('div', { class: 'muted small' }, t.fuel_name)),
+            h('div', null, g, h('span', { class: 'num small' }, vol(t.level_ml, 0), ' · ', pct + '%')), vol(t.capacity_ml, 0), h('b', null, money(t.value)), h('span', null, priceShow(t.avg_cost_e4), ' / ', uLbl()), mi, save];
+        })));
     }
     if (S.invTab === 'moves') {
       const tk = sel('mvTank', [['', T('all')], ...S.tanks.map(t => [t.id, t.name])], S.mvTank || ''), from = dateIn('mvFrom', S.mvFrom || monthStart()), to = dateIn('mvTo', S.mvTo || todayIso());

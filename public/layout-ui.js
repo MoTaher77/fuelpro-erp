@@ -66,7 +66,7 @@
 
   /* ---------- the same frame for the list screens already written: filters in one compact line, entry forms in a side panel,
      the one big table is the one scroller. It reads the finished screen and rearranges it; no data, no handler and no amount is touched. ---------- */
-  const LISTS = new Set(['supp', 'emp', 'col', 'pur', 'cnt', 'stock', 'prc', 'cur', 'exp', 'vch', 'box', 'acct', 'jbook', 'fin', 'rep', 'sreg', 'revrep', 'day', 'mtr', 'audit', 'users', 'bank', 'yc', 'close']);
+  const LISTS = new Set(['inv', 'supp', 'emp', 'col', 'pur', 'cnt', 'stock', 'prc', 'cur', 'exp', 'vch', 'box', 'acct', 'jbook', 'fin', 'rep', 'sreg', 'revrep', 'day', 'mtr', 'audit', 'users', 'bank', 'yc', 'close']);
   const ENTRY = new Set(['sales', 'shift', 'mpost']);
   const PANELS = new Set(['supp', 'emp', 'cnt', 'stock', 'prc', 'cur', 'exp', 'users']);
   const REPORTS = new Set(['fin', 'rep', 'sreg', 'revrep', 'acct', 'jbook', 'stm', 'day', 'mtr', 'audit', 'cnt', 'box']);
@@ -90,7 +90,26 @@
         else { const tb = h('div', { class: 'tb autotb' }, F.xlsBtn(), ...ordered); const first = main.firstElementChild; if (first && first.classList.contains('tabs')) first.after(tb); else main.prepend(tb); }
       }
     }
-    if (ENTRY.has(tab)) {   // entry pages: the save button lives in a bar that stays at the bottom of the screen
+    if (tab === 'msgs' || tab === 'tg') {   // history and status first; the settings are folded under their own headings
+      const secs = [...main.querySelectorAll(':scope > section.card')];
+      const isLog = (x) => /تر|queue|log|historique|file|سجل|طابور/i.test((x.querySelector('h2') || {}).textContent || '') && !!x.querySelector('.tw,table,.empty');
+      const logs = tab === 'msgs' ? secs.filter((x, i) => i >= secs.length - 2) : [];
+      logs.forEach((x) => main.append(x));
+      secs.filter((x, i) => !logs.includes(x) && !(tab === 'tg' && i === 0) && !(tab === 'msgs' && i > 0)).forEach((x) => { const hd = x.querySelector('h2,h3'); if (!hd) return;
+        const d = h('details', { class: 'card fold' }, h('summary', null, hd.textContent.trim())); if (hd.parentElement === x) hd.remove(); else hd.classList.add('dup'); d.append(...x.childNodes); x.replaceWith(d); });
+      if (tab === 'msgs') { const folds = [...main.querySelectorAll(':scope > details.fold')]; folds.forEach((x) => main.append(x)); }
+      void isLog;
+    }
+    if (tab === 'shift') {   // the open shift: figures first, «cash movement» in a side panel, «close shift» as the bar at the bottom
+      const sum = main.querySelector(':scope > section.card .grid > .stat'); if (sum) sum.closest('section.card').classList.add('shiftsum');
+      const cf = main.querySelector('#shCount') && main.querySelector('#shCount').closest('form'), mf = main.querySelector('#cmAmt') && main.querySelector('#cmAmt').closest('form');
+      if (mf) { const hd = mf.querySelector(':scope > h2'), t = hd ? hd.textContent.trim() : T('cashMove'); mf.remove();
+        const tb = h('div', { class: 'tb autotb' }, F.xlsBtn(), h('button', { class: 'btn ghost push', type: 'button', onclick: () => F.panel(t, mf) }, t));
+        const first = main.firstElementChild; if (first && first.classList.contains('tabs')) first.after(tb); else main.prepend(tb); }
+      if (cf) { cf.remove(); cf.classList.add('shiftclose'); main.append(cf); }
+      main.querySelectorAll(':scope > .grid2:empty').forEach((g) => g.remove());
+    }
+    if (ENTRY.has(tab) && tab !== 'shift') {   // entry pages: the save button lives in a bar that stays at the bottom of the screen
       main.querySelectorAll('form.card').forEach((f) => { const r = [...f.children].reverse().find((c) => c.classList.contains('row') && c.querySelector('button[type=submit],button:not([type])'));
         if (r && r === f.lastElementChild) { r.classList.add('savebar'); f.classList.add('entry'); } });
     }
