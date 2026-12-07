@@ -256,11 +256,12 @@ tr.click{cursor:pointer}
 .bars > div.today i{background:var(--gold)}
 .bars > div:hover i{filter:brightness(1.15) saturate(1.2)}
 /* the day in full (date · sales · litres) on hover, on keyboard focus and on a tap; wraps on a phone, and the outer days open inwards */
-.bars > div[data-tip]:is(:hover,:focus)::after{content:attr(data-tip);position:absolute;bottom:calc(100% - 16px);width:max-content;max-width:min(240px,60vw);white-space:normal;text-align:center;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;padding:4px 12px;border-radius:8px;box-shadow:var(--shadow-lg);animation:pop var(--dur-fast) ease both;z-index:3;pointer-events:none}
+.bars > div[data-tip]:is(:hover,:focus)::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 2px);width:max-content;max-width:min(240px,60vw);white-space:normal;text-align:center;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;padding:4px 12px;border-radius:8px;box-shadow:var(--shadow-lg);animation:pop var(--dur-fast) ease both;z-index:3;pointer-events:none}
 .bars > div[data-tip]:nth-child(-n+2)::after{inset-inline-start:0}
 .bars > div[data-tip]:nth-last-child(-n+2)::after{inset-inline-end:0}
 .bars span{white-space:nowrap;margin-top:8px}
 .bars b{position:absolute;bottom:calc(var(--h, 0) * 1% + 4px);inset-inline:0;text-align:center;white-space:nowrap;font-size:var(--fs-13);color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.bars > div[data-tip]:is(:hover,:focus) b{opacity:0}   /* its tooltip says the same figure in full: no half-covered label under it */
 .feed{display:flex;flex-direction:column}
 .feed .it{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px dashed var(--line);animation:rise var(--dur) var(--ease) backwards;animation-delay:calc(var(--i,0) * 60ms)}
 .feed .it:last-child{border-bottom:0}
