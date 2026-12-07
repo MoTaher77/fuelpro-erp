@@ -67,6 +67,7 @@
   /* ---------- the same frame for the list screens already written: filters in one compact line, entry forms in a side panel,
      the one big table is the one scroller. It reads the finished screen and rearranges it; no data, no handler and no amount is touched. ---------- */
   const LISTS = new Set(['supp', 'emp', 'col', 'pur', 'cnt', 'stock', 'prc', 'cur', 'exp', 'vch', 'box', 'acct', 'jbook', 'fin', 'rep', 'sreg', 'revrep', 'day', 'mtr', 'audit', 'users', 'bank', 'yc', 'close']);
+  const ENTRY = new Set(['sales', 'shift', 'mpost']);
   const PANELS = new Set(['supp', 'emp', 'cnt', 'stock', 'prc', 'cur', 'exp', 'users']);
   const REPORTS = new Set(['fin', 'rep', 'sreg', 'revrep', 'acct', 'jbook', 'stm', 'day', 'mtr', 'audit', 'cnt', 'box']);
   F.autoLayout = (main, tab) => {
@@ -88,6 +89,10 @@
         if (host) host.append(...ordered);
         else { const tb = h('div', { class: 'tb autotb' }, F.xlsBtn(), ...ordered); const first = main.firstElementChild; if (first && first.classList.contains('tabs')) first.after(tb); else main.prepend(tb); }
       }
+    }
+    if (ENTRY.has(tab)) {   // entry pages: the save button lives in a bar that stays at the bottom of the screen
+      main.querySelectorAll('form.card').forEach((f) => { const r = [...f.children].reverse().find((c) => c.classList.contains('row') && c.querySelector('button[type=submit],button:not([type])'));
+        if (r && r === f.lastElementChild) { r.classList.add('savebar'); f.classList.add('entry'); } });
     }
     if (LISTS.has(tab) && !main.classList.contains('lst')) {
       const tws = [...main.querySelectorAll('.tw')].filter((t) => !t.closest('details,.modal,.panel,.card.filt'));

@@ -232,3 +232,39 @@ main .tw:not(.fill) thead th{position:static}
 @media (max-width:900px){body:has(.savebar) .bottom{display:none}main:has(.savebar){padding-bottom:var(--s4)}.savebar{margin-inline:calc(var(--s3) * -1)}}
 main > .tabs{padding:2px;border-radius:var(--rad-lg);flex:none}
 main > .tabs button{min-height:32px;padding:0 var(--s3);font-size:var(--t-13);border-radius:var(--rad)}
+main form.card .grid{grid-template-columns:repeat(auto-fill,minmax(130px,160px));gap:var(--s2) var(--s3)}
+main form.card.entry .grid{align-items:end}
+main > form.card > h2,main > section.card > h2{margin-bottom:var(--s2)}
+.savebar.row{justify-content:flex-start}
+
+/* ---------- touch: every target at least 44 px (phones, and any coarse pointer) ---------- */
+@media (max-width:900px),(pointer:coarse){
+  main :is(button,.btn,select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,.seg button,.linkbtn,summary),.panel :is(button,.btn,select,input:not([type=checkbox]):not([type=radio]),textarea),.umenu button{min-height:var(--touch)!important;height:auto!important}
+  main :is(.btn.sm,.iconbtn,.rm .more,.seg button,.linkbtn){min-width:var(--touch)}
+  main .linkbtn,main td a,main .tw a{display:inline-flex;align-items:center;min-height:var(--touch)}
+  main label.chk{min-height:var(--touch);display:inline-flex;align-items:center}
+  main input[type=checkbox],main input[type=radio]{width:24px;height:24px}
+  .tb input.q,.tb input[type=search]{width:100%}
+  .tb .push{margin-inline-start:0}
+}
+
+/* ---------- phone (≤ 600 px): pump cards for the readings, a calmer title bar, small cards for lists ---------- */
+@media (max-width:600px){
+  .top h1.ttl{min-width:72px;font-size:var(--t-17)}
+  .top select.compact{max-width:26vw;font-size:var(--t-13);padding-inline:var(--s2)}
+  .xlsbtn{display:none}
+  .lines table,.lines tbody{display:block;width:100%}.lines thead{display:none}
+  .lines tbody{display:flex;flex-direction:column;gap:var(--s2)}
+  .lines tr{display:grid;grid-template-columns:1fr 1fr;gap:var(--s1) var(--s3);align-items:end;padding:var(--s3);border:1px solid var(--line);border-radius:var(--rad-lg);background:var(--surface)}
+  main .tw.lines td,main:not(.rep) .tw.lines td{display:block;padding:0;border:0;height:auto;min-height:0;min-width:0;text-align:start}
+  .lines td::before{content:attr(data-l);display:block;font-size:var(--t-12);color:var(--muted);font-weight:400}
+  main .tw.lines td:first-child{display:none!important}
+  .lines td:nth-child(2){grid-column:1;order:1;font-weight:700;font-size:var(--t-14)}.lines td:nth-child(2)::before{display:none}
+  .lines td:nth-child(9){grid-column:2;order:2;justify-self:end}.lines td:nth-child(9)::before{display:none}
+  .lines td:nth-child(3){order:3}.lines td:nth-child(4){order:4}
+  .lines td:nth-child(5){grid-column:1 / -1;order:5}
+  .lines td:nth-child(5) input{height:48px!important;font-size:var(--t-17);text-align:end}
+  .lines td:nth-child(6){order:6}.lines td:nth-child(8){order:7}.lines td:nth-child(7){display:none!important}
+  .lines td:nth-child(6),.lines td:nth-child(8){font-weight:700}
+  .lines td:nth-child(5) .fe{margin-top:var(--s1)}
+}

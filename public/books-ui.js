@@ -738,7 +738,7 @@
     let seg = F.seg(segOpts(), flt, (v) => { flt = v; draw(); }, T(cust ? 'cust' : 'supp'));
     const scr = (rows) => {
       const hasAge = canAge && age.size > 0, now = todayIso();
-      const heads = [[T(cust ? 'u.colParty' : 'u.colSupp'), 'nm', 'title'], [T('u.colBal'), 'num'], ...(hasAge ? [[T('u.colLate'), 'num'], [T('u.colOldest'), 'num']] : []), ...(cust ? [[T('u.colLimit'), 'num']] : []), [T('u.colPhone'), ''], ['', 'acts']];
+      const heads = [[T(cust ? 'u.colParty' : 'u.colSupp'), 'nm', 'title'], [T('u.colBal'), 'num'], ...(hasAge ? [[T('u.colLate'), 'num'], [T('u.colOldest'), 'num', 'skip']] : []), ...(cust ? [[T('u.colLimit'), 'num', 'skip']] : []), [T('u.colPhone'), '', 'skip'], ['', 'acts']];   // phone card: name, balance, overdue, the actions
       const body = rows.map(p => { const r = age.get(p.id), late = lateOf(r), used = cust && p.credit_limit > 0 ? Math.round(p.balance * 100 / p.credit_limit) : null;
         const oldest = r && r.oldest_due && r.oldest_due < now && late > 0 ? Math.round((Date.parse(now) - Date.parse(r.oldest_due)) / 86400000) : null;
         const cls = used == null ? '' : used > 100 ? 'bad' : used >= 80 ? 'warn' : '';

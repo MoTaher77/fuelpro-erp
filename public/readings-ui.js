@@ -63,6 +63,7 @@
       const tr = h('tr', null, td(mIn), name, td(cnt), prev, h('td', null, cur, err), diff, price, val,
         td(h('button', { class: 'btn danger sm', type: 'button', 'aria-label': T('delete'), onclick: () => { if (body.children.length > 1) { tr.remove(); recalc(); } else { mIn.value = ''; pickMachine(); } } }, '✕')));
       tr.pump = null; tr.q = 0; tr.v = 0;
+      [T('rdMachineNo'), T('rdMachineName'), T('rdCounter'), T('rdPrev'), T('rdCurrent'), T('rdDiff'), T('rdUnitPrice'), T('rdValue'), ''].forEach((l, i) => { tr.cells[i].dataset.l = l; });   // the phone shows each pump as a card (layout.css)
       const used = () => new Set([...body.children].filter((x) => x !== tr && x.pump).map((x) => x.pump.id));
       const calc = () => {
         err.textContent = ''; cur.removeAttribute('aria-invalid'); tr.q = 0; tr.v = 0; diff.textContent = ''; val.textContent = '';
