@@ -60,7 +60,11 @@ const PAIRS = [
   ['menu text', 'var(--side-ink)', 'var(--side1)', 4.5], ['menu secondary text', 'var(--side-muted)', 'var(--side1)', 4.5], ['menu group titles', 'var(--gold2)', 'var(--side1)', 4.5],
   ['toast text', 'var(--bg)', 'var(--ink)', 4.5], ['error toast text', 'var(--on-bad)', 'var(--bad)', 4.5],
   ['field border (where to type)', 'var(--field-line)', 'var(--surface2)', 3], ['field border on cards', 'var(--field-line)', 'var(--surface)', 3],
-  ['gold button text (outline buttons)', 'var(--gold-strong)', 'var(--surface)', 4.5], ['cell rules', 'var(--line2)', 'var(--surface)', 1.3], ['focus ring', 'var(--gold-strong)', 'var(--surface)', 3], ['focus ring on the page', 'var(--gold-strong)', 'var(--bg)', 3], ['focus ring in fields', 'var(--gold-strong)', 'var(--surface2)', 3]
+  ['gold button text (outline buttons)', 'var(--gold-strong)', 'var(--surface)', 4.5], ['cell rules', 'var(--line2)', 'var(--surface)', 1.3], ['focus ring', 'var(--gold-strong)', 'var(--surface)', 3], ['focus ring on the page', 'var(--gold-strong)', 'var(--bg)', 3], ['focus ring in fields', 'var(--gold-strong)', 'var(--surface2)', 3],
+  /* 0.63: the offline strip, the quick-jump palette, the empty states */
+  ['offline strip text', 'var(--ink)', 'color-mix(in srgb,var(--warn) 14%,var(--surface))', 4.5], ['offline strip icon', 'var(--warn)', 'color-mix(in srgb,var(--warn) 14%,var(--surface))', 3],
+  ['quick jump: detail of the marked line', 'var(--muted)', 'var(--accent-soft)', 4.5], ['quick jump: icons', 'var(--accent)', 'var(--surface2)', 3],
+  ['empty state: the hint', 'var(--muted)', 'color-mix(in srgb,var(--surface2) 55%,var(--surface))', 4.5], ['empty state: the title', 'var(--ink)', 'color-mix(in srgb,var(--surface2) 55%,var(--surface))', 4.5]
 ];
 const res = [];
 for (const [theme, t] of [['light', light], ['dark', dark]]) {

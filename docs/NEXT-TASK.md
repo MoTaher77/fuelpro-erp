@@ -1,5 +1,11 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-07 — 0.63.0 UX/UI pass (ADR-60) — on branch `ccr-1cc9b0ca-13djxj`, PR open, NOT merged until the owner says «ادمج»
+- After merge: `sudo fuelpro-update` (no migration; service-worker cache v89, so phones and the laptop pick up the new screens on their next load). On the laptop: ship as usual (KI-02).
+- Owner, to try: Ctrl+K on the laptop (or «بحث» in the phone's bottom bar) → type part of a customer's name → Enter opens the statement; the dashboard's week chart now follows the sales; turn the phone's data off for a moment to see the offline strip.
+- Next UX steps if wanted: sortable column titles with a server order per list (KI-48); a `fuelpro-ui-critic` round on the new screens; try the palette with a real phone keyboard.
+- Still the owner's: KI-43, KI-45, ADR-57 (unchanged by this release).
+
 ## 2026-12-07 — 0.62.0 server audit, second batch — merged by the owner as PR #69 (09:40 UTC); the steps below are his to do, none was confirmed done when this was written
 - 0.62.1 (a separate small PR): KI-47 fixed — `within()` in `src/waweb.js` cancels its timer, `npm test` takes ~26 s instead of ~135 s. After merging, only the usual `sudo fuelpro-update` (no migration, no screen change).
 - After merge: `sudo fuelpro-update` — **migration v30** (one new table, additive; the old code still opens the database) and service-worker cache v88 (the screens pick up the one-key-per-save change on their next load). If it prints «!! Caddy's config is older than this code», run once `sudo fuelpro-domain <the same domain>` (re-renders the Caddyfile, keeps the certificate and the redirects; docs/VPS.md §3). On the laptop: ship as usual (KI-02).

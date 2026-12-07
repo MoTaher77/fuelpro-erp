@@ -119,7 +119,9 @@
         r.rows.length ? table([T('date'), T('refNo'), T('kind'), T('boxBank'), T('memo'), T('amount'), ''], r.rows.map(v => [fdate(v.business_date), v.ref_no || '#' + v.id,
           pill(v.kind === 'receipt' ? 'cash' : 'credit', T(v.kind === 'receipt' ? 'receiptV' : 'paymentV')), `${v.box_code} · ${P.lang === 'ar' ? v.box_name_ar : v.box_name_en}`,
           h('span', { class: 'small' }, v.memo || v.lines.map(l => l.party_name || (P.lang === 'ar' ? l.name_ar : l.name_en)).slice(0, 3).join('، ')),
-          [v.voided_at ? h('span', { class: 'struck' }, money(v.amount)) : h('b', null, money(v.amount)), v.fc_code ? h('div', { class: 'muted small' }, nf(v.fc_amount), ' ', v.fc_code, ' @ ', v.fc_rate_e6 / 1e6) : null], h('button', { class: 'btn ghost sm', onclick: () => voucherModal(v) }, T('open'))])) : h('p', { class: 'muted' }, T('noData')),
+          [v.voided_at ? h('span', { class: 'struck' }, money(v.amount)) : h('b', null, money(v.amount)), v.fc_code ? h('div', { class: 'muted small' }, nf(v.fc_amount), ' ', v.fc_code, ' @ ', v.fc_rate_e6 / 1e6) : null], h('button', { class: 'btn ghost sm', onclick: () => voucherModal(v) }, T('open'))]))
+          /* 0.63: an empty period offers the next step: the two new-voucher forms (for whoever may write one) */
+          : F.empty(T('emptyVch'), T('emptyVchHint'), cd('voucher.create') && [['receipt', 'newReceipt'], ['payment', 'newPayment']].map(([k, l]) => h('button', { class: 'btn ghost', type: 'button', onclick: () => { S.vTab = k; render(); } }, T(l)))),
         r.rows.length >= 200 ? h('p', { class: 'hint' }, T('first200')) : '');
     });
     const exp = h('button', { class: 'btn ghost sm', onclick: () => csv(`vouchers-${from.value}_${to.value}.csv`, ['date', 'ref', 'kind', 'box', 'memo', 'amount', 'voided'], last.map(v => [v.business_date, v.ref_no || v.id, v.kind, v.box_code, v.memo || '', (v.amount / 10 ** dec()).toFixed(dec()), v.voided_at ? 'yes' : ''])) }, 'CSV');
@@ -704,7 +706,7 @@
       const k = sortSel.value; r = r.slice().sort((a, b) => k === 'bal' ? owed(b) - owed(a) : k === 'ref' ? String(a.ref || '').localeCompare(String(b.ref || '')) : a.name.localeCompare(b.name, 'ar')); return r; };
     const tbl = (rows, forPrint) => { const td = rows.reduce((s, p) => s + Math.max(cust ? p.balance : -p.balance, 0), 0), tc = rows.reduce((s, p) => s + Math.max(cust ? -p.balance : p.balance, 0), 0);
       return h('div', { class: forPrint ? 'tw-print' : 'tw' }, h('table', { class: 'stmt' },
-        h('thead', null, h('tr', null, ['#', T('acctNo'), T('name'), T('phone'), T('creditLimit'), T('balDr'), T('balCr'), forPrint ? null : ''].filter(x => x !== null).map((x, i) => h('th', { class: i >= 4 && i <= 6 ? 'num' : '' }, x)))),
+        h('thead', null, h('tr', null, ['#', T('acctNo'), T('name'), T('phone'), T('creditLimit'), T('balDr'), T('balCr'), forPrint ? null : ''].filter(x => x !== null).map((x, i) => h('th', { class: i >= 4 && i <= 6 ? 'num' : '', 'data-card': i === 0 ? 'skip' : i === 2 ? 'title' : null }, x)))),   /* phone cards: the name heads the card, the counter is not a line */
         h('tbody', null, rows.map((p, i) => { const dr = cust ? p.balance : -p.balance;
           return h('tr', { class: p.credit_limit && p.balance > p.credit_limit ? 'over' : '' }, h('td', { class: 'ref' }, String(i + 1)), h('td', { class: 'ref ltr-num' }, p.ref || ''), h('td', null, h('b', null, p.name)), h('td', { class: 'ltr-num' }, p.phone || ''),
             h('td', { class: 'num' }, p.credit_limit ? nf(p.credit_limit) : '—'), h('td', { class: 'num dr' }, dr > 0 ? nf(dr) : ''), h('td', { class: 'num cr' }, dr < 0 ? nf(-dr) : ''),

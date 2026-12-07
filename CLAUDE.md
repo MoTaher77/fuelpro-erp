@@ -40,7 +40,7 @@ Front end stays vanilla JS, no framework/build (ADR-24); SQLite stays the engine
 - **Demo Artifact page deleted 2026-11-23 (owner); only the station page below remains.**
 - **Own VPS allowed (owner, 2026-11-24, ADR-26):** `deploy/vps/` + `docs/VPS.md` (Ubuntu/Debian, systemd, Caddy HTTPS, `REGISTRATION=first`; `deploy/vps/engine.sh` installs and proves the optional PDF engine, run by install/update and never fatal; after the 0.57.0 merge run it once by hand: `sudo bash /opt/fuelpro/deploy/vps/engine.sh`). The agent has no SSH access: it ships code and scripts; the owner runs them. Real data reaches the VPS only through the owner's own `laptop-send-data.ps1` → `sudo fuelpro-restore` (books checked first, old DB kept); afterwards data is entered on one system only.
 - **Online demo = Claude Artifact only (owner, 2026-11-23, ADR-20):** the Artifact edition (`web/`, `docs/ARTIFACT-EDITION.md`) runs the unchanged `src/` in a claude.ai page on **demo data only**, saved in the Artifact's own storage. Do **not** use Render, Railway, ChatGPT Sites or Codex (owner's instruction; supersedes the Render plan in ADR-19). Real station data is allowed **only** in the owner's separate private page «FuelPro المحطة» (https://claude.ai/artifact/Dbe4L4cWnvRSbeswvYAENF, owner's explicit OK 2026-11-23), built from the password-free snapshot with `web/build.js --seed-db` and a throwaway admin from `scripts/dev-admin.js`, and refreshed by the owner himself from a laptop backup (chip menu → «تحديث البيانات من نسخة اللابتوب», 0.17; the file then carries the users' password hashes, which stay in the owner's private page storage); never in the demo page, never shared or made public, never re-seeded over saved data without the owner. It is a copy: it does not sync with the laptop. **Moving real data anywhere off the laptop needs the owner's separate OK each time** (backup first, then `--dry-run`). Never commit or print passwords, keys, `APP_SECRET`, SMTP credentials or real customer/financial data; verify a deployment with `node scripts/smoke-online.js <url> <email> <password>`.
-- Any front-end change: bump `CACHE` in `public/sw.js` (now `fuelpro-shell-v88`) or users keep the old UI.
+- Any front-end change: bump `CACHE` in `public/sw.js` (now `fuelpro-shell-v89`) or users keep the old UI.
 - **Never cache balances or report totals** (ADR-23). A query rewrite must be proved with `scripts/compare-dump.js` (all responses identical).
 
 ## 6. Commands (verified 2026-11-24)
@@ -48,7 +48,7 @@ Front end stays vanilla JS, no framework/build (ADR-24); SQLite stays the engine
 npm ci                   # installs pg + dev tools (lock file committed); not needed just to run the SQLite app
 npm run lint             # eslint (errors fail CI)
 npm test                 # node:test, 239 pass + 1 skipped (PostgreSQL), ~26 s in the cloud container (it was ~135 s until 0.62.1: KI-47, a 120 s timer in src/waweb.js that was never cancelled), in-memory DBs — must stay green (the PDF-drawing tests skip where @napi-rs/canvas is not installed)
-npm run test:e2e         # Playwright on a seeded demo DB, 22 tests (21 + 1 skipped: the visual baseline needs the same Chromium build), ~60 s
+npm run test:e2e         # Playwright on a seeded demo DB, 25 tests (24 + 1 skipped: the visual baseline needs the same Chromium build), ~75 s
 npm run typecheck        # tsc on files marked // @ts-check
 npm start                # PORT=3000, DB_PATH=./data/fuelpro.db by default
 DB_PATH=/tmp/demo.db DEMO_PASSWORD=... node scripts/seed-demo.js --days 365   # throwaway demo DB
@@ -71,6 +71,7 @@ Windows: `start-fuelpro-online.bat` (project root, online via Cloudflare tunnel)
 - UI strings: dictionary `D` in `public/app.js` + `window.FP_I18N` in `public/i18n-erp.js`; each key = `[ar, en, fr]`.
 - New screen = `F.VIEWS.<key>` + an entry in `NAV` (`public/app.js`) + i18n keys + icon.
 - Tables get auto-fit column classes (`fitTables`); print through `printNode` / `F.printDoc`.
+- An empty list is `F.empty(title, hint, ...buttons)`, never a bare «noData» line; a phone card's heading / skipped column is `data-card="title|skip"` on its `th`; a view does not move the focus itself — `render()` does (ADR-60: the field again after Enter-save, else the new title, but not on the first draw, whose first Tab is the skip link).
 - Add a test in `test/*.test.js` for every accounting rule you touch; record a CHANGELOG entry.
 - A creator of a money document that a screen can send twice is exported as `S.once(kind, perm, fn)` and takes an optional `client_id` (ADR-58). A route that lists records needs the permission of the screen that shows them (`S.needAny`, ADR-57 / ADR-59), never plain `read` alone. The server logs one JSON line per write, failure or slow answer with an `X-Request-Id` (`src/reqlog.js`): never put a body, query, name or amount in it.
 

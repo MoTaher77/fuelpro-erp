@@ -1,5 +1,5 @@
 'use strict';
-/* global document, location, window, NodeFilter, HTMLCanvasElement */   // used inside page.evaluate (runs in the browser)
+/* global document, location, window, NodeFilter, HTMLCanvasElement, getComputedStyle */   // used inside page.evaluate (runs in the browser)
 /* Browser test of the real UI (Playwright + Chromium) on a freshly seeded DEMO database — never real data.
    Run:  npm run test:e2e        (needs the dev dependency playwright; in CI: npx playwright install chromium)
    Covers: every menu screen opens without a script error, long lists are shown in parts with «show more / show all»,
@@ -594,5 +594,116 @@ test('a lost reply and a second «save» post the payment ONCE: the screen keeps
   const c = await pay();                                                       // a new save after a confirmed one is a new payment
   assert.equal(c.ok, true); assert.equal(c.r.duplicate, undefined);
   assert.equal(paid(), n0 + 2); assert.notEqual(keys[2], keys[0], 'a confirmed save gives the next one a new key');
+  await ctx.close();
+});
+
+/* ===================== 0.63 UX pass ===================== */
+test('quick jump (0.63): Ctrl+K finds a screen in any of the three languages and a customer in any spelling; Enter opens the statement', async () => {
+  const { ctx, page, errors } = await signedIn();
+  const open = async () => { await page.keyboard.press('Control+k'); await page.waitForSelector('.modal.jump-modal[role=dialog] .jump-in');
+    await page.waitForFunction(() => document.activeElement && document.activeElement.classList.contains('jump-in'), null, { timeout: 5000 }); };
+  await open();
+  // nothing typed: the «new …» entries and the screens this user may open, a map of the system
+  assert.ok(await page.locator('.jump-list [role=option]').count() >= 10, 'the screens are listed');
+  assert.equal(await page.locator('.jump-list [role=option][aria-selected=true]').count(), 1, 'one line is marked');
+  // the arrows move the mark (the field keeps the focus: aria-activedescendant names the line)
+  const first = await page.getAttribute('.jump-in', 'aria-activedescendant');
+  await page.keyboard.press('ArrowDown');
+  const second = await page.getAttribute('.jump-in', 'aria-activedescendant');
+  assert.notEqual(first, second, 'ArrowDown marks the next line');
+  assert.equal(await page.getAttribute('#' + second, 'aria-selected'), 'true');
+  // a screen is found by its name in another of the three languages (the French one here: the test browser is not French)
+  await page.fill('.jump-in', 'clients');
+  assert.ok((await page.locator('.jump-list [role=option] .jump-l').allTextContents()).includes(await page.evaluate(() => window.FP.T('cust'))), 'found by its French name');
+  // nothing matches: a sentence says so and what to try
+  await page.fill('.jump-in', 'zzz-no-such-thing');
+  assert.equal(await page.locator('.jump-none').isVisible(), true);
+  // a customer typed without hamza and with yaa (as the customer search allows): Enter opens the statement
+  await page.fill('.jump-in', 'مستشفي الامل');
+  const label = await page.locator('.jump-list [role=option][aria-selected=true] .jump-l').textContent();
+  assert.equal(label, 'DEMO مستشفى الأمل');
+  await page.evaluate(() => { const m = document.getElementById('main'); if (m) m.id = 'old-main'; });
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('main#main');
+  assert.equal(await page.evaluate(() => location.hash), '#cust');
+  assert.equal(await page.locator('.modal').count(), 0, 'the palette closed');
+  const custId = await page.evaluate(() => window.FP.S.stmt);
+  const custs = await page.evaluate(async () => (await window.FP.api('GET', `/api/stations/${window.FP.S.sid}/customers`)));
+  assert.equal(custs.find((c) => c.id === custId).name, 'DEMO مستشفى الأمل', 'the statement of that customer is open');
+  // Esc closes the palette
+  await open(); await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.modal').count(), 0, 'Esc closes');
+  // suppliers are found by name — one added since the palette last opened too (the list is read again at every opening)
+  const found = async (q, want) => { await open(); await page.fill('.jump-in', q);   // the suppliers arrive a moment after the palette opens
+    const ok = await page.waitForFunction((t) => [...document.querySelectorAll('.jump-list [role=option] .jump-l')].some((e) => e.textContent === t), want, { timeout: 5000 }).then(() => true, () => false);
+    await page.keyboard.press('Escape'); return ok; };
+  assert.ok(await found('النفط الوطنيه', 'DEMO شركة النفط الوطنية'), 'a supplier, typed with haa for taa marbuta');
+  await page.evaluate(() => window.FP.api('POST', `/api/stations/${window.FP.S.sid}/suppliers`, { name: 'DEMO e2e مورد الانتقال' }));
+  assert.ok(await found('مورد الانتقال', 'DEMO e2e مورد الانتقال'), 'a supplier added since the last opening');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('first Tab is the skip link; a new screen puts the focus on its title; empty lists say what to do next; offline is said once, plainly (0.63)', async () => {
+  const { ctx, page, errors } = await signedIn();
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'skip', 'the first Tab stop skips the menu');
+  await page.waitForFunction(() => document.activeElement.getBoundingClientRect().top >= 0, null, { timeout: 2000 });   // it slides in (120 ms) once it has the focus
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'main', 'Enter goes to the screen');
+  // a screen opened from the menu: the focus is on its title, not lost at the top of the page
+  await page.evaluate(() => { document.getElementById('main').id = 'old-main'; });
+  await page.click('aside.side a[href="#cust"]');
+  await page.waitForSelector('main#main');
+  assert.equal(await page.evaluate(() => document.activeElement.tagName + ' ' + document.activeElement.closest('.top')?.className), 'H1 top');
+  // an empty period of vouchers: a title, a hint, and the two forms as the next step
+  await page.evaluate(() => { const S = window.FP.S; S.vTab = 'list'; S.vFrom = '2099-01-01'; S.vTo = '2099-01-31'; S.vKind = ''; S.vBoxF = ''; S.vQ = ''; });
+  await openTab(page, 'vch');
+  await page.waitForSelector('main#main .empty .empty-t');
+  assert.equal(await page.locator('main#main .empty .empty-t').textContent(), await page.evaluate(() => window.FP.T('emptyVch')));
+  await page.locator('main#main .empty .row button').first().click();
+  await page.waitForFunction(() => document.querySelector('main#main .tabs [aria-selected=true]')?.textContent === window.FP.T('newReceipt'), null, { timeout: 10000 });
+  await page.evaluate(() => { const S = window.FP.S; S.vTab = 'list'; S.vFrom = null; S.vTo = null; });
+  // offline: one strip under the title; back online: the strip goes and a message says saving works again
+  await ctx.setOffline(true);
+  await page.waitForSelector('.top .netbar', { timeout: 5000 });
+  assert.equal(await page.locator('.top .netbar').textContent(), await page.evaluate(() => window.FP.T('offline')));
+  await ctx.setOffline(false);
+  await page.waitForSelector('.top .netbar', { state: 'detached', timeout: 5000 });
+  await page.waitForFunction(() => (document.getElementById('toast')?.textContent || '').includes(window.FP.T('online')), null, { timeout: 5000 });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('phone (0.63): «بحث» in the bottom bar opens the quick jump at the top; the week\'s bars follow the sales; customer cards are headed by the name', async () => {
+  const { ctx, page, errors } = await signedIn({ width: 390, height: 844 });
+  // the bottom bar: home, sales, shift, search, more — each one place, nothing cut off
+  assert.equal(await page.locator('nav.bottom > *').count(), 5);
+  await page.click('nav.bottom .bn-jump');
+  await page.waitForSelector('.modal.jump-modal .jump-in');
+  const top = await page.evaluate(() => document.querySelector('.jump-modal > .card').getBoundingClientRect().top);
+  assert.ok(top < 40, 'the palette opens at the top, above where the keyboard comes up (top ' + top + ')');
+  await page.click('.jump-modal .row button');
+  assert.equal(await page.locator('.modal').count(), 0, 'the close button closes it');
+  // the week's bars: each one's height follows that day's sales (the tallest day is the tallest bar; the others in proportion)
+  const d = await page.evaluate(async () => window.FP.api('GET', `/api/stations/${window.FP.S.sid}/dashboard`));
+  const bars = await page.evaluate(() => [...document.querySelectorAll('main#main .bars > div')].map((c) => ({ tip: c.dataset.tip, h: c.querySelector('i').offsetHeight, plot: c.querySelector('.plot').offsetHeight })));
+  assert.equal(bars.length, d.series.length, 'one bar a day');
+  const max = Math.max(...d.series.map((x) => x.gross)), hMax = Math.max(...bars.map((b) => b.h));
+  assert.ok(max > 0 && hMax > 40, 'the demo has sales this week');
+  const ordered = (await page.evaluate(() => window.FP.P.lang)) === 'ar' ? d.series.slice().reverse() : d.series;
+  ordered.forEach((x, i) => { const want = Math.max(3, x.gross / max * bars[i].plot), got = bars[i].h;
+    assert.ok(Math.abs(got - want) <= 2, `day ${x.date}: bar ${got}px, its sales give ${want.toFixed(1)}px`); });
+  // customer cards: the name heads the card (no «الاسم» label), the row counter is not a line
+  await openTab(page, 'cust');
+  await page.waitForSelector('main#main table[data-cards] td[data-card=title]');
+  const card = await page.evaluate(() => { const tr = document.querySelector('main#main table[data-cards] tbody tr'); const title = tr.querySelector('td[data-card=title]'), skip = tr.querySelector('td[data-card=skip]');
+    const others = [...tr.cells].filter((c) => c !== title && getComputedStyle(c).display !== 'none');
+    return { label: title.dataset.label || null, skipShown: getComputedStyle(skip).display !== 'none', titleFirst: others.every((c) => c.getBoundingClientRect().top >= title.getBoundingClientRect().bottom - 1), text: title.textContent }; });
+  assert.equal(card.label, null, 'the name has no label');
+  assert.equal(card.skipShown, false, 'the counter is not a line of the card');
+  assert.ok(card.titleFirst, 'the name is the first line');
+  assert.match(card.text, /DEMO/);
+  assert.deepEqual(errors, []);
   await ctx.close();
 });
