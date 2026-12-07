@@ -14,7 +14,15 @@ __DOMAIN__ {
 		# not behind Cloudflare here: drop a client-supplied CF-Connecting-IP, which the app would otherwise trust first
 		header_up -CF-Connecting-IP
 	}
-	request_body {
+	# request bodies: 2 MB everywhere, except the four routes that carry a document (or the description of one) to be sent over WhatsApp / Telegram:
+	# the server takes up to 30 MB there (maxBody in src/server.js and src/telegram.js), and a PDF the browser made is sent whole when the server cannot draw it.
+	# The two matchers exclude each other, so exactly one limit applies to a request. test/vps.test.js keeps this list and these limits in step with the server.
+	@bigdoc path_regexp ^/api/stations/[0-9]+/(wa|tg)/(document|render)$
+	@smalldoc not path_regexp ^/api/stations/[0-9]+/(wa|tg)/(document|render)$
+	request_body @bigdoc {
+		max_size 32MB
+	}
+	request_body @smalldoc {
 		max_size 2MB
 	}
 	# access log to the journal (journalctl -u caddy): no log file whose owner could stop Caddy from starting

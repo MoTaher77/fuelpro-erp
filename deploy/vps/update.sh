@@ -75,6 +75,14 @@ if ! systemctl is-active -q caddy; then
     journalctl -u caddy -n 5 --no-pager | grep -iE 'error|bind|address' || true
   fi
 else echo "Caddy running"; fi
+# 0.62.0 (KI-42): a Caddyfile written by an older install.sh holds ONE body limit of 2 MB, which refuses a document of 2-30 MB for
+# «واتساب / تيليجرام» before FuelPro sees it (the browser-made PDF fallback). The update never rewrites Caddy's config (the domain, the e-mail
+# and the redirects live there); say how to refresh it. fuelpro-domain with the SAME name re-renders the file and keeps the redirects.
+if [ -f /etc/caddy/Caddyfile ] && ! grep -q '@bigdoc' /etc/caddy/Caddyfile; then
+  CUR=$(sed -n 's|^APP_URL=https\?://||p' /etc/fuelpro/fuelpro.env 2>/dev/null | sed 's|/.*$||' | head -1) || CUR=""   # a missing file must not stop the update (set -e + pipefail)
+  echo "!! Caddy's config is older than this code: a document above 2 MB for WhatsApp / Telegram is refused before FuelPro sees it."
+  echo "   fix (same domain, same certificate, redirects kept): sudo fuelpro-domain ${CUR:-<your-domain>}"
+fi
 
 say "books"
 sudo -u fuelpro node --disable-warning=ExperimentalWarning scripts/check-books.js "$DATA/fuelpro.db" | tail -3 || echo "!! check the books: node scripts/check-books.js $DATA/fuelpro.db"

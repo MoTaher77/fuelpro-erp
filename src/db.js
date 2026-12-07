@@ -672,9 +672,15 @@ function pumpMachines(db) {
   }
 }
 
-function openDb(path) {
+/* How hard a commit is pushed to the disk (KI-42, ADR-59). With WAL, NORMAL keeps the file consistent after a power cut but the last answered
+   commits can be gone; FULL syncs the log on every commit, so «saved» on the screen is on the disk. DB_SYNC=normal|full — anything else
+   (a typo) is FULL: a durability setting must never get weaker by accident. */
+const SYNC_MODES = { normal: 'NORMAL', full: 'FULL' };
+const syncMode = (v) => SYNC_MODES[String(v || '').trim().toLowerCase()] || 'FULL';
+
+function openDb(path, sync = process.env.DB_SYNC) {
   const db = new DatabaseSync(path);
-  db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA synchronous=NORMAL;');
+  db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA synchronous=${syncMode(sync)};`);
   let v = db.prepare('PRAGMA user_version').get().user_version;
   for (; v < MIGRATIONS.length; v++) {
     const m = typeof MIGRATIONS[v] === 'string' ? { sql: MIGRATIONS[v] } : MIGRATIONS[v];

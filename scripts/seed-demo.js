@@ -14,7 +14,7 @@ const O = require('../src/ops');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const DAYS = Number(arg('days', 365)), EMAIL = arg('email', 'demo@fuelpro.demo');
 const dbPath = process.env.DB_PATH || path.join(__dirname, '..', 'data', 'demo.db');
-const db = openDb(dbPath);
+const db = openDb(dbPath, 'normal');   // throwaway demo data, thousands of small transactions: no need to sync every commit (the app itself opens with FULL, KI-42)
 
 const others = db.prepare("SELECT name FROM orgs WHERE name NOT LIKE 'DEMO%'").all();
 if (others.length && !process.argv.includes('--force')) { console.error(`Refusing: ${dbPath} holds non-demo organisations. Use a separate DEMO database.`); process.exit(1); }
