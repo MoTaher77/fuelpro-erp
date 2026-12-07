@@ -1,5 +1,5 @@
 'use strict';
-/* A request id on every answer, and ONE JSON line per request worth a line (0.61.3, KI-40).
+/* A request id on every answer, and ONE JSON line per request worth a line (0.62.0, KI-40).
    Before this the only line the server wrote was «Unhandled error:» — with no route, no user and no way to tie it to what a person saw —
    and a 409 from a database rule left no trace at all. Now:
    - every answer carries X-Request-Id (the caller's own, if it looks like one, else a fresh id); a 500 also carries it in its body, so

@@ -73,3 +73,7 @@ FuelPro/
 - test/discount-bankrec.test.js, test/xlsx.test.js. Migration v14: sales.discount, bank_recs, bank_cleared.
 
 - 0.10.0: src/alerts.js, public/alerts-ui.js, test/alerts.test.js.
+
+## Added in 0.62.0
+- src/reqlog.js (request id + one JSON log line per request that matters, ADR-58); scripts/bench-sync.js (what `synchronous=FULL` costs on a disk, ADR-59).
+- test/idempotency.test.js, test/reqlog.test.js, test/dbsync.test.js (+ cases in test/read-gates.test.js and test/vps.test.js). Migration v30: `idem_keys`.

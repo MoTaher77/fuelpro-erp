@@ -317,6 +317,19 @@ Server memory (RSS) at the end: before 238 MB, after 235 MB.
 | demo 20 years | 14 req/s; p95 1–7 s (every request queues behind the heavy ones) | 0 | 60 sales, 23 retries all answered with the first sale | 0 | balanced, integrity OK |
 One Node process answers one request at a time (by design: one request = one uninterrupted transaction). At 20 years a trial balance (~330 ms) or an opening balance over 20 years of lines (~110 ms) holds everyone else up; correctness is unaffected.
 
+### 7.1 What «every answered save is on the disk» costs (0.62.0, ADR-59, KI-42) — measured 2026-12-07
+Until 0.61.2 the database was opened with `synchronous=NORMAL`: with WAL the file stays consistent after a power cut, but the last commits that were answered can be gone. Since 0.62.0 it is `FULL` (the log is synced on every commit); `DB_SYNC=normal` goes back. Same copy of a 365-day demo database, 20 users for 20 s (`scripts/stress-api.js`), then the same demo seeded twice, then `scripts/bench-sync.js` (400 documents × 3 rounds, 6 inserts each):
+
+| | NORMAL | FULL |
+|---|---|---|
+| stress throughput | 245 req/s | 244 req/s |
+| a sale: p50 / p95 | 28.0 / 50.2 ms (1068 sales) | 27.7 / 53.5 ms (1031 sales) |
+| an expense: p50 / p95 | 27.1 / 51.0 ms | 25.2 / 50.6 ms |
+| seeding 365 days (thousands of small transactions) | 33.8 s | 39.3 s (+16 %) |
+| one saved document (`bench-sync`): median / p95 / max | 0.01 / 0.01 / 0.22 ms (107,288 per s) | 0.18 / 0.22 / 0.98 ms (5,664 per s) |
+
+**Reading it.** On this machine's (virtual) disk a sync is cheap, so FULL costs about 0.17 ms per saved document and is invisible next to the 25–30 ms a request takes under load. That says **nothing about the station laptop's disk**: an SSD may cost a few ms, a hard disk tens of ms — and the single process waits for the sync, so a slow disk makes every request behind a save wait. Run `node scripts/bench-sync.js --dir <a folder on the same disk as data\>` there (it makes and removes its own temporary folder and never opens another database). If FULL's median is a few ms, keep the default; if it is tens of ms and the station feels it, `DB_SYNC=normal` is the way back, knowing that a power cut may take back the last saved documents. The two demo-data loaders (`seed-demo.js`, `fill-year.js`) open with NORMAL: throwaway data, nothing to lose.
+
 ## 8. Against the targets
 | Target (owner) | Real data (1 year) | 4 years | 20 years |
 |---|---|---|---|
@@ -327,7 +340,7 @@ One Node process answers one request at a time (by design: one request = one uni
 ## 9. Next (measured, not done)
 1. **Summary totals for 7+ years** (KI-17): a `daily_account_totals` table written by trigger in the same transaction as each posted journal line (never a time cache, ADR-23) would make trial balance, balance sheet, opening balances and the integrity sums O(days) instead of O(lines). Needs its own migration, a backfill and a reconciliation test against Σ journal_lines.
 2. **Heavy reports off the main thread** (or a second read-only connection in a worker) so one report does not hold up a cashier at 20 years.
-3. **Server-side idempotency key** (`Idempotency-Key` header stored with the answer) for vouchers, payments, expenses — the UI double-tap is fixed (KI-16), a lost network answer followed by a manual retry is not.
+3. ~~Server-side idempotency key for vouchers, payments, expenses~~ — **done in 0.62.0** (ADR-58, KI-39): `client_id` on ten routes, table `idem_keys`; a lost reply followed by a second press returns the first answer.
 4. Journal book on a phone: 2.7 s for a 2,000-line month; a smaller first part (e.g. 80 entries) would bring it under 2 s.
 
 ## 10. Reproduce
@@ -338,5 +351,6 @@ node scripts/bench-pages.js --db /tmp/bench.db --password <pw> --json pages.json
 DB_PATH=/tmp/big.db DEMO_PASSWORD=<pw> node scripts/seed-demo.js --days 1500   # 4 years of demo data (~10 min)
 node scripts/stress-api.js --db <copy of a demo db> --password <pw> --users 20 --seconds 20
 node scripts/compare-dump.js before.json after.json                 # must print: all responses identical
+node scripts/bench-sync.js --dir <folder on the disk that holds data>   # 0.62.0: what synchronous=FULL costs per saved document on THIS disk
 ```
 Before-numbers: check out `08f51ff` in a worktree and run the same scripts on a copy with the v15 indexes (drop the five v16 indexes, recreate `jl_journal`, `jl_account`, `jl_party`, `PRAGMA user_version=15`).

@@ -9,6 +9,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { openDb } = require('../src/db');
+const { DatabaseSync } = require('node:sqlite');
+
+/* the Artifact edition's page engine (sql.js, `npm run test:artifact`) drops these pragmas on purpose (web/shims/sqlite-sqljs.js): nothing to prove there */
+const hasSync = (() => { const d = new DatabaseSync(':memory:'); d.exec('PRAGMA synchronous=NORMAL'); const v = d.prepare('PRAGMA synchronous').get().synchronous; d.close(); return v === 1; })();
+const skip = hasSync ? false : 'this SQLite engine has no synchronous setting (sql.js in the Artifact edition)';
 
 const LEVEL = { off: 0, normal: 1, full: 2, extra: 3 };
 let dir;
@@ -24,11 +29,11 @@ function level(sync, env) {
   } finally { if (saved === undefined) delete process.env.DB_SYNC; else process.env.DB_SYNC = saved; }
 }
 
-test('the default is FULL: a commit that was answered is on the disk', () => {
+test('the default is FULL: a commit that was answered is on the disk', { skip }, () => {
   assert.equal(level(undefined, undefined), LEVEL.full);
 });
 
-test('DB_SYNC=normal (any case, with stray spaces) and the explicit argument choose NORMAL; full chooses FULL', () => {
+test('DB_SYNC=normal (any case, with stray spaces) and the explicit argument choose NORMAL; full chooses FULL', { skip }, () => {
   assert.equal(level(undefined, 'normal'), LEVEL.normal);
   assert.equal(level(undefined, ' NORMAL '), LEVEL.normal);
   assert.equal(level('normal', undefined), LEVEL.normal);
@@ -36,14 +41,14 @@ test('DB_SYNC=normal (any case, with stray spaces) and the explicit argument cho
   assert.equal(level('FULL', 'normal'), LEVEL.full, 'the argument wins over the environment');
 });
 
-test('a typo, an empty value or «off» is never weaker than FULL', () => {
+test('a typo, an empty value or «off» is never weaker than FULL', { skip }, () => {
   for (const v of ['nomral', '', 'off', 'OFF', '0', 'false', 'extra']) {
     assert.equal(level(undefined, v), LEVEL.full, `DB_SYNC=${JSON.stringify(v)}`);
     assert.equal(level(v, undefined), LEVEL.full, `openDb(…, ${JSON.stringify(v)})`);
   }
 });
 
-test('the rest of the opening is unchanged: WAL, foreign keys on, a busy timeout, and every migration applied', () => {
+test('the rest of the opening is unchanged: WAL, foreign keys on, a busy timeout, and every migration applied', { skip }, () => {
   const db = openDb(path.join(dir, `d${++n}.db`), 'full');
   assert.equal(db.prepare('PRAGMA journal_mode').get().journal_mode, 'wal');
   assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);

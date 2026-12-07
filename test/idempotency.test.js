@@ -1,5 +1,5 @@
 'use strict';
-/* 0.61.3 (ADR-58): a document that costs money is created ONCE per `client_id` the client sends. Before, only sales, meter readings
+/* 0.62.0 (ADR-58): a document that costs money is created ONCE per `client_id` the client sends. Before, only sales, meter readings
    and daily postings had such a key: a payment, voucher, expense, delivery, adjustment, cash move, transfer, supplier payment, employee
    move or payroll posted twice when the reply was lost on a weak connection and the user pressed «save» again. The key, the document
    and its journal commit in one transaction (table idem_keys, migration v30). A request without `client_id` behaves as before. */

@@ -1,5 +1,5 @@
 'use strict';
-/* 0.61.3 (KI-40): a request id on every answer, one JSON line per request that matters, and a request the server cannot parse is a 400.
+/* 0.62.0 (KI-40): a request id on every answer, one JSON line per request that matters, and a request the server cannot parse is a 400.
    Measured before: «GET //[» (no login needed) threw inside the async request handler, nobody caught it and Node ended the WHOLE process;
    a «%» that does not decode and an «Origin: null» header answered 500 instead of 400/403; a 409 from a database rule left no trace. */
 const test = require('node:test');

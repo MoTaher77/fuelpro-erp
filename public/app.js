@@ -221,7 +221,7 @@ window.FPFMT = (function () {
       }
     }
   }
-  /* 0.61.3 (ADR-58): a document that costs money carries a key per «save», so pressing save again after a lost reply cannot post it twice:
+  /* 0.62.0 (ADR-58): a document that costs money carries a key per «save», so pressing save again after a lost reply cannot post it twice:
      the server answers the second request with the first document (`duplicate: true`). The key is kept until the server confirms the save
      — or says the key belongs to a different request — and an error that created nothing keeps it (the same key is accepted again).
      Sales, readings and postings send their own `cid` as client_id; the paths below are the ones that had none. */

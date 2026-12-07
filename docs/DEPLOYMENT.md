@@ -10,7 +10,7 @@ Two environments exist today. **Never mix their databases.**
 
 ## Runtime requirements
 Node.js ≥ 22.5 (22.5–22.12 need `--experimental-sqlite`, handled by `start-fuelpro.ps1`). No npm install. Disk for `data/`.
-Env vars: see `.env.example` — `PORT`, `HOST`, `DB_PATH`, `APP_URL`, `APP_SECRET`, `COOKIE_SECURE`, `TRUST_PROXY`, `REGISTRATION` (open|first|closed, 0.27), `SMTP_*`, `MAIL_FROM*`, `BACKUP_DIR`, `BACKUP_COPY_DIR`, `BACKUP_AUTO`.
+Env vars: see `.env.example` — `PORT`, `HOST`, `DB_PATH`, `APP_URL`, `APP_SECRET`, `COOKIE_SECURE`, `TRUST_PROXY`, `REGISTRATION` (open|first|closed, 0.27), `SMTP_*`, `MAIL_FROM*`, `BACKUP_DIR`, `BACKUP_COPY_DIR`, `BACKUP_AUTO`, and since 0.62.0 `DB_SYNC` (`full` default | `normal`: `full` pushes every answered save to the disk, so a power cut cannot take it back; measure the price on your disk with `node scripts/bench-sync.js --dir <folder of data\>`, ADR-59) and `REQUEST_LOG` (`default` | `all` | `off`) + `SLOW_MS` (one JSON log line per write, failure or slow answer, with a request id; ADR-58).
 
 ## Updating the laptop (current procedure)
 1. Build `fuelpro.zip` containing a top folder `fuelpro/` with `src public scripts test` and top-level files (`package.json`, `CLAUDE.md`, `CHANGELOG.md`, …). **Never include `data/`.**

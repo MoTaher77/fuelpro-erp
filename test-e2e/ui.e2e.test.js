@@ -570,7 +570,7 @@ test('«PDF من رقم المحطة» (0.58): the same small description goes t
   await ctx.close();
 });
 
-test('a lost reply and a second «save» post the payment ONCE: the screen keeps one key per save (0.61.3, ADR-58)', async () => {
+test('a lost reply and a second «save» post the payment ONCE: the screen keeps one key per save (0.62.0, ADR-58)', async () => {
   const { ctx, page } = await signedIn();
   const sid = await page.evaluate(() => window.FP.S.sid);
   const cust = await page.evaluate(async (s) => (await window.FP.api('GET', `/api/stations/${s}/customers`)).find((c) => c.balance >= 5000).id, sid);

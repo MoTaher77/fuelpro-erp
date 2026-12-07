@@ -33,7 +33,7 @@ function station(db, user, sid) {
   if (!auth.ORG_WIDE.has(user.role) && !db.prepare('SELECT 1 FROM user_stations WHERE user_id=? AND station_id=?').get(user.id, sid)) throw notFound('Station');
   return s;
 }
-/* ---------- one key per money document (0.61.3, ADR-58) ----------
+/* ---------- one key per money document (0.62.0, ADR-58) ----------
    A payment, voucher, expense, delivery, adjustment, cash move, transfer, supplier payment, employee move or payroll is created ONCE
    per `client_id` the screen sends (one random key per «save»; sales, readings and postings have their own, required). When the
    reply is lost on a weak connection and the user presses «save» again, the second request carries the same key and gets the FIRST

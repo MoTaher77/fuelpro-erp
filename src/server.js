@@ -394,7 +394,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   }
 
   const server = http.createServer(async (req, res) => {
-    /* 0.61.3 (KI-40): every answer carries X-Request-Id and, if it is worth a line, one JSON line is written when the answer is complete.
+    /* 0.62.0 (KI-40): every answer carries X-Request-Id and, if it is worth a line, one JSON line is written when the answer is complete.
        (The in-page Artifact edition has a minimal `res` without these methods: both are skipped there.) */
     const rec = { id: requestId(req.headers), t0: nowMs(), method: req.method, route: null };
     if (typeof res.setHeader === 'function') res.setHeader('X-Request-Id', rec.id);
