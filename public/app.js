@@ -283,7 +283,7 @@ window.FPFMT = (function () {
   const guard = (fn) => { let busy = false; return async (...a) => {
     const ev = a[0], hold = !!ev && (ev.type === 'submit' || ev.type === 'click');
     if (hold && busy) { if (ev.preventDefault) ev.preventDefault(); return; }
-    const btns = hold ? (ev.type === 'submit' && ev.target && ev.target.querySelectorAll ? [...ev.target.querySelectorAll('button[type=submit], button:not([type])')] : ev.currentTarget && ev.currentTarget.tagName === 'BUTTON' ? [ev.currentTarget] : []).filter(b => !b.disabled) : [];
+    const btns = hold ? (ev.type === 'submit' && ev.target && ev.target.querySelectorAll ? [...ev.target.querySelectorAll('button[type=submit], button:not([type])'), ...(ev.target.id ? document.querySelectorAll(`button[form="${ev.target.id}"]`) : [])] : ev.currentTarget && ev.currentTarget.tagName === 'BUTTON' ? [ev.currentTarget] : []).filter(b => !b.disabled) : [];
     if (hold) { busy = true; btns.forEach(b => { b.disabled = true; b.setAttribute('aria-busy', 'true'); }); }
     let ok = false; const place = hold ? placeOf(ev) : null;   // read now: the event's currentTarget is gone after the first await
     try { if (place) clearFormError(place); await fn(...a); ok = true; }
@@ -571,7 +571,7 @@ window.FPFMT = (function () {
     await viewTransition(() => { root.replaceChildren(skip, h('div', { class: 'layout' }, side, h('div', { class: 'content' }, top, skel)), scrim, bottom); side.scrollTop = sideTop; placeInk(side); syncNet(); });
     await view;
     if (!skel.isConnected) return;                        // another navigation replaced this screen meanwhile
-    skel.replaceWith(main); fitTables(main); animateIn(main);   // columns fitted before the first paint: no jump (CLS 0)
+    skel.replaceWith(main); if (window.FP.autoLayout) window.FP.autoLayout(main, S.tab); fitTables(main); animateIn(main);   // columns fitted before the first paint: no jump (CLS 0)
     /* 0.63: the link or button that changed the screen is gone with the old page, so the focus fell back to the page itself and the
        next Tab started at the top of the menu. It now lands on the new screen's title (a screen reader says where it is) — only when
        nothing else holds it: an open dialog or a field keeps its focus. */

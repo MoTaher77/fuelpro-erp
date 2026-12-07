@@ -63,5 +63,38 @@
 
   /* ---------- list-screen frame: header stays, the toolbar stays, the table is the one scroller ---------- */
   F.listFrame = (main) => { main.classList.add('lst'); return main; };
+
+  /* ---------- the same frame for the list screens already written: filters in one compact line, entry forms in a side panel,
+     the one big table is the one scroller. It reads the finished screen and rearranges it; no data, no handler and no amount is touched. ---------- */
+  const LISTS = new Set(['supp', 'emp', 'col', 'pur', 'cnt', 'stock', 'prc', 'cur', 'exp', 'vch', 'box', 'acct', 'jbook', 'fin', 'rep', 'sreg', 'revrep', 'day', 'mtr', 'audit', 'users', 'bank', 'yc', 'close']);
+  const PANELS = new Set(['supp', 'emp', 'cnt', 'stock', 'prc', 'cur', 'exp', 'users']);
+  const REPORTS = new Set(['fin', 'rep', 'sreg', 'revrep', 'acct', 'jbook', 'stm', 'day', 'mtr', 'audit', 'cnt', 'box']);
+  F.autoLayout = (main, tab) => {
+    main.dataset.screen = tab; if (REPORTS.has(tab)) main.classList.add('rep');
+    const kids = [...main.children];
+    kids.forEach((c, i) => { if (c.matches('section.card') && c.querySelector('input,select') && !c.querySelector('form') && kids.slice(i + 1).some((n) => n.querySelector('.tw'))) c.classList.add('filt'); });
+    const title = T(tab);
+    main.querySelectorAll(':scope > section.card > h2').forEach((x) => { if (x.textContent.trim() === title) x.classList.add('dup'); });
+    if (PANELS.has(tab)) {
+      const only = { emp: (f) => !!f.querySelector('#emName') };   // staff: only «add an employee» is a panel; the month run and the movements are the screens themselves
+      const forms = [...main.querySelectorAll(':scope > form.card, :scope > div > form.card, :scope > div > div > form.card')].filter((f) => !f.closest('.tw') && (!only[tab] || only[tab](f)));
+      if (forms.length) {
+        const label = { exp: 'u.newExp' };
+        const btns = forms.map((f, i) => { const hd = f.querySelector(':scope > h2'), t = (label[tab] && i === 0 ? T(label[tab]) : hd ? hd.textContent : T('add')).trim();
+          const holder = f.parentElement; f.remove(); while (holder && holder !== main && !holder.children.length) { const up = holder.parentElement; holder.remove(); if (!up) break; }
+          return h('button', { class: 'btn' + (i ? ' ghost' : ' push'), type: 'button', onclick: () => F.panel(t, f) }, (i ? '' : '+ ') + t); });
+        const host = main.querySelector('.party-fr > .tb');
+        const ordered = btns.length > 1 ? [...btns.slice(1), btns[0]] : btns;
+        if (host) host.append(...ordered);
+        else { const tb = h('div', { class: 'tb autotb' }, F.xlsBtn(), ...ordered); const first = main.firstElementChild; if (first && first.classList.contains('tabs')) first.after(tb); else main.prepend(tb); }
+      }
+    }
+    if (LISTS.has(tab) && !main.classList.contains('lst')) {
+      const tws = [...main.querySelectorAll('.tw')].filter((t) => !t.closest('details,.modal,.panel,.card.filt'));
+      if (tws.length === 1 && tws[0].querySelectorAll('tbody tr').length > 0) {
+        const t = tws[0]; t.classList.add('fill'); for (let p = t.parentElement; p && p !== main; p = p.parentElement) p.classList.add('fillchain'); main.classList.add('lst');
+      }
+    }
+  };
   void D;
 })();

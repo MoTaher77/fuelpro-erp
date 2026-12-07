@@ -188,3 +188,29 @@ main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=se
 .agebox > summary::before{content:"▸";margin-inline-end:var(--s2);color:var(--muted)}
 .agebox[open] > summary::before{content:"▾"}
 .agebox > .card{border:0;box-shadow:none;max-height:40vh;overflow:auto;border-top:1px solid var(--line);border-radius:0}
+
+/* ---------- list screens written before 0.64, rearranged by F.autoLayout (layout-ui.js) ---------- */
+.dup{display:none}
+main > section.card.filt{padding:var(--s2) var(--s3)}
+.filt > h2,.filt > p,.filt > .hint{display:none}
+.filt .row,.filt .grid{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s3);align-items:flex-end;margin:0}
+.filt .row > div,.filt .grid > div{flex:0 0 auto;min-width:0;max-width:none}
+.filt label{margin:0 0 2px;font-size:var(--t-12)}
+.filt input:not([type=checkbox]):not([type=radio]),.filt select{height:var(--h-tool);min-height:var(--h-tool);width:auto;max-width:220px}
+.filt .btn{min-height:var(--h-tool);height:var(--h-tool);padding-block:0;font-size:var(--t-13)}
+.autotb{flex:none}
+.autotb .push{margin-inline-start:auto}
+.fillchain{min-height:0}
+@media (min-width:901px){
+  main.lst .fillchain{flex:1 1 0;display:flex;flex-direction:column;min-height:0;gap:var(--s2)}
+  main.lst .fillchain > :not(.fillchain):not(.fill){flex:none}
+  main.lst .fillchain > .fill{flex:1 1 0;min-height:120px;overflow:auto}
+  main.lst > section.card.fillchain{padding:var(--s2) var(--s3)}
+}
+main.rep .tw td{height:var(--tr-h-rep);padding-block:0}
+main:not(.rep) .tw td{height:var(--tr-h);padding-block:0}
+main .tw th,main .tw td{font-size:var(--t-13)}
+main .tw th{white-space:nowrap}
+main .tw:not(.fill) thead th{position:static}
+.panel-body form > .row:last-child:has(button[type=submit]){display:none}
+.panel-body .tabs{display:none}

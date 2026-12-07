@@ -940,6 +940,7 @@ window.FP_I18N = {
   'u.noSummary': ['غير متاح','n/a','n/d'],
   'u.retry': ['إعادة المحاولة','Try again','Réessayer'],
   'u.loadFail': ['تعذّر تحميل البيانات','The data could not be loaded','Chargement impossible'],
+  'u.newExp':['مصروف جديد','New expense','Nouvelle dépense'],'u.newVch':['سند جديد','New voucher','Nouveau bon'],
   'u.fBal':['برصيد','With a balance','Avec solde'],'printMenu':['طباعة','Print','Imprimer'],
   'u.fAll': ['الكل','All','Tous'],
   'u.fLate': ['متأخرون','Overdue','En retard'],
