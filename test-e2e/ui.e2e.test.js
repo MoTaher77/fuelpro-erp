@@ -92,7 +92,7 @@ test('long account statement: shown in parts, «show all» and Excel export put 
   await openTab(page, 'users'); await openTab(page, 'stm'); await page.waitForSelector('.stmt-screen table.stmt');
   assert.equal(await body(), 501);
   const dl = page.waitForEvent('download');
-  await page.click('.top .umbtn'); await page.click('.umenu button:has-text("Excel")');   // 0.64: Excel is in the user's menu
+  await page.click('.top button[title]:has-text("Excel")');
   await dl;
   assert.equal(await body(), 1 + busiest.n, 'export put every row on screen first');
   assert.deepEqual(errors, []);
@@ -136,7 +136,7 @@ test('app files arrive compressed and a reload costs 304s, not the whole app aga
 
 test('a double tap on «save» posts the document once', async () => {
   const { ctx, page, errors } = await signedIn();
-  await openTab(page, 'exp'); await page.click('main#main .autotb .push'); await page.waitForSelector('.panel #eAmt');   // 0.64: the entry form is a side panel
+  await openTab(page, 'exp'); await page.waitForSelector('#eAmt');
   const note = 'e2e-double-' + Date.now();
   await page.fill('#eAmt', '1234'); await page.fill('#eNote', note);
   await page.evaluate(() => { const f = document.getElementById('eAmt').closest('form'); f.requestSubmit(); f.requestSubmit(); f.requestSubmit(); });
@@ -149,7 +149,7 @@ test('a double tap on «save» posts the document once', async () => {
 
 test('form errors show under the field and beside the button; a save shows a spinner, then a tick', async () => {
   const { ctx, page, errors } = await signedIn();
-  await openTab(page, 'exp'); await page.click('main#main .autotb .push'); await page.waitForSelector('.panel #eAmt');   // 0.64: the entry form is a side panel
+  await openTab(page, 'exp'); await page.waitForSelector('#eAmt');
   const note = 'e2e-fe-' + Date.now();
   /* typing something that is not a number: the box says so at once, under itself */
   await page.fill('#eAmt', '12x'); await page.dispatchEvent('#eAmt', 'change');
@@ -158,17 +158,17 @@ test('form errors show under the field and beside the button; a save shows a spi
   /* saving anyway: nothing is posted, a message appears beside the button and the wrong box stays marked */
   await page.fill('#eNote', note);
   await page.evaluate(() => document.getElementById('eAmt').closest('form').requestSubmit());
-  await page.waitForSelector('.panel form .form-err');
+  await page.waitForSelector('main#main form .form-err');
   assert.equal(db.prepare('SELECT COUNT(*) n FROM expenses WHERE note=?').get(note).n, 0, 'nothing saved');
   assert.equal(await page.getAttribute('#eAmt', 'aria-invalid'), 'true');
   /* fixing it clears the marks; the save button spins while it works and shows a tick when it is done */
   await page.fill('#eAmt', '250');
   assert.equal(await page.$('#eAmt + .fe'), null, 'field message gone once the number is valid');
-  assert.equal(await page.$('.panel form .form-err'), null, 'form message gone on the next change');
+  assert.equal(await page.$('main#main form .form-err'), null, 'form message gone on the next change');
   await page.route('**/api/stations/*/expenses', async (route) => { if (route.request().method() === 'POST') await new Promise(r => setTimeout(r, 700)); return route.continue(); });
-  const btn = page.locator('.panel footer button[type=submit]').first();
+  const btn = page.locator('main#main form:has(#eAmt) button[type=submit], main#main form:has(#eAmt) button:not([type])').first();
   await page.evaluate(() => document.getElementById('eAmt').closest('form').requestSubmit());
-  await page.waitForFunction(() => [...document.querySelectorAll('.panel button, main#main button')].some(b => b.getAttribute('aria-busy') === 'true'), null, { timeout: 5000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('main#main button')].some(b => b.getAttribute('aria-busy') === 'true'), null, { timeout: 5000 });
   await page.waitForFunction((n) => document.body.textContent.includes(n), note, { timeout: 15000 });
   assert.equal(db.prepare('SELECT COUNT(*) n FROM expenses WHERE note=?').get(note).n, 1, 'saved once');
   assert.ok(btn, 'the form has a save button');
@@ -178,7 +178,7 @@ test('form errors show under the field and beside the button; a save shows a spi
 
 test('staff & payroll screen: add an employee, give an advance, post the month, pay the salary, read the statement', async () => {
   const { ctx, page, errors } = await signedIn();
-  await openTab(page, 'emp'); await page.click('main#main .autotb .push'); await page.waitForSelector('.panel #emName');
+  await openTab(page, 'emp'); await page.waitForSelector('#emName');
   const name = 'E2E موظف ' + Date.now();
   await page.fill('#emName', name); await page.fill('#emSalary', '300000');
   await page.evaluate(() => document.getElementById('emName').closest('form').requestSubmit());
@@ -235,11 +235,11 @@ test('a dropped connection («Failed to fetch») is retried for reads; a failed 
   /* a save that cannot reach the server: one attempt only, and an Arabic/English message instead of "Failed to fetch" */
   let posts = 0;
   await page.route('**/api/stations/*/expenses', (route) => { if (route.request().method() === 'POST') { posts++; return route.abort('failed'); } return route.continue(); });
-  await openTab(page, 'exp'); await page.click('main#main .autotb .push'); await page.waitForSelector('.panel #eAmt');   // 0.64: the entry form is a side panel
+  await openTab(page, 'exp'); await page.waitForSelector('#eAmt');
   await page.fill('#eAmt', '1000');
   await page.evaluate(() => document.getElementById('eAmt').closest('form').requestSubmit());
-  await page.waitForSelector('.panel form .form-err', { timeout: 10000 });   // 0.30: shown beside the button, not only as a toast
-  const msg = await page.textContent('.panel form .form-err');
+  await page.waitForSelector('main#main form .form-err', { timeout: 10000 });   // 0.30: shown beside the button, not only as a toast
+  const msg = await page.textContent('main#main form .form-err');
   assert.ok(!/failed to fetch/i.test(msg), 'no raw browser error: ' + msg);
   assert.match(msg, /الاتصال|connection/i);
   await page.waitForTimeout(3000);
@@ -261,13 +261,11 @@ test('keyboard: dialogs trap the focus and close on Esc, Ctrl+S saves, «?» lis
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.modal').count(), 0, 'Esc closes');
   // Enter moves to the next field; Ctrl+S sends the form the cursor is in
-  await openTab(page, 'cust'); await page.waitForSelector('main#main .tb .push');
-  await page.click('main#main .tb .push');   // 0.64: the entry form is a side panel
+  await openTab(page, 'cust');
   await page.fill('#cName', 'DEMO e2e keyboard'); await page.locator('#cName').press('Enter');
   assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'cPhone', 'Enter → next field');
   await page.keyboard.press('Control+s');
   await page.waitForFunction(() => [...document.querySelectorAll('#main td')].some((td) => td.textContent.includes('DEMO e2e keyboard')), null, { timeout: 10000 });
-  await page.waitForSelector('.panel', { state: 'detached' }); await page.click('main#main .tb .push');
   await page.fill('#cName', 'typed, not saved');
   // leaving the screen with typed entries asks first; «no» keeps the screen
   page.once('dialog', (d) => d.dismiss());
@@ -288,13 +286,10 @@ test('meter readings then the daily posting, as in the old system: machine numbe
   const pumps = await page.evaluate(async (s) => (await fetch(`/api/stations/${s}/readings/pumps`)).json(), sid);
   const p1 = pumps.find((p) => p.fuel_id === pumps[0].fuel_id);
   await openTab(page, 'mread'); await page.waitForSelector('main#main input.m');
-  /* 0.64: one row per pump, the previous reading already there; only the current reading is typed */
-  const mine = pumps.filter((p) => p.machine_no);
-  assert.equal(await page.locator('main#main .lines tbody tr').count(), mine.length, 'a row for every pump');
-  const row = page.locator('main#main .lines tbody tr').nth(mine.findIndex((p) => p.id === p1.id));
-  assert.equal(await page.locator('main#main .savebar button[type=submit]').isDisabled(), true, 'nothing typed: the save button is off, and says why');
+  const row = page.locator('main#main .lines tbody tr').first();
+  await row.locator('input.m').fill(String(p1.machine_no)); await row.locator('input.m').press('Enter');
   await row.locator('input.cu').fill(String((p1.prev_ml + 300000) / 1000)); await row.locator('input.cu').press('Enter');
-  assert.equal(await page.locator('main#main .savebar button[type=submit]').isDisabled(), false, 'a valid reading turns the save button on');
+  assert.equal(await page.locator('main#main .lines tbody tr').count(), 2, 'Enter on the last field opens a new line');
   assert.match(await row.locator('td').nth(5).textContent(), /300/, 'the difference is computed');
   await page.locator('main#main form.card button[type=submit]').click();
   await page.waitForSelector('.modal'); await page.evaluate(() => document.querySelectorAll('.modal').forEach((m) => m.remove()));
@@ -424,8 +419,7 @@ test('batch statements (G-08): the customers shown print as one document, one st
   await page.addInitScript(() => { window.print = () => {}; });
   await page.evaluate(() => { window.print = () => {}; });
   await openTab(page, 'cust'); await page.waitForSelector('main#main table.stmt');
-  await page.locator('main#main .rm .more').first().click();   // 0.64: the printing choices are under «⋯»
-  await page.locator('main#main .rowmenu button', { hasText: /طباعة كشوف المعروضين|Print the statements shown/ }).click();
+  await page.locator('main#main button', { hasText: /طباعة كشوف المعروضين|Print the statements shown/ }).click();
   await page.waitForSelector('.modal #bsFrom');
   await page.locator('.modal form button[type=submit]').click();
   await page.waitForFunction(() => document.querySelectorAll('#print .docs2 > .doc2').length >= 2, null, { timeout: 30000 });
@@ -438,8 +432,7 @@ test('batch statements (G-08): the customers shown print as one document, one st
 
 test('messages (0.54): the templates screen previews an edit; a reminder opens with WhatsApp and SMS ready, and opening it is logged', async () => {
   const { ctx, page, errors } = await signedIn();
-  await openTab(page, 'msgs'); await page.waitForSelector('main#main .msg-card textarea'); await page.evaluate(() => { document.querySelector('main#main details.fold').open = true; }); await page.waitForSelector('main#main #waPid');   // the settings are folded under their heading (0.64)
-    // 0.55: the automatic WhatsApp settings (owner)
+  await openTab(page, 'msgs'); await page.waitForSelector('main#main .msg-card textarea'); await page.waitForSelector('main#main #waPid');   // 0.55: the automatic WhatsApp settings (owner)
   await page.fill('main#main #waPid', '1493437943857301'); await page.locator('main#main #waPid').blur();   // 0.55.1: a 16-digit id is not checked as an amount
   assert.notEqual(await page.getAttribute('main#main #waPid', 'aria-invalid'), 'true', 'the Phone Number ID is accepted');
   const ta = page.locator('main#main .msg-card textarea').first();
@@ -452,7 +445,7 @@ test('messages (0.54): the templates screen previews an edit; a reminder opens w
   await page.waitForFunction(() => document.querySelector('.modal .qrow.sent'));
   await openTab(page, 'msgs'); await page.waitForSelector('main#main .tw table');
   assert.ok(await page.locator('main#main .tw table tbody tr').count() >= 1, 'the opened reminder is in the log');
-  await openTab(page, 'tg'); await page.waitForSelector('main#main #tgTok'); await page.evaluate(() => { document.querySelector('main#main details.fold').open = true; }); await page.waitForSelector('main#main #tgPrefer');   // 0.56: the Telegram screen (owner)
+  await openTab(page, 'tg'); await page.waitForSelector('main#main #tgTok'); await page.waitForSelector('main#main #tgPrefer');   // 0.56: the Telegram screen (owner)
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -706,7 +699,7 @@ test('phone (0.63): «بحث» in the bottom bar opens the quick jump at the top
   await page.waitForSelector('main#main table[data-cards] td[data-card=title]');
   const card = await page.evaluate(() => { const tr = document.querySelector('main#main table[data-cards] tbody tr'); const title = tr.querySelector('td[data-card=title]'), skip = tr.querySelector('td[data-card=skip]');
     const others = [...tr.cells].filter((c) => c !== title && getComputedStyle(c).display !== 'none');
-    return { label: title.dataset.label || null, skipShown: skip ? getComputedStyle(skip).display !== 'none' : false, titleFirst: others.every((c) => c.getBoundingClientRect().top >= title.getBoundingClientRect().bottom - 1), text: title.textContent }; });
+    return { label: title.dataset.label || null, skipShown: getComputedStyle(skip).display !== 'none', titleFirst: others.every((c) => c.getBoundingClientRect().top >= title.getBoundingClientRect().bottom - 1), text: title.textContent }; });
   assert.equal(card.label, null, 'the name has no label');
   assert.equal(card.skipShown, false, 'the counter is not a line of the card');
   assert.ok(card.titleFirst, 'the name is the first line');
@@ -750,7 +743,7 @@ test('laptop widths (0.63): every screen title fits whole in the title bar, in a
   // at 1440 px light/dark is back in the bar and not twice in the menu
   await page.setViewportSize({ width: 1440, height: 800 });
   assert.equal(await page.evaluate(() => [...document.querySelectorAll('aside.side a')].filter((a) => a.offsetParent && a.textContent.trim() === window.FP.T('theme')).length), 0);
-  assert.ok(await page.locator('.top .umbtn').isVisible());   // 0.64: light/dark, preferences, Excel and sign-out are in the user's menu
+  assert.ok(await page.locator('.top .iconbtn.theme').isVisible());
   assert.deepEqual(errors, []);
   await ctx.close();
 });
