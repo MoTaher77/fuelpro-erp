@@ -1,12 +1,8 @@
 # NEXT-TASK — where to resume
 
-## 2026-12-07 — 0.64.0 layout pass (ADR-61) — branch `claude/sleepy-curie-h2taft`, no PR (the owner has not asked)
-- After merge: `sudo fuelpro-update` (no migration, service-worker cache v90). On the laptop `git pull`.
-- Still to restructure (each its own commit, measured with `node scripts/ui-measure.js [--phone] --only <key> --shots --out <dir>`): #mpost (totals as text), #day/#mtr (strip), #prc/#cur (current values first), #stock/#pur/#cnt (table first, forms in the panel), #vch/#exp (strip and a small empty state with «سند جديد»/«مصروف جديد»; the key `u.newVch` exists, not wired), #box, #acct/#jbook (expandable entries), #stm (account picker in the toolbar), reports #fa #fin #rep #sreg #revrep (sticky header and total), #close/#yc (checklist), #setup/#users (tabs, one save per section), #ana (tables first), customer edit as a side panel, modals with a one-line footer.
-- Done in the second batch: #shift, #inv (a table per tank), #msgs/#tg (settings folded), #ana period bar; #bank and #audit already fit (a row per account; the audit shows action + detail). Open, small: the «تفاصيل» column of #pur is clipped by the table's own horizontal scroll at 1366; the customers toolbar still wraps to 4 rows on a 390 px phone.
-- Needs the owner's OK first: the «عمل اليوم خطوة خطوة» view; a «آخر سداد» column (needs a query for the last receipt per customer); the dashboard no longer lists the latest sales.
-- Not tested: a real phone, the 500-record and billions cases on a real station copy, slow network; the demo has only 6 customers so «9 customers visible» is by arithmetic (row 40 px).
-
+## 2026-12-08 — 0.63.1: 0.64.0 (layout pass, ADR-61) reverted at the owner's request
+- After merge: `sudo fuelpro-update` (no migration; cache v91). On the laptop `git pull`; check that `Downloads\fuelpro.zip` is not the 0.64.0 build (KI-02).
+- The owner rejected the 0.64.0 design (the phone dashboard). Do NOT redo it unasked. Ask what exactly was wrong before any UI work. The code stays in Git history (merge d380e57).
 ## 2026-12-07 — 0.63.0 UX/UI pass (ADR-60) — on branch `ccr-1cc9b0ca-13djxj`, PR open, NOT merged until the owner says «ادمج»
 - After merge: `sudo fuelpro-update` (no migration; service-worker cache v89, so phones and the laptop pick up the new screens on their next load). On the laptop: ship as usual (KI-02).
 - Owner, to try: Ctrl+K on the laptop (or «بحث» in the phone's bottom bar) → type part of a customer's name → Enter opens the statement; the dashboard's week chart now follows the sales; turn the phone's data off for a moment to see the offline strip. On a laptop narrower than 1440 px the light/dark switch is in the side menu's account group («المظهر»); below 1280 px «التفضيلات» and the user's name are there too, and below 1100 px Excel.
