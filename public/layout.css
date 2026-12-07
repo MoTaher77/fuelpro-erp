@@ -108,3 +108,83 @@
 .bars{height:104px;gap:var(--s2);padding-top:var(--s5)}
 @media (max-width:1000px){.dash-grid{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:600px){.strip > .cell,.grid > .stat,.kpis > .kpi{flex:1 1 45%;border-bottom:1px solid var(--line)}.strip .v,.grid > .stat .v{font-size:var(--t-17)}}
+
+/* ---------- toolbar: one wrapping line — search, filter, dates, secondary actions, then the primary action ---------- */
+.tb{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);min-height:var(--h-tool)}
+.tb .grow{flex:1 1 220px;min-width:0}
+.tb .push{margin-inline-start:auto}
+.tb input:not([type=checkbox]):not([type=radio]),.tb select,.tb .btn,.tb button{min-height:var(--h-tool);height:var(--h-tool);padding-block:0;border-radius:var(--rad)}
+.tb input:not([type=checkbox]):not([type=radio]),.tb select{width:auto}
+.tb input[type=search],.tb input.q{width:100%}
+.tb .btn{padding-inline:var(--s3);font-size:var(--t-13)}
+.tb label.chk{display:inline-flex;align-items:center;gap:var(--s1);margin:0;font-size:var(--t-13);white-space:nowrap}
+.tb .lbl{display:inline-flex;align-items:center;gap:var(--s1);font-size:var(--t-13);color:var(--muted);white-space:nowrap}
+.seg{display:inline-flex;border:1px solid var(--field-line);border-radius:var(--rad);overflow:hidden;background:var(--surface)}
+.seg button{height:calc(var(--h-tool) - 2px);padding:0 var(--s3);border:0;border-inline-end:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:var(--t-13);cursor:pointer;white-space:nowrap}
+.seg button:last-child{border-inline-end:0}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.seg button i{font-style:normal;opacity:.8;font-variant-numeric:tabular-nums}
+.sumline{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s5);align-items:baseline;font-size:var(--t-13);color:var(--muted)}
+.sumline b{font-size:var(--t-14);color:var(--ink);font-variant-numeric:tabular-nums}
+.sumline .bad{color:var(--bad)}.sumline .ok{color:var(--ok)}
+
+/* ---------- list screen: header + toolbar + summary stay; the table is the only scroller ---------- */
+@media (min-width:901px){
+  main.lst{height:calc(100dvh - var(--h-top));overflow:hidden;padding-bottom:var(--s3)}
+  main.lst > .tw.fill,.party-fr > .tw.fill{flex:1 1 0;min-height:120px;overflow:auto}
+  main.lst > .party-fr{flex:1 1 0;min-height:0}
+}
+.party-fr{display:flex;flex-direction:column;gap:var(--s2);min-width:0}
+.tw.fill thead th{position:sticky;top:0;z-index:2;background:var(--surface2)}
+.tw.fill tfoot td{position:sticky;bottom:0;z-index:2;background:var(--surface2);box-shadow:0 -1px 0 var(--gold)}
+.tw.fill:not(.rep) td{height:var(--tr-h);padding-block:0}
+.tw.fill td,.tw.fill th{font-size:var(--t-13);vertical-align:middle}
+.tw.fill th{white-space:nowrap}
+.tw.fill td.nm{min-width:190px}
+.tw.fill td.num,.tw.fill th.num{min-width:100px;max-width:140px}
+.tw.fill td .sub{display:block;font-size:var(--t-12);color:var(--muted);line-height:1.2}
+.tw.fill td.nm b{display:block;max-width:34ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3;font-size:var(--t-14)}
+.tw.fill tr.over td:first-child{box-shadow:inset 3px 0 0 var(--bad)}
+.tw.fill .btn.sm,.rm .btn.sm{min-height:var(--h-row);height:var(--h-row);padding-block:0;border-radius:var(--rad-sm);font-size:var(--t-12)}
+.lim{display:inline-flex;align-items:center;gap:var(--s2);font-size:var(--t-12);font-variant-numeric:tabular-nums}
+.lim s{display:inline-block;width:64px;height:6px;border-radius:3px;background:var(--surface2);border:1px solid var(--line);overflow:hidden;position:relative;text-decoration:none}
+.lim s::after{content:"";position:absolute;inset-block:0;inset-inline-start:0;width:var(--w);background:var(--accent)}
+.lim.warn s::after{background:var(--gold)}.lim.bad s::after{background:var(--bad)}.lim.bad b,.lim.warn b{font-weight:700}.lim.bad{color:var(--bad)}.lim.warn{color:var(--warn)}
+.rm{position:relative;display:inline-block}
+.rowmenu{inset-inline-end:auto;inset-inline-start:0;top:calc(100% + 2px);z-index:var(--z-modal)}
+.rowmenu.up{top:auto;bottom:calc(100% + 2px)}
+td.acts{white-space:nowrap;text-align:end}
+
+/* ---------- side panel ---------- */
+.panel-host{position:fixed;inset:0;z-index:var(--z-modal);pointer-events:none}
+.panel-scrim{position:absolute;inset:0;background:var(--scrim);opacity:0;transition:opacity var(--dur-fast) var(--ease);pointer-events:auto}
+.panel{position:absolute;inset-block:0;inset-inline-end:0;width:380px;max-width:100vw;display:flex;flex-direction:column;background:var(--surface);border-inline-start:1px solid var(--line);box-shadow:var(--shadow-lg);
+  transform:translateX(-100%);transition:transform var(--dur) var(--ease);pointer-events:auto}
+[dir=ltr] .panel{transform:translateX(100%)}
+.panel-host.on .panel{transform:none}.panel-host.on .panel-scrim{opacity:1}
+.panel > header{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);height:var(--h-top);flex:none;padding-inline:var(--s4);border-bottom:1px solid var(--line)}
+.panel > header h2{margin:0;font-size:var(--t-17)}.panel > header h2::before{display:none}
+.panel > header .iconbtn{font-size:22px;line-height:1}
+.panel-body{flex:1;min-height:0;overflow:auto;padding:var(--s4)}
+.panel-body > form{display:flex;flex-direction:column;gap:var(--s3)}
+.panel-body form.card{padding:0;border:0;box-shadow:none;background:none}
+.panel-body form > h2{display:none}
+.panel-body .grid{grid-template-columns:minmax(0,1fr);gap:var(--s3);display:grid}
+.panel-body .grid > div:has(input[inputmode=decimal]),.panel-body .grid > div:has(input[inputmode=numeric]){max-width:200px}
+.panel > footer{flex:none;display:flex;gap:var(--s2);padding:var(--s3) var(--s4);border-top:1px solid var(--line);background:var(--surface)}
+.panel > footer .btn{min-height:var(--h-form);height:var(--h-form);padding-block:0;flex:0 0 auto}
+.panel > footer .btn:not(.ghost){flex:1}
+@media (max-width:600px){.panel{width:100vw}.panel > footer .btn{min-height:var(--touch);height:var(--touch)}}
+
+/* ---------- forms: a box as wide as what goes in it, label above ---------- */
+label{display:block;margin-bottom:var(--s1);font-size:var(--t-13);color:var(--muted)}
+input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:var(--t-14)}
+main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=search]),main select{min-height:var(--h-form);height:var(--h-form);padding-block:0}
+@media (min-width:601px){main .grid > div > input[inputmode=decimal],main .grid > div > input[inputmode=numeric],main .grid > div > input[type=date],main .grid > div > input[type=tel],main .grid > div > select{max-width:200px}}
+.party-fr > .tb,.party-fr > .sumline{flex:none}
+.agebox{flex:none;background:var(--surface);border:1px solid var(--line);border-radius:var(--rad-lg)}
+.agebox > summary{min-height:var(--h-tool);display:flex;align-items:center;padding:0 var(--s4);font-size:var(--t-13);font-weight:700;cursor:pointer;list-style:none}
+.agebox > summary::-webkit-details-marker{display:none}
+.agebox > summary::before{content:"▸";margin-inline-end:var(--s2);color:var(--muted)}
+.agebox[open] > summary::before{content:"▾"}
+.agebox > .card{border:0;box-shadow:none;max-height:40vh;overflow:auto;border-top:1px solid var(--line);border-radius:0}

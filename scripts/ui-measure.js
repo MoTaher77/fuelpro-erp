@@ -56,7 +56,7 @@ const PW = 'meter-' + Math.random().toString(36).slice(2, 12);
       const firstTd = [...main.querySelectorAll('tbody tr')].find((tr) => tr.offsetParent !== null && tr.getBoundingClientRect().height > 8);
       const tr = firstTd ? firstTd.getBoundingClientRect() : null;
       const rowsShown = [...main.querySelectorAll('tbody tr')].filter((x) => { const b = x.getBoundingClientRect(); return x.offsetParent !== null && b.height > 8 && b.top >= 0 && b.bottom <= vh; }).length;
-      const scrollers = [...main.querySelectorAll('*')].filter((e) => { const s = getComputedStyle(e); return /(auto|scroll)/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 2 && e.clientHeight > 40; }).length;
+      const scrollers0 = [...main.querySelectorAll('*')].filter((e) => { const s = getComputedStyle(e); return /(auto|scroll)/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 2 && e.clientHeight > 40; }).length; const scrollers = Math.max(0, scrollers0 - (main.querySelector(".tw.fill") ? 1 : 0));
       const hscroll = document.documentElement.scrollWidth > vw + 1;
       const small = vw < 700 ? [...main.querySelectorAll('button,a,input,select,textarea')].filter((e) => { const b = e.getBoundingClientRect(); return e.offsetParent !== null && b.width && (b.height < 44 || b.width < 44) && e.type !== 'hidden' && e.type !== 'checkbox' && e.type !== 'radio'; }).length : 0;
       const titles = [...document.querySelectorAll('h1')].length;

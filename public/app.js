@@ -504,6 +504,7 @@ window.FPFMT = (function () {
   }
   const signOut = guard(async () => { await api('POST', '/api/auth/logout'); S.user = null; authScreen(); });
   async function render() {
+    if (window.FP.closePanel) window.FP.closePanel(true);   // a side panel never outlives its screen
     applyPrefs(); const main = h('main', { id: 'main', tabindex: '-1' });   // -1: the skip link can put the focus here
     const fieldWas = ((a) => a && a.id && a.closest && a.closest('#main') && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) ? a.id : null)(document.activeElement);   // a save from a field: back to it
     const sideTop = document.querySelector('.side')?.scrollTop || 0;      // keep the menu where it was when a screen is opened
@@ -529,6 +530,7 @@ window.FPFMT = (function () {
       const bytes = X.build({ sheets, title: T(S.tab) });
       const a2 = h('a', { href: URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), download: `${T(S.tab)} ${todayIso()}.xlsx` });
       document.body.append(a2); a2.click(); setTimeout(() => { URL.revokeObjectURL(a2.href); a2.remove(); }, 1000); };
+    window.FP.exportScreen = exportScreen;
     /* 0.64: one 52 px line — title, the hub's screens as tabs beside it, then search, alerts and the user's menu. The page's name appears once. */
     const subnav = here && here[2].length > 1 ? h('nav', { class: 'subnav', id: 'subnav', 'aria-label': T(here[3]) }, here[2].map(k => h('a', { href: '#' + k, 'aria-current': S.tab === k ? 'page' : null }, T(k)))) : null;
     const uMenu = h('div', { class: 'umenu', id: 'umenu', role: 'menu', hidden: true },
@@ -830,13 +832,16 @@ window.FPFMT = (function () {
       const ck = h('input', { id: 'cKind', maxlength: 40, list: 'dlCustKind' }), cr = h('input', { id: 'cRegion', maxlength: 60 });   // G-20
       const nm = h('input', { id: 'cName' }), ph = h('input', { id: 'cPhone', inputmode: 'tel' }), cl = h('input', { id: 'cLimit', inputmode: 'decimal' }), ct = h('input', { id: 'cTerms', inputmode: 'numeric', value: '30' }), co = h('input', { id: 'cOpen', inputmode: 'decimal' }), pm = sel('pMethod', [['cash', T('mCash')], ['bank', T('mBank')]]), pc = window.FP.partyPick(S.customers, { type: 'customer', id: 'pCust' }), pa = h('input', { id: 'pAmt', inputmode: 'decimal' });
       if (S.stmt && S.customers.find(c => c.id === S.stmt) && F_STMT && await F_STMT(main, 'customer')) return;
-      const stm = '';   // the old inline statement is shown by F_STMT now ('' appends nothing; null used to print «null»)
-      main.append(S.customers.length && window.FP.partyList ? window.FP.partyList('customer', S.customers, (id) => { S.stmt = id; render(); }) : sec(T('cust'), empty(T('emptyParties'), cd('customer.create') ? T('emptyPartiesHint') : null)),
-        stm && sec(T('stmt') + ': ' + stm.customer.name, table([T('date'), T('desc'), T('debit'), T('creditCol'), T('balance'), ''], stm.entries.map(e => [fdate(e.date), e.kind === 'opening' ? T('openingBal') : e.kind === 'sale' ? T('saleRow', { f: e.fuel_name, q: vol(e.quantity_ml) }) : e.kind === 'journal' ? T('src.' + e.source) + (e.ref_no ? ' ' + e.ref_no : '') + (e.note ? ' — ' + e.note : '') : T('payRow') + (e.note ? ' — ' + e.note : ''), e.debit ? money(e.debit) : '', e.credit ? money(e.credit) : '',
-          e.voided ? h('span', { class: 'muted' }, T('voided')) : h('b', null, money(e.balance)), e.kind === 'payment' && !e.voided && cd('payment.void') ? voidBtn(() => `/payments/${e.id}/void`) : ''])), h('div', { class: 'row' }, h('b', null, T('totalDue'), ': ', money(stm.balance)), h('button', { class: 'btn gold-btn', onclick: (ev) => printNode(T('stmt') + ': ' + stm.customer.name, ev.target.closest('section')) }, '⎙ ', T('printPdf')), h('button', { class: 'btn ghost sm', onclick: () => { S.stmt = null; render(); } }, T('closeBtn')))),
-        h('div', { class: 'grid2' }, h('form', { class: 'card', autocomplete: 'off', onsubmit: guard(async (e) => { e.preventDefault(); await api('POST', sp('/customers'), { name: nm.value, phone: ph.value || undefined, kind: ck.value || undefined, region: cr.value || undefined, ...(cl.value.trim() ? { credit_limit: num(cl.value, (v) => parseDec(v, dec())) } : {}), terms_days: +ct.value || 0, ...(co.value.trim() ? { opening_balance: num(co.value, (v) => parseDec(v, dec())) } : {}) }); await refresh(); }) }, h('h2', null, T('addCust')), h('div', { class: 'grid' }, field(T('name'), nm), field(T('phone'), ph), cd('customer.edit') && field(T('creditLimit'), cl), field(T('termsDays'), ct), cd('customer.edit') && field(T('openingBal'), co), field(T('custKind'), ck), field(T('custRegion'), cr),
-            h('datalist', { id: 'dlCustKind' }, [...new Set(S.customers.map((c) => c.kind).filter(Boolean))].map((k) => h('option', { value: k })))), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('add')))),
-          S.customers.length ? h('form', { class: 'card', autocomplete: 'off', onsubmit: guard(async (e) => { e.preventDefault(); if (!pc.value) throw new Error(T('pickCustomer')); await api('POST', sp('/payments'), { customer_id: +pc.value, amount: num(pa.value, (v) => parseDec(v, dec())), method: pm.value }); toast(T('saved')); await refresh(); }) }, h('h2', null, T('pay')), h('div', { class: 'grid' }, field(T('customer'), pc), field(T('amount'), pa), field(T('method'), pm)), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save')))) : null));
+      /* 0.64: the entry forms open in a side panel from the toolbar; the list comes first */
+      const addForm = h('form', { class: 'card', autocomplete: 'off', onsubmit: guard(async (e) => { e.preventDefault(); await api('POST', sp('/customers'), { name: nm.value, phone: ph.value || undefined, kind: ck.value || undefined, region: cr.value || undefined, ...(cl.value.trim() ? { credit_limit: num(cl.value, (v) => parseDec(v, dec())) } : {}), terms_days: +ct.value || 0, ...(co.value.trim() ? { opening_balance: num(co.value, (v) => parseDec(v, dec())) } : {}) }); await refresh(); }) },
+        h('div', { class: 'grid' }, field(T('name'), nm), field(T('phone'), ph), cd('customer.edit') && field(T('creditLimit'), cl), field(T('termsDays'), ct), cd('customer.edit') && field(T('openingBal'), co), field(T('custKind'), ck), field(T('custRegion'), cr),
+          h('datalist', { id: 'dlCustKind' }, [...new Set(S.customers.map((c) => c.kind).filter(Boolean))].map((k) => h('option', { value: k })))));
+      const payForm = S.customers.length ? h('form', { class: 'card', autocomplete: 'off', onsubmit: guard(async (e) => { e.preventDefault(); if (!pc.value) throw new Error(T('pickCustomer')); await api('POST', sp('/payments'), { customer_id: +pc.value, amount: num(pa.value, (v) => parseDec(v, dec())), method: pm.value }); toast(T('saved')); await refresh(); }) },
+        h('div', { class: 'grid' }, field(T('customer'), pc), field(T('amount'), pa), field(T('method'), pm))) : null;
+      const openAdd = () => window.FP.panel(T('addCust'), addForm, { save: T('add') }), openPay = () => window.FP.panel(T('pay'), payForm, { save: T('save') });
+      const canAdd = cd('customer.create'), canPay = !!payForm && cd('payment.create');
+      main.append(S.customers.length && window.FP.partyList ? window.FP.partyList('customer', S.customers, (id) => { S.stmt = id; render(); }, { main, primary: canAdd ? [T('addCust'), openAdd] : null, secondary: canPay ? [[T('pay'), openPay]] : [] })
+        : sec(T('cust'), empty(T('emptyParties'), cd('customer.create') ? T('emptyPartiesHint') : null, canAdd ? h('button', { class: 'btn', type: 'button', onclick: openAdd }, T('addCust')) : null)));
     },
     async rep(main) {
       const t = todayIso(), from = h('input', { id: 'rFrom', type: 'date', value: S.repFrom || t.slice(0, 8) + '01' }), to = h('input', { id: 'rTo', type: 'date', value: S.repTo || t }), out = h('div', { class: 'stack' });
@@ -1094,7 +1099,7 @@ window.FPFMT = (function () {
       }
     }).observe(document.body, { childList: true });
     /* unsaved entries: typed by the person into a form of the screen (not search boxes), forgotten once the form is sent */
-    document.addEventListener('input', (e) => { const i = e.target; if (!e.isTrusted || !i || !i.closest) return; const f = i.closest('#main form'); if (f && i.type !== 'search') KB.dirty = f; }, true);
+    document.addEventListener('input', (e) => { const i = e.target; if (!e.isTrusted || !i || !i.closest) return; const f = i.closest('#main form, .panel form'); if (f && i.type !== 'search') KB.dirty = f; }, true);
     document.addEventListener('submit', (e) => { if (KB.dirty === e.target) KB.dirty = null; }, true);
     addEventListener('beforeunload', (e) => { if (KB.dirty && KB.dirty.isConnected) { e.preventDefault(); e.returnValue = ''; } });
     document.addEventListener('keydown', (e) => {

@@ -92,7 +92,7 @@ test('long account statement: shown in parts, «show all» and Excel export put 
   await openTab(page, 'users'); await openTab(page, 'stm'); await page.waitForSelector('.stmt-screen table.stmt');
   assert.equal(await body(), 501);
   const dl = page.waitForEvent('download');
-  await page.click('.top button[title]:has-text("Excel")');
+  await page.click('.top .umbtn'); await page.click('.umenu button:has-text("Excel")');   // 0.64: Excel is in the user's menu
   await dl;
   assert.equal(await body(), 1 + busiest.n, 'export put every row on screen first');
   assert.deepEqual(errors, []);
@@ -261,11 +261,13 @@ test('keyboard: dialogs trap the focus and close on Esc, Ctrl+S saves, «?» lis
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.modal').count(), 0, 'Esc closes');
   // Enter moves to the next field; Ctrl+S sends the form the cursor is in
-  await openTab(page, 'cust');
+  await openTab(page, 'cust'); await page.waitForSelector('main#main .tb .push');
+  await page.click('main#main .tb .push');   // 0.64: the entry form is a side panel
   await page.fill('#cName', 'DEMO e2e keyboard'); await page.locator('#cName').press('Enter');
   assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'cPhone', 'Enter → next field');
   await page.keyboard.press('Control+s');
   await page.waitForFunction(() => [...document.querySelectorAll('#main td')].some((td) => td.textContent.includes('DEMO e2e keyboard')), null, { timeout: 10000 });
+  await page.waitForSelector('.panel', { state: 'detached' }); await page.click('main#main .tb .push');
   await page.fill('#cName', 'typed, not saved');
   // leaving the screen with typed entries asks first; «no» keeps the screen
   page.once('dialog', (d) => d.dismiss());
@@ -419,7 +421,8 @@ test('batch statements (G-08): the customers shown print as one document, one st
   await page.addInitScript(() => { window.print = () => {}; });
   await page.evaluate(() => { window.print = () => {}; });
   await openTab(page, 'cust'); await page.waitForSelector('main#main table.stmt');
-  await page.locator('main#main button', { hasText: /طباعة كشوف المعروضين|Print the statements shown/ }).click();
+  await page.locator('main#main .rm .more').first().click();   // 0.64: the printing choices are under «⋯»
+  await page.locator('main#main .rowmenu button', { hasText: /طباعة كشوف المعروضين|Print the statements shown/ }).click();
   await page.waitForSelector('.modal #bsFrom');
   await page.locator('.modal form button[type=submit]').click();
   await page.waitForFunction(() => document.querySelectorAll('#print .docs2 > .doc2').length >= 2, null, { timeout: 30000 });
@@ -699,7 +702,7 @@ test('phone (0.63): «بحث» in the bottom bar opens the quick jump at the top
   await page.waitForSelector('main#main table[data-cards] td[data-card=title]');
   const card = await page.evaluate(() => { const tr = document.querySelector('main#main table[data-cards] tbody tr'); const title = tr.querySelector('td[data-card=title]'), skip = tr.querySelector('td[data-card=skip]');
     const others = [...tr.cells].filter((c) => c !== title && getComputedStyle(c).display !== 'none');
-    return { label: title.dataset.label || null, skipShown: getComputedStyle(skip).display !== 'none', titleFirst: others.every((c) => c.getBoundingClientRect().top >= title.getBoundingClientRect().bottom - 1), text: title.textContent }; });
+    return { label: title.dataset.label || null, skipShown: skip ? getComputedStyle(skip).display !== 'none' : false, titleFirst: others.every((c) => c.getBoundingClientRect().top >= title.getBoundingClientRect().bottom - 1), text: title.textContent }; });
   assert.equal(card.label, null, 'the name has no label');
   assert.equal(card.skipShown, false, 'the counter is not a line of the card');
   assert.ok(card.titleFirst, 'the name is the first line');
@@ -743,7 +746,7 @@ test('laptop widths (0.63): every screen title fits whole in the title bar, in a
   // at 1440 px light/dark is back in the bar and not twice in the menu
   await page.setViewportSize({ width: 1440, height: 800 });
   assert.equal(await page.evaluate(() => [...document.querySelectorAll('aside.side a')].filter((a) => a.offsetParent && a.textContent.trim() === window.FP.T('theme')).length), 0);
-  assert.ok(await page.locator('.top .iconbtn.theme').isVisible());
+  assert.ok(await page.locator('.top .umbtn').isVisible());   // 0.64: light/dark, preferences, Excel and sign-out are in the user's menu
   assert.deepEqual(errors, []);
   await ctx.close();
 });

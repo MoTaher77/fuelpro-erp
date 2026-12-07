@@ -692,19 +692,15 @@
 
   /* ================================ CUSTOMER / SUPPLIER LIST (أرصدة العملاء والموردين) ================================ */
   /** Searchable list with account numbers, debit / credit balances, totals, edit, and a printable balances list. */
-  F.partyList = (type, list, onStmt) => {
+  F.partyList = (type, list, onStmt, extra = {}) => {
     const cust = type === 'customer';
     const q = h('input', { type: 'search', placeholder: T('searchParty'), value: S['pl' + type] || '' });
     const sortSel = sel('plSort' + type, [['name', T('sortName')], ['bal', T('sortBal')], ['ref', T('sortRef')]], S['plSort' + type] || 'name');
-    const nz = h('input', { type: 'checkbox', checked: !!S['plNz' + type] });
     /* G-20: filter by kind and the balances per kind (customers that have a kind on their card) */
     const kinds = cust ? [...new Set(list.map((p) => p.kind).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar')) : [];
     const kindSel = kinds.length ? sel('plKind', [['', T('all')], ...kinds.map((k) => [k, k])], S.plKind || '') : null;
-    const box = h('div');
-    const owed = (p) => cust ? p.balance : p.balance;   // customers: + owes us; suppliers: + we owe
-    const filtered = () => { const t = q.value.trim(); let r = list.filter(p => (!t || p.name.includes(t) || (p.ref || '').startsWith(t) || (p.phone || '').includes(t)) && (!nz.checked || p.balance) && (!kindSel || !kindSel.value || p.kind === kindSel.value));
-      const k = sortSel.value; r = r.slice().sort((a, b) => k === 'bal' ? owed(b) - owed(a) : k === 'ref' ? String(a.ref || '').localeCompare(String(b.ref || '')) : a.name.localeCompare(b.name, 'ar')); return r; };
-    const tbl = (rows, forPrint) => { const td = rows.reduce((s, p) => s + Math.max(cust ? p.balance : -p.balance, 0), 0), tc = rows.reduce((s, p) => s + Math.max(cust ? -p.balance : p.balance, 0), 0);
+    const filtered = () => rowsNow();   // what is on screen is what is printed
+    const printTbl = (rows, forPrint) => { const td = rows.reduce((s, p) => s + Math.max(cust ? p.balance : -p.balance, 0), 0), tc = rows.reduce((s, p) => s + Math.max(cust ? -p.balance : p.balance, 0), 0);
       return h('div', { class: forPrint ? 'tw-print' : 'tw' }, h('table', { class: 'stmt' },
         h('thead', null, h('tr', null, ['#', T('acctNo'), T('name'), T('phone'), T('creditLimit'), T('balDr'), T('balCr'), forPrint ? null : ''].filter(x => x !== null).map((x, i) => h('th', { class: i >= 4 && i <= 6 ? 'num' : '', 'data-card': i === 0 ? 'skip' : i === 2 ? 'title' : null }, x)))),   /* phone cards: the name heads the card, the counter is not a line */
         h('tbody', null, rows.map((p, i) => { const dr = cust ? p.balance : -p.balance;
@@ -715,11 +711,8 @@
     };
     const byKind = (rows) => { if (!kinds.length) return null; const m = new Map(); for (const p of rows) { const k = p.kind || T('custNoKind'); m.set(k, (m.get(k) || 0) + p.balance); }
       return h('p', { class: 'hint' }, T('custByKind'), ': ', [...m].flatMap(([k, v], i) => [i ? ' · ' : '', k, ' ', h('b', null, nf(v))])); };
-    const draw = () => { S['pl' + type] = q.value; S['plSort' + type] = sortSel.value; S['plNz' + type] = nz.checked; if (kindSel) S.plKind = kindSel.value; const r = filtered(); box.replaceChildren(byKind(r) || '', tbl(r, false)); };
-    q.addEventListener('input', draw); sortSel.onchange = draw; nz.onchange = draw; if (kindSel) kindSel.onchange = draw;
     const doPrint = async () => { if (!S.brand) await loadBrand(); const title = T(cust ? 'custBalances' : 'suppBalances');
-      printDoc(`${title} ${todayIso()}`, h('div', { class: 'a4' }, letterhead(title, T('asOf') + ' ' + todayIso().replace(/-/g, '/')), byKind(filtered()) || '', tbl(filtered(), true), h('div', { class: 'signs' }, h('div', null, T('accountantSig')), h('div', null, T('managerSig')), h('div')), printFooter())); };
-    draw();
+      printDoc(`${title} ${todayIso()}`, h('div', { class: 'a4' }, letterhead(title, T('asOf') + ' ' + todayIso().replace(/-/g, '/')), byKind(filtered()) || '', printTbl(filtered(), true), h('div', { class: 'signs' }, h('div', null, T('accountantSig')), h('div', null, T('managerSig')), h('div')), printFooter())); };
     /* G-08 «طباعة أكثر من حساب»: the statements of every party shown (search, kind and «only with a balance» apply), one per page */
     const batchPrint = () => {
       const rows = filtered(); if (!rows.length) return toast(T('noData'));
@@ -731,10 +724,56 @@
         h('p', { class: 'hint' }, T('batchStmtHelp', { n: Math.min(rows.length, 300) })), h('div', { class: 'grid' }, field(T('from'), f), field(T('to'), t)),
         h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, '⎙ ', T('printPdf')))));
     };
-    return sec(T(cust ? 'cust' : 'supp'), h('div', { class: 'row' }, field(T('search'), q), field(T('sortBy'), sortSel), kindSel ? field(T('custKind'), kindSel) : null, h('label', { class: 'chk' }, nz, ' ', T('onlyNonZero')),
-      h('button', { class: 'btn gold-btn', onclick: doPrint }, '⎙ ', T(cust ? 'custBalances' : 'suppBalances')), h('button', { class: 'btn ghost', type: 'button', onclick: batchPrint }, '⎙ ', T('batchStmt'))), box);
+    /* 0.64: the screen — toolbar (search, filter, sort, actions, then the primary action), one summary line, one table that fills the rest */
+    const age = new Map(), canAge = cd('report.read');
+    const lateOf = (r) => r ? r.d30 + r.d60 + r.d90 + r.over90 : 0;
+    const isLate = (p) => lateOf(age.get(p.id)) > 0, isOver = (p) => cust && p.credit_limit > 0 && p.balance > p.credit_limit;
+    let flt = S['plFlt' + type] || 'all';
+    const pass = (p, f) => f === 'bal' ? !!p.balance : f === 'late' ? isLate(p) : f === 'over' ? isOver(p) : f === 'nophone' ? !p.phone : true;
+    const base = () => { const t = q.value.trim(); return list.filter(p => (!t || p.name.includes(t) || (p.ref || '').startsWith(t) || (p.phone || '').includes(t)) && (!kindSel || !kindSel.value || p.kind === kindSel.value)); };
+    const rowsNow = () => { const k = sortSel.value; return base().filter(p => pass(p, flt)).sort((a, b) => k === 'bal' ? b.balance - a.balance : k === 'ref' ? String(a.ref || '').localeCompare(String(b.ref || '')) : a.name.localeCompare(b.name, 'ar')); };
+    const segOpts = () => { const b = base(); return [['all', T('u.fAll'), b.length], ['bal', T('u.fBal'), b.filter(p => p.balance).length], ...(canAge ? [['late', T('u.fLate'), b.filter(isLate).length]] : []), ...(cust ? [['over', T('u.fOver'), b.filter(isOver).length]] : []), ['nophone', T('u.fNoPhone'), b.filter(p => !p.phone).length]]; };
+    const canEdit = cd(cust ? 'customer.edit' : 'supplier.manage');
+    const sum = h('div', { class: 'sumline', 'aria-live': 'polite' }), tw = h('div', { class: 'tw fill' });
+    let seg = F.seg(segOpts(), flt, (v) => { flt = v; draw(); }, T(cust ? 'cust' : 'supp'));
+    const scr = (rows) => {
+      const hasAge = canAge && age.size > 0, now = todayIso();
+      const heads = [[T(cust ? 'u.colParty' : 'u.colSupp'), 'nm', 'title'], [T('u.colBal'), 'num'], ...(hasAge ? [[T('u.colLate'), 'num'], [T('u.colOldest'), 'num']] : []), ...(cust ? [[T('u.colLimit'), 'num']] : []), [T('u.colPhone'), ''], ['', 'acts']];
+      const body = rows.map(p => { const r = age.get(p.id), late = lateOf(r), used = cust && p.credit_limit > 0 ? Math.round(p.balance * 100 / p.credit_limit) : null;
+        const oldest = r && r.oldest_due && r.oldest_due < now && late > 0 ? Math.round((Date.parse(now) - Date.parse(r.oldest_due)) / 86400000) : null;
+        const cls = used == null ? '' : used > 100 ? 'bad' : used >= 80 ? 'warn' : '';
+        return h('tr', { class: isOver(p) ? 'over' : '' },
+          h('td', { class: 'nm', title: p.name }, h('b', null, p.name), p.ref ? h('span', { class: 'sub' }, T('u.acctOf', { r: p.ref })) : null),
+          h('td', { class: 'num' + (p.balance < 0 ? ' cr' : '') }, h('b', null, p.balance ? (p.balance < 0 ? '-' : '') + nf(Math.abs(p.balance)) : '—')),
+          ...(hasAge ? [h('td', { class: 'num' + (late ? ' bad' : '') }, late ? nf(late) : '—'), h('td', { class: 'num' }, oldest != null ? T('u.nDays', { n: oldest }) : '—')] : []),
+          ...(cust ? [h('td', { class: 'num' }, used == null ? '—' : h('span', { class: 'lim ' + cls, style: `--w:${Math.min(100, Math.max(0, used))}%` }, h('s', { 'aria-hidden': 'true' }), h('b', null, used + '%')))] : []),
+          h('td', { class: 'ltr-num' }, p.phone || (canEdit ? h('button', { class: 'linkbtn', type: 'button', onclick: () => editParty(type, p) }, T('u.addNumber')) : '—')),
+          h('td', { class: 'acts' }, h('button', { class: 'btn ghost sm', type: 'button', onclick: () => onStmt(p.id) }, T('stmt')), ' ', F.rowMenu([canEdit ? [T('edit'), () => editParty(type, p)] : null], T('more')))); });
+      const net = rows.reduce((s2, p) => s2 + p.balance, 0), lt = rows.reduce((s2, p) => s2 + lateOf(age.get(p.id)), 0);
+      const cols = heads.length;
+      return h('table', { class: 'stmt' }, h('thead', null, h('tr', null, heads.map(([x, c, card]) => h('th', { class: c === 'nm' ? '' : c, 'data-card': card || null }, x)))),
+        h('tbody', null, rows.length ? body : h('tr', { class: 'empty-row' }, h('td', { colspan: cols, class: 'muted' }, T('u.noMatch')))),
+        h('tfoot', null, h('tr', null, h('td', null, T('total'), ' (', rows.length, ')'), h('td', { class: 'num' }, nf(net)), ...(hasAge ? [h('td', { class: 'num' }, lt ? nf(lt) : '—'), h('td')] : []), ...(cust ? [h('td')] : []), h('td'), h('td'))));
+    };
+    function draw() {
+      S['pl' + type] = q.value; S['plSort' + type] = sortSel.value; S['plFlt' + type] = flt; if (kindSel) S.plKind = kindSel.value;
+      const so = segOpts(); if (!so.some(o => o[0] === flt)) flt = 'all'; const nseg = F.seg(so, flt, (v) => { flt = v; draw(); }, T(cust ? 'cust' : 'supp')); seg.replaceWith(nseg); seg = nseg;
+      const rows = rowsNow(), all = base();
+      const td = all.reduce((s2, p) => s2 + Math.max(p.balance, 0), 0), tc = all.reduce((s2, p) => s2 + Math.max(-p.balance, 0), 0), lt = all.reduce((s2, p) => s2 + lateOf(age.get(p.id)), 0);
+      sum.replaceChildren(h('span', null, T(cust ? 'u.sumDr' : 'u.sumCr'), ' ', h('b', null, nf(td))), tc ? h('span', null, T(cust ? 'u.sumCr' : 'u.sumDr'), ' ', h('b', null, nf(tc))) : null, lt ? h('span', { class: 'bad' }, T('u.sumLate'), ' ', h('b', null, nf(lt))) : null, byKind(all));
+      tw.replaceChildren(scr(rows)); F.fitTables && F.fitTables(tw);
+    }
+    q.addEventListener('input', draw); sortSel.onchange = draw; if (kindSel) kindSel.onchange = draw;
+    if (canAge) api('GET', sp('/ageing?type=' + type)).then((a) => { for (const r of a.rows) age.set(r.id, r); draw(); }, () => {});
+    if (extra.main) F.listFrame(extra.main);
+    sortSel.setAttribute('aria-label', T('sortBy')); if (kindSel) kindSel.setAttribute('aria-label', T('custKind'));
+    const tb = h('div', { class: 'tb' }, h('div', { class: 'grow' }, q), seg, sortSel, kindSel,
+      F.rowMenu([[T(cust ? 'custBalances' : 'suppBalances'), doPrint], [T('batchStmt'), batchPrint]], T('printMenu')) , F.xlsBtn(), ...(extra.secondary || []).map(([l, fn]) => h('button', { class: 'btn ghost', type: 'button', onclick: fn }, l)),
+      extra.primary ? h('button', { class: 'btn push', type: 'button', onclick: extra.primary[1] }, '+ ', extra.primary[0]) : null);
+    draw();
+    return h('div', { class: 'party-fr' }, tb, sum, tw);
   };
-  function editParty(type, p) {
+    function editParty(type, p) {
     const cust = type === 'customer';
     const n = h('input', { value: p.name }), ph = h('input', { value: p.phone || '', dir: 'ltr' }), cl = h('input', { inputmode: 'decimal', value: p.credit_limit ? String(p.credit_limit / 10 ** dec()) : '' }), tm = h('input', { inputmode: 'numeric', value: String(p.terms_days ?? 30) });
     /* G-20: the customer card of the old system (kind offers the kinds already used) */
