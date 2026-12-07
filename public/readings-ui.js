@@ -45,20 +45,25 @@
     const byMachine = new Map(); for (const p of pumps) { if (!byMachine.has(p.machine_no)) byMachine.set(p.machine_no, []); byMachine.get(p.machine_no).push(p); }
     const dl = 'dlMach' + Math.random().toString(36).slice(2);
     const date = h('input', { id: 'rdDate', type: 'date', value: todayIso(), max: todayIso() }), ref = h('input', { id: 'rdRef' }), note = h('input', { id: 'rdNote' });
-    const body = h('tbody'), totalV = h('b', null, money(0)), byFuel = h('span', { class: 'hint' });
+    const body = h('tbody'), totalV = h('b', { class: 'num' }, money(0)), byFuel = h('span', { class: 'hint' });
+    const sbCount = h('b', null), sbMsg = h('span', { class: 'sb-msg', role: 'status' }), sub = h('button', { class: 'btn', type: 'submit' }, T('save'));
     let cid = crypto.randomUUID();
+    /* the save bar: how many pumps have a reading, the total, the first mistake — and, while the button is off, why */
     const recalc = () => {
-      let v = 0; const fuels = new Map();
-      for (const tr of body.children) if (tr.q > 0) { v += tr.v; const k = tr.pump.fuel_name; fuels.set(k, (fuels.get(k) || 0) + tr.q); }
+      let v = 0, n = 0, bad = null; const fuels = new Map();
+      for (const tr of body.children) { if (tr.q > 0) { n++; v += tr.v; const k = tr.pump.fuel_name; fuels.set(k, (fuels.get(k) || 0) + tr.q); } const fe = tr.querySelector('.fe'); if (!bad && fe && fe.textContent) bad = (tr.pump ? machineName(tr.pump) + ': ' : '') + fe.textContent; }
       totalV.textContent = money(v); byFuel.textContent = [...fuels].map(([k, q]) => `${k}: ${lt(q)} ${uLbl()}`).join(' · ');
+      sbCount.textContent = T('u.entered', { a: n, b: body.children.length });
+      sbMsg.textContent = bad || (n ? '' : T('rdTypeCurrent')); sbMsg.classList.toggle('bad', !!bad); sub.disabled = !n || !!bad;
     };
-    const addRow = () => {
+    const addRow = (p0) => {
       const mIn = h('input', { class: 'm', inputmode: 'numeric', list: dl, autocomplete: 'off', 'aria-label': T('rdMachineNo') });
       const cnt = h('select', { class: 'cn', 'aria-label': T('rdCounter') }), cur = h('input', { class: 'cu', inputmode: 'decimal', autocomplete: 'off', 'aria-label': T('rdCurrent') });
       const name = td(''), prev = td('', 'num'), diff = td('', 'num'), price = td('', 'num'), val = td('', 'num'), err = h('div', { class: 'fe', role: 'alert' });
       const tr = h('tr', null, td(mIn), name, td(cnt), prev, h('td', null, cur, err), diff, price, val,
         td(h('button', { class: 'btn danger sm', type: 'button', 'aria-label': T('delete'), onclick: () => { if (body.children.length > 1) { tr.remove(); recalc(); } else { mIn.value = ''; pickMachine(); } } }, '✕')));
       tr.pump = null; tr.q = 0; tr.v = 0;
+      [T('rdMachineNo'), T('rdMachineName'), T('rdCounter'), T('rdPrev'), T('rdCurrent'), T('rdDiff'), T('rdUnitPrice'), T('rdValue'), ''].forEach((l, i) => { tr.cells[i].dataset.l = l; });   // the phone shows each pump as a card (layout.css)
       const used = () => new Set([...body.children].filter((x) => x !== tr && x.pump).map((x) => x.pump.id));
       const calc = () => {
         err.textContent = ''; cur.removeAttribute('aria-invalid'); tr.q = 0; tr.v = 0; diff.textContent = ''; val.textContent = '';
@@ -84,28 +89,32 @@
       };
       mIn.addEventListener('change', pickMachine); mIn.addEventListener('input', () => { if (byMachine.has(parseInt(mIn.value, 10))) pickMachine(); });
       cnt.onchange = pickCounter; cur.oninput = calc;
-      body.append(tr); return tr;
+      body.append(tr);
+      if (p0) { mIn.value = String(p0.machine_no); pickMachine(); cnt.value = String(p0.id); pickCounter(); }
+      return tr;
     };
-    enterMoves(body, addRow);
-    addRow();
-    const clear = () => { body.replaceChildren(); addRow(); ref.value = ''; note.value = ''; cid = crypto.randomUUID(); recalc(); };
+    /* 0.64: one row per pump, the previous reading already there; only the current reading is typed */
+    const fill = () => { const mine = pumps.filter((p) => p.machine_no); if (mine.length) mine.forEach((p) => addRow(p)); else addRow(); recalc(); };
+    enterMoves(body, () => addRow());
+    fill();
+    const clear = () => { body.replaceChildren(); fill(); ref.value = ''; note.value = ''; cid = crypto.randomUUID(); recalc(); body.querySelector('.cu')?.focus(); };
     const save = guard(async () => {
-      const rows = [...body.children].filter((tr) => tr.pump || tr.querySelector('.cu').value.trim());
+      const rows = [...body.children].filter((tr) => tr.querySelector('.cu').value.trim());
       for (const tr of rows) { if (!tr.pump) throw new Error(T('rdPickMachine')); if (!(tr.q > 0)) throw new Error(tr.querySelector('.fe').textContent || T('rdTypeCurrent')); }
       if (!rows.length) throw new Error(T('rdTypeCurrent'));
       const r = await withDetail(() => api('POST', sp('/readings'), { client_id: cid, date: date.value, ref: ref.value || undefined, note: note.value || undefined,
         lines: rows.map((tr) => ({ pump_id: tr.pump.id, curr_ml: tr.pump.prev_ml + tr.q, expected_prev_ml: tr.pump.prev_ml })) }));
       toast(T('rdSaved', { n: r.no })); S.rdTab = 'entry'; await F.render(); readingsModal(r);
     });
-    box.append(h('form', { class: 'card', autocomplete: 'off', onsubmit: (e) => { e.preventDefault(); save(e); } }, h('h2', null, T('rdTitle')), h('p', { class: 'hint' }, T('rdHelp')),
-      h('div', { class: 'grid' }, field(T('rdAutoNo'), h('input', { readonly: true, value: T('rdNew'), tabindex: '-1' })), field(T('date'), date), field(T('refNo'), ref), field(T('memo'), note)),
-      h('h3', null, T('rdData')),
+    box.append(h('form', { class: 'card entry', autocomplete: 'off', onsubmit: (e) => { e.preventDefault(); save(e); } },
+      h('div', { class: 'tb fields' }, field(T('rdAutoNo'), h('input', { readonly: true, value: T('rdNew'), tabindex: '-1', size: 6 })), field(T('date'), date), field(T('refNo'), ref), field(T('memo'), note), h('p', { class: 'hint tbhint' }, T('rdHelp'))),
       h('div', { class: 'tw lines' }, h('table', null, h('thead', null, h('tr', null, th(T('rdMachineNo')), th(T('rdMachineName')), th(T('rdCounter')), th(T('rdPrev'), 1), th(T('rdCurrent')), th(T('rdDiff'), 1), th(T('rdUnitPrice'), 1), th(T('rdValue'), 1), th(''))), body)),
       h('datalist', { id: dl }, [...byMachine].map(([no, ps]) => h('option', { value: String(no) }, `${no} — ${machineName(ps[0])} (${ps[0].fuel_name})`))),
-      h('div', { class: 'row between' }, h('div', null, T('rdTotalValue'), ': ', totalV, ' ', byFuel), h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { addRow().querySelector('.m').focus(); } }, T('addLine'))),
-      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save')), h('button', { class: 'btn ghost', type: 'button', onclick: clear }, T('rdNewDoc')))));
-    body.querySelector('.m').focus();
+      h('div', { class: 'savebar' }, h('div', { class: 'sb-sum' }, sbCount, ' · ', T('rdTotalValue'), ': ', totalV, ' ', byFuel), sbMsg,
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => { addRow().querySelector('.m').focus(); } }, T('addLine')), h('button', { class: 'btn ghost', type: 'button', onclick: clear }, T('rdNewDoc')), sub)));
+    recalc(); (body.querySelector('.cu') || body.querySelector('.m')).focus();
   }
+
 
   const rdStatus = (s) => h('span', { class: 'pill ' + (s === 'cancelled' ? 'bad-pill' : s === 'posted' ? 'cash' : 'credit') }, T('rdSt.' + s));
   async function readingsList(box) {

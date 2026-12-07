@@ -24,6 +24,7 @@
     }
   };
 
+  F.alertLine = line;
   async function load() {
     if (!S.user || !S.sid || !cd('report.read')) return null;
     try { last = await api('GET', sp('/alerts')); } catch { return last; }
