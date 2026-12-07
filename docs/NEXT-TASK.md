@@ -1,10 +1,11 @@
 # NEXT-TASK — where to resume
 
-## 2026-12-07 — 0.62.0 server audit, second batch — on branch `ccr-1cc9b0ca-13djxj`, ONE PR for all four fixes (the owner asked for it; NOT merged until he says «ادمج»)
+## 2026-12-07 — 0.62.0 server audit, second batch — merged by the owner as PR #69 (09:40 UTC); the steps below are his to do, none was confirmed done when this was written
+- 0.62.1 (a separate small PR): KI-47 fixed — `within()` in `src/waweb.js` cancels its timer, `npm test` takes ~26 s instead of ~135 s. After merging, only the usual `sudo fuelpro-update` (no migration, no screen change).
 - After merge: `sudo fuelpro-update` — **migration v30** (one new table, additive; the old code still opens the database) and service-worker cache v88 (the screens pick up the one-key-per-save change on their next load). If it prints «!! Caddy's config is older than this code», run once `sudo fuelpro-domain <the same domain>` (re-renders the Caddyfile, keeps the certificate and the redirects; docs/VPS.md §3). On the laptop: ship as usual (KI-02).
 - Owner, on the laptop, once: `node scripts/bench-sync.js --dir <the folder that holds data\>`. If «FULL costs» is a few ms keep the default; if it is tens of ms and the station feels slow, set `DB_SYNC=normal` knowing a power cut may take back the last saved documents. Real data was never touched by any of this.
 - Owner decisions left open: **KI-43** (a cashier sees stock cost and stock moves through the «الخزانات» screen), **KI-45** (freeze messaging; the QR route's fate before the product is sold), supervisor / viewer salaries (ADR-57).
-- Next from the audit if wanted: KI-44 (an owner-only status route: outbox backlog, last backup age, slow-request count), KI-46 (count void rows without a reason in `scripts/check-books.js`), KI-47 (clear the 120 s timer in `within()` of `src/waweb.js`: `npm test` is ~135 s because of it, ~14 s without; a few lines + a test that the process exits — it is in the WhatsApp area, so only if the owner agrees).
+- Next from the audit if wanted: KI-44 (an owner-only status route: outbox backlog, last backup age, slow-request count), KI-46 (count void rows without a reason in `scripts/check-books.js`)).
 
 ## 2026-12-06 — 0.61.2 server audit: sign-in flood + who reads salaries and suppliers — on branch `ccr-1cc9b0ca-13djxj`, NO PR yet (the owner has not asked)
 - After merge: `sudo fuelpro-update` (no migration, no front-end change). Nothing else to do.
