@@ -105,7 +105,13 @@ const linked = (db, orgId) => available() && (st(db, orgId).status === 'open' ||
 /* Baileys wants a pino-like logger; nothing of it is kept (it would log message contents) */
 const SILENT = { level: 'silent', trace() {}, debug() {}, info() {}, warn() {}, error() {}, fatal() {}, child() { return SILENT; } };
 const later = (ms) => new Promise(r => setTimeout(r, ms));
-const within = (p, ms) => Promise.race([p, later(ms).then(() => { throw new Error('timeout'); })]);
+/** p's own answer, or Error('timeout') after ms — and the timer is cancelled the moment p settles. It used to be left running: every
+    send kept a live 120 s timer, Node could not end for two minutes after the last one, and `npm test` waited for it (0.62.1, KI-47). */
+function within(p, ms) {
+  let t;
+  const late = new Promise((_, no) => { t = setTimeout(() => no(new Error('timeout')), ms); });
+  return Promise.race([p, late]).finally(() => clearTimeout(t));
+}
 
 /** start (or restart) the linked device of one organisation; a new link shows a QR in status() */
 async function start(db, orgId) {
@@ -252,4 +258,4 @@ const sendDoc = (db, orgId, daily, to, buf, fileName, caption) => send(db, orgId
 /* the tests: forget what is in memory, as a restart would */
 const _forgetMemory = (db, orgId) => { st(db, orgId).sent = null; };
 
-module.exports = { sentMessage, _forgetMemory, init, available, reason, start, logout, status, resume, stopAll, linked, sendText, sendDoc, sentToday, capToday, setHandlers, _setLib };
+module.exports = { sentMessage, _forgetMemory, init, available, reason, start, logout, status, resume, stopAll, linked, sendText, sendDoc, sentToday, capToday, setHandlers, _setLib, _within: within };

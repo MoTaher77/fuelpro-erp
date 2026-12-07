@@ -297,3 +297,39 @@ test('0.61.1: «في انتظار هذه الرسالة» — a phone asking for
   ok(await s.c.post('/api/wa/web/logout')); assert.equal(fs.existsSync(f), false);
   assert.equal(WEB.sentMessage(db, s.orgId, id), undefined);
 });
+
+/* ---------- 0.62.1 (KI-47): a timeout nobody needs any more is cancelled ----------
+   within(p, ms) used to race p against a setTimeout it never cleared: every send left a live 120 s timer, so this file ran its tests in
+   about a second and then kept `npm test` waiting for 121 s. process.getActiveResourcesInfo() lists what keeps the event loop alive (an
+   unref'd timer does not count), so «no more timers than before» is exactly «Node can end now». */
+const timers = () => process.getActiveResourcesInfo().filter((x) => x === 'Timeout').length;
+const noneLeft = (before, why) => assert.ok(timers() <= before, `${why}: ${timers()} timers now, ${before} before`);
+
+test('within(): the answer of p wins and its timer is cancelled — after a result, after an error and for a value that is no promise', async () => {
+  const before = timers();
+  assert.equal(await WEB._within(Promise.resolve('sent'), 120_000), 'sent');
+  await assert.rejects(WEB._within(Promise.reject(new Error('socket closed')), 120_000), /socket closed/);
+  assert.equal(await WEB._within('plain value', 120_000), 'plain value');
+  noneLeft(before, 'a pending timer per call is what kept Node alive for two minutes');
+});
+
+test('within(): a call that never answers still ends with Error(«timeout»); its late failure is no unhandled rejection and no timer stays', async () => {
+  const before = timers(), unhandled = [], on = (e) => unhandled.push(e);
+  process.on('unhandledRejection', on);
+  try {
+    const hung = new Promise((_, no) => setTimeout(() => no(new Error('failed after the verdict')), 60));
+    await assert.rejects(WEB._within(hung, 15), (e) => e instanceof Error && e.message === 'timeout');
+    await new Promise((r) => setTimeout(r, 120));   // the late failure arrives after the verdict
+    assert.deepEqual(unhandled, [], 'the race had already taken the late failure of p');
+  } finally { process.off('unhandledRejection', on); }
+  noneLeft(before, 'after the timeout');
+});
+
+test('a send through the linked phone leaves no timer behind (the «is it on WhatsApp?» check and the 120 s send each kept one)', async () => {
+  const s = await org();
+  ok(await s.c.post('/api/wa/web/start')); await link();
+  const before = timers();
+  const r = await WEB.sendText(db, s.orgId, 100, '771234567', 'FuelPro ✓');
+  assert.equal(r.ok, true, JSON.stringify(r));
+  noneLeft(before, 'Node can end as soon as the send is answered');
+});

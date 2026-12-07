@@ -3,9 +3,9 @@
 ## Commands (VERIFIED 2026-11-24)
 | Command | What | Result |
 |---|---|---|
-| `npm test` | `node --test test/*.test.js` — real HTTP server on a random port, in-memory SQLite per test | **236 pass, 1 skipped (PostgreSQL, needs `FUELPRO_TEST_PG`), 0 fail** (2026-12-07). ~135 s in CI and in the cloud container: about 14 s of tests, then `test/waweb.test.js` keeps the process open for 121 s after its ten tests (KI-47, an uncleared 120 s timer in `src/waweb.js`; the same on `c031e4c`) |
+| `npm test` | `node --test test/*.test.js` — real HTTP server on a random port, in-memory SQLite per test | **239 pass, 1 skipped (PostgreSQL, needs `FUELPRO_TEST_PG`), 0 fail** (2026-12-07), ~26 s in the cloud container. Until 0.62.1 it took ~135 s: `test/waweb.test.js` kept the process open for 121 s after its tests because `within()` in `src/waweb.js` never cancelled its 120 s timer (KI-47, fixed; three tests in that file count the live timers with `process.getActiveResourcesInfo()`) |
 | `npm run test:e2e` | `test-e2e/*.test.js` — Playwright + Chromium on a freshly seeded **demo** DB (120 days) | **21 pass + 1 skipped** (the design-system gallery baseline: another Chromium build), ~60 s |
-| `npm run test:artifact` | the whole suite on sql.js (the Artifact page engine), file backups excluded | **227 pass, 5 skipped** (2026-12-07; the skips are what sql.js cannot do: file backups, the PostgreSQL case, the page engine's missing `synchronous` setting) |
+| `npm run test:artifact` | the whole suite on sql.js (the Artifact page engine), file backups excluded | **230 pass, 5 skipped**, ~45 s (2026-12-07; the skips are what sql.js cannot do: file backups, the PostgreSQL case, the page engine's missing `synchronous` setting) |
 | `npm run lint` | eslint (errors fail CI) | 0 errors |
 | `npm run typecheck` | `tsc` on files that start with `// @ts-check` (money, validate, errors, bench/stress scripts) | 0 errors |
 | `npm audit --omit=dev --audit-level=high` | runtime dependencies | 0 vulnerabilities |
