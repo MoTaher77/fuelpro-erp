@@ -283,7 +283,7 @@ window.FPFMT = (function () {
   const guard = (fn) => { let busy = false; return async (...a) => {
     const ev = a[0], hold = !!ev && (ev.type === 'submit' || ev.type === 'click');
     if (hold && busy) { if (ev.preventDefault) ev.preventDefault(); return; }
-    const btns = hold ? (ev.type === 'submit' && ev.target && ev.target.querySelectorAll ? [...ev.target.querySelectorAll('button[type=submit], button:not([type])'), ...(ev.target.id ? document.querySelectorAll(`button[form="${ev.target.id}"]`) : [])] : ev.currentTarget && ev.currentTarget.tagName === 'BUTTON' ? [ev.currentTarget] : []).filter(b => !b.disabled) : [];
+    const btns = hold ? (ev.type === 'submit' && ev.target && ev.target.querySelectorAll ? [...ev.target.querySelectorAll('button[type=submit], button:not([type])')] : ev.currentTarget && ev.currentTarget.tagName === 'BUTTON' ? [ev.currentTarget] : []).filter(b => !b.disabled) : [];
     if (hold) { busy = true; btns.forEach(b => { b.disabled = true; b.setAttribute('aria-busy', 'true'); }); }
     let ok = false; const place = hold ? placeOf(ev) : null;   // read now: the event's currentTarget is gone after the first await
     try { if (place) clearFormError(place); await fn(...a); ok = true; }
@@ -504,7 +504,6 @@ window.FPFMT = (function () {
   }
   const signOut = guard(async () => { await api('POST', '/api/auth/logout'); S.user = null; authScreen(); });
   async function render() {
-    if (window.FP.closePanel) window.FP.closePanel(true);   // a side panel never outlives its screen
     applyPrefs(); const main = h('main', { id: 'main', tabindex: '-1' });   // -1: the skip link can put the focus here
     const fieldWas = ((a) => a && a.id && a.closest && a.closest('#main') && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) ? a.id : null)(document.activeElement);   // a save from a field: back to it
     const sideTop = document.querySelector('.side')?.scrollTop || 0;      // keep the menu where it was when a screen is opened
@@ -530,31 +529,20 @@ window.FPFMT = (function () {
       const bytes = X.build({ sheets, title: T(S.tab) });
       const a2 = h('a', { href: URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), download: `${T(S.tab)} ${todayIso()}.xlsx` });
       document.body.append(a2); a2.click(); setTimeout(() => { URL.revokeObjectURL(a2.href); a2.remove(); }, 1000); };
-    window.FP.exportScreen = exportScreen;
-    /* 0.64: one 52 px line — title, the hub's screens as tabs beside it, then search, alerts and the user's menu. The page's name appears once. */
-    const subnav = here && here[2].length > 1 ? h('nav', { class: 'subnav', id: 'subnav', 'aria-label': T(here[3]) }, here[2].map(k => h('a', { href: '#' + k, 'aria-current': S.tab === k ? 'page' : null }, T(k)))) : null;
-    const uMenu = h('div', { class: 'umenu', id: 'umenu', role: 'menu', hidden: true },
-      h('button', { type: 'button', role: 'menuitem', onclick: () => { closeU(); prefsDialog(); } }, T('prefs')),
-      h('button', { type: 'button', role: 'menuitem', onclick: () => { closeU(); accountDialog(); } }, S.user.name),
-      h('button', { type: 'button', role: 'menuitem', onclick: () => { toggleTheme(); } }, T('theme')),
-      h('button', { type: 'button', role: 'menuitem', title: T('xlsxHelp'), onclick: () => { closeU(); exportScreen(); } }, 'Excel'),
-      h('button', { type: 'button', role: 'menuitem', class: 'danger', onclick: () => { closeU(); signOut(); } }, T('signOut')));
-    const uBtn = h('button', { class: 'btn ghost sm umbtn', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-controls': 'umenu', title: S.user.name, onclick: (e) => { e.stopPropagation(); if (uMenu.hidden) openU(); else closeU(); } },
-      h('span', { class: 'uav', 'aria-hidden': 'true' }, [...(S.user.name || '?')][0]), h('span', { class: 'un' }, S.user.name), icon('chev', 14));
-    function closeU() { uMenu.hidden = true; uBtn.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', closeU); }
-    function openU() { uMenu.hidden = false; uBtn.setAttribute('aria-expanded', 'true'); setTimeout(() => document.addEventListener('click', closeU), 0); uMenu.querySelector('button')?.focus(); }
-    uMenu.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeU(); uBtn.focus(); } });
     const top = h('div', { class: 'top' },
       h('button', { class: 'iconbtn menubtn', 'aria-label': T('menu'), onclick: openMenu }, icon('menu')),
-      h('h1', { class: 'ttl' }, T(S.tab)),
-      subnav ? h('button', { class: 'tabsbtn', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'subnav', 'aria-label': T(here[3]), onclick: (e) => { const o = top.classList.toggle('tabs-open'); e.currentTarget.setAttribute('aria-expanded', String(o)); } }, icon('chev', 16)) : null,
-      subnav,
+      h('div', { class: 'ttl' }, here ? h('nav', { class: 'crumbs', 'aria-label': T('crumbs') }, h('span', null, T(here[0])), h('span', { 'aria-hidden': 'true' }, ' / '), h('span', { 'aria-current': 'page' }, T(here[3]))) : null,
+        h('h1', null, T(S.tab), h('span', { class: 'muted small' }, ' · ', S.st ? S.st.name : ''))),
       h('div', { class: 'tools' },
-        /* the name gives way first on a narrow laptop (app.css): aria-label and title keep it for a screen reader and a pointer */
+        /* on a laptop the name gives way first, then «Ctrl K» (app.css): aria-label and title keep it for a screen reader and a pointer */
         h('button', { class: 'btn ghost sm wide jumpbtn', type: 'button', 'aria-haspopup': 'dialog', 'aria-keyshortcuts': 'Control+K', 'aria-label': T('jump'), title: T('jump'), onclick: () => quickJump() }, icon('search', 18), h('span', { class: 'jl' }, T('jump')), h('kbd', { dir: 'ltr', 'aria-hidden': 'true' }, 'Ctrl K')),
         S.stations.length > 1 && h('select', { id: 'stSel', class: 'compact', 'aria-label': T('station'), onchange: guard(async (e) => { S.sid = +e.target.value; await loadBase(); render(); }) }, S.stations.map(s => h('option', { value: s.id, selected: s.id === S.sid }, s.name))),
         cd('report.read') ? h('button', { id: 'bell', class: 'iconbtn bell', 'aria-label': T('alerts'), title: T('alerts'), onclick: () => window.FP.showAlerts && window.FP.showAlerts() }, icon('bell'), h('span', { id: 'bellN', class: 'bell-n' })) : null,
-        h('div', { class: 'uwrap' }, uBtn, uMenu)));
+        h('button', { class: 'btn ghost sm xl', title: T('xlsxHelp'), onclick: exportScreen }, '⇩ Excel'),
+        h('button', { class: 'iconbtn theme', 'aria-label': T('theme'), title: T('theme'), onclick: toggleTheme }, icon('theme')),
+        h('button', { class: 'btn ghost sm wide top-acct', onclick: prefsDialog }, T('prefs')),   // also in the menu's «account» group: a narrow laptop drops them from the bar
+        h('button', { class: 'btn ghost sm wide top-acct', onclick: accountDialog }, S.user.name),
+        h('button', { class: 'iconbtn out', 'aria-label': T('signOut'), title: T('signOut'), onclick: signOut }, icon('out'))));
     const bottom = h('nav', { class: 'bottom', 'aria-label': T('menu') }, ['dash', 'sales', 'shift'].filter(k => tabs.includes(k)).map(k => h('a', { href: '#' + k, 'aria-current': S.tab === k ? 'page' : null, title: T(k) }, icon(k, 22), D['bn.' + k] ? T('bn.' + k) : T(k))),   // short names: one line each
       h('button', { type: 'button', class: 'bn-jump', 'aria-haspopup': 'dialog', onclick: () => quickJump() }, icon('search', 22), T('bnJump')),   // 0.63: find a screen or a statement in one tap
       h('a', { href: '#', onclick: (e) => { e.preventDefault(); openMenu(); } }, icon('menu', 22), T('more')));
@@ -566,12 +554,14 @@ window.FPFMT = (function () {
     const skel = h('main', { class: 'skel', 'aria-busy': 'true' }, h('div', { class: 'sk h1' }), h('div', { class: 'row4' }, h('div', { class: 'sk' }), h('div', { class: 'sk' }), h('div', { class: 'sk' }), h('div', { class: 'sk' })), h('div', { class: 'sk big' }));
     countNow = !countedTabs.has(S.tab); countedTabs.add(S.tab);
     const view = (async () => { try { await VIEWS[S.tab](main); } catch (e) { toast(e.message); } })();   // the data loads while the page changes
+    /* the hub's screens as tabs under the title (links: each keeps its address); one screen = no bar */
+    const subnav = here && here[2].length > 1 ? h('nav', { class: 'subnav', 'aria-label': T(here[3]) }, here[2].map(k => h('a', { href: '#' + k, 'aria-current': S.tab === k ? 'page' : null }, T(k)))) : null;
     /* 0.63: the first Tab stop skips the menu (WCAG 2.4.1); it goes to the screen, not to an address (#main is no screen) */
     const skip = h('a', { class: 'skip', href: '#main', onclick: (e) => { e.preventDefault(); const mm = document.getElementById('main'); if (mm) mm.focus(); } }, T('skipMain'));
-    await viewTransition(() => { root.replaceChildren(skip, h('div', { class: 'layout' }, side, h('div', { class: 'content' }, top, skel)), scrim, bottom); side.scrollTop = sideTop; placeInk(side); syncNet(); });
+    await viewTransition(() => { root.replaceChildren(skip, h('div', { class: 'layout' }, side, h('div', { class: 'content' }, top, subnav, skel)), scrim, bottom); side.scrollTop = sideTop; placeInk(side); syncNet(); });
     await view;
     if (!skel.isConnected) return;                        // another navigation replaced this screen meanwhile
-    skel.replaceWith(main); if (window.FP.autoLayout) window.FP.autoLayout(main, S.tab); fitTables(main); animateIn(main);   // columns fitted before the first paint: no jump (CLS 0)
+    skel.replaceWith(main); fitTables(main); animateIn(main);   // columns fitted before the first paint: no jump (CLS 0)
     /* 0.63: the link or button that changed the screen is gone with the old page, so the focus fell back to the page itself and the
        next Tab started at the top of the menu. It now lands on the new screen's title (a screen reader says where it is) — only when
        nothing else holds it: an open dialog or a field keeps its focus. */
@@ -726,50 +716,43 @@ window.FPFMT = (function () {
   /* ---------- views ---------- */
   const VIEWS = {
     async dash(main) {
-      /* 0.64: no banner. Order: the figures strip, what needs a decision, the tanks, the week. Everything comes from data the server already gives. */
-      const canRep = cd('report.read'), today = todayIso();
-      const [d, cur, al, sm] = await Promise.all([api('GET', sp('/dashboard')), api('GET', sp('/shifts/current')).catch(() => ({ shift: null })),
-        canRep ? api('GET', sp('/alerts')).catch(() => null) : null, canRep ? api('GET', sp(`/summary?from=${today}&to=${today}`)).catch(() => null) : null]);
+      const [d, recent, cur] = await Promise.all([api('GET', sp('/dashboard')), api('GET', sp(`/sales?date=${todayIso()}&limit=6`)), api('GET', sp('/shifts/current')).catch(() => ({ shift: null }))]);
+      const hr = +FPFMT.dt('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: S.st.timezone }).format(new Date());
       const go = (k) => () => { location.hash = '#' + k; };
-      main.dataset.screen = 'dash';
-      const y = d.series[d.series.length - 2], yg = y ? y.gross : 0;
-      const vs = yg > 0 && d.sales.gross > 0 ? Math.round((d.sales.gross - yg) * 100 / yg) : null;
-      const late = al && al.alerts.find(a => a.kind === 'late_customers');
-      const cell = (tab, k, v, note, cls) => h('a', { class: 'cell ' + (cls || ''), href: '#' + tab }, h('span', { class: 'k' }, k), h('b', { class: 'v num' }, v), h('span', { class: 'n' }, note));
-      const margin = sm ? sm.gross_margin : null;
-      main.append(h('div', { class: 'strip', role: 'group', 'aria-label': T('dash') },
-        cell('sales', T('salesToday'), countUp(h('span'), d.sales.gross, money), [vol(d.sales.qty, 0), ' · ', T('txCount', { n: nfmt(0).format(d.sales.n) }), vs != null ? ' · ' + (vs >= 0 ? '▲ ' : '▼ ') + T('u.vsYest', { p: nfmt(0).format(Math.abs(vs)) }) : ''], vs != null && vs < 0 ? 'warn' : ''),
-        cell('box', T('u.cashSales'), money(d.sales.cash || 0), T('creditToday') + ': ' + money(d.sales.gross - (d.sales.cash || 0))),
-        cell('cust', T('recv'), money(d.receivables), late ? T('u.overdue90') + ': ' + money(late.amount) : T('expToday') + ': ' + money(d.expenses), late ? 'bad' : ''),
-        canRep ? cell('fin', T('u.margin'), margin != null ? money(margin) : T('u.noSummary'), margin != null && sm.totals.net ? T('u.ofSales', { p: nfmt(1).format(margin * 100 / sm.totals.net) }) : '') : null));
-      /* what needs a decision: the smart alerts (src/alerts.js), one line and one button each */
-      const rows = al ? al.alerts.slice(0, 5) : [];
-      const line = (a) => (window.FP.alertLine ? window.FP.alertLine(a) : '');
-      const decide = canRep ? h('section', { class: 'card pane' }, h('h2', null, T('u.decide'), al && al.alerts.length > 5 ? h('button', { class: 'linkbtn', type: 'button', onclick: () => window.FP.showAlerts && window.FP.showAlerts() }, T('u.showAll')) : null),
-        rows.length ? h('ul', { class: 'decide' }, rows.map(a => h('li', { class: 'sev-' + a.severity },
-          h('span', { class: 'dot', 'aria-hidden': 'true' }), h('div', { class: 'tx' }, h('b', null, T('al.' + a.kind), a.n > 1 ? ` (${a.n})` : ''), h('span', { class: 'muted' }, line(a))),
-          h('a', { class: 'btn ghost sm', href: '#' + a.tab }, T(a.tab))))) : h('p', { class: 'note good' }, T(al ? 'u.allClear' : 'u.loadFail'))) : null;
-      const fuelCls = (n) => /ديزل|diesel|gasoil|gazole|سولار/i.test(n || '') ? 'dsl' : /غاز|gas\b|lpg/i.test(n || '') ? 'gas' : 'pet';
-      const tanks = h('section', { class: 'card pane' }, h('h2', null, T('u.tanksT'), h('span', { class: 'muted small' }, T('u.reorder'))),
-        d.tanks.length ? h('ul', { class: 'tk' }, d.tanks.map(t => { const minPct = t.capacity_ml ? Math.min(100, t.min_ml * 100 / t.capacity_ml) : 0;
-          const cov = t.days_left != null ? Math.floor(t.days_left) : null;
-          const g = h('div', { class: 'gauge ' + fuelCls(t.fuel_name), role: 'img', 'aria-label': `${t.name} ${t.pct}%` }, h('i', { 'data-w': Math.min(100, t.pct) }), minPct ? h('u', { style: `inset-inline-start:${minPct}%`, title: T('u.reorder') }) : null);
-          return h('li', null, h('div', { class: 'tk-h' }, h('b', null, h('span', { class: 'fd ' + fuelCls(t.fuel_name), 'aria-hidden': 'true' }), t.name),
-            cov != null ? h('span', { class: 'pill ' + (cov <= 3 || t.low ? 'bad' : cov <= 7 ? 'warn' : 'ok') }, T('u.covers', { n: cov })) : null), g,
-            h('div', { class: 'tk-f muted' }, h('span', { class: 'num' }, T('u.ofCap', { a: vol(t.level_ml, 0), b: vol(t.capacity_ml, 0) })), h('span', { class: 'num' }, nfmt(0).format(t.pct) + '%'))); }))
-          : h('p', { class: 'muted' }, T('addFirst')),
-        cur.shift ? h('div', { class: 'shiftline' }, h('span', { class: 'live' }, h('i'), T('liveShift', { n: cur.shift.id })), cd('shift.open', 'shift.approve') ? h('button', { class: 'btn ghost sm', type: 'button', onclick: go('shift') }, T('shift')) : null) : null);
-      /* the week: a bar's height is its share of the best day; each day takes the focus to show date, amount and litres */
+      const big = countUp(h('div', { class: 'big' }), d.sales.gross, money);
+      main.append(h('section', { class: 'hero' },
+        h('div', { class: 'hero-grid' },
+          h('div', null, h('div', { class: 'hello' }, T(hr < 12 ? 'goodMorning' : 'goodEvening'), '، ', S.user.name), h('h2', null, S.st.name),
+            h('div', { class: 'sub' }, dtf({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(todayIso() + 'T12:00:00Z')), ' ',
+              cur.shift ? h('span', { class: 'live' }, h('i'), T('liveShift', { n: cur.shift.id })) : null)),
+          h('div', null, h('div', { class: 'hello' }, T('salesToday')), big, h('div', { class: 'sub' }, T('txCount', { n: nfmt(0).format(d.sales.n) }), ' · ', vol(d.sales.qty, 0)))),
+        h('div', { class: 'actions' }, cd('sale.create') ? h('button', { class: 'btn gold', onclick: go('sales') }, T('newSaleBtn')) : null,
+          cd('shift.open', 'shift.approve') ? h('button', { class: 'btn ghost', onclick: go('shift') }, T('shift')) : null,
+          cd('report.read') ? h('button', { class: 'btn ghost', onclick: go('fin') }, T('fin')) : null)));
+      const kpi = (ic, k, n, fmt, gold) => h('div', { class: 'kpi' + (gold ? ' g' : '') }, h('div', { class: 'ic' }, icon(ic, 24)), h('div', null, h('div', { class: 'k' }, k), countUp(h('div', { class: 'v' }), n, fmt)));
+      /* 0.63: the hero already gives today's total, count and litres; the tiles under it used to repeat the total and the litres.
+         They now split the day: what came in cash (the box) and what went on credit (the customers' accounts). */
+      const cash = d.sales.cash || 0;
+      main.append(h('div', { class: 'kpis' }, kpi('box', T('cashToday'), cash, money), kpi('acct', T('creditToday'), d.sales.gross - cash, money),
+        kpi('exp', T('expToday'), d.expenses, money, true), kpi('cust', T('recv'), d.receivables, money, true)));
+      /* 0.63: a bar's height is its share of the week's best day. Its value and its date used to share one column with it, so a tall
+         bar was squeezed into the room they left and every good day drew at the same height (5,286 as tall as 3,949). The bar now has
+         the plot area to itself and its value rides on its top. Each day takes the focus (Tab, or a tap) to show its date, amount and
+         litres, and a screen reader reads the week as a list. */
       const max = Math.max(1, ...d.series.map(x => x.gross)), series = P.lang === 'ar' ? d.series.slice().reverse() : d.series, narrow = matchMedia('(max-width:480px)').matches;
-      const bars = h('div', { class: 'bars', role: 'list', 'aria-label': T('u.week') }, series.map(x => {
+      const bars = h('div', { class: 'bars', role: 'list', 'aria-label': T('last7') }, series.map(x => {
         const tip = `${fdate(x.date)} · ${money(x.gross)} · ${vol(x.qty_ml, 0)}`;
         const col = h('div', { role: 'listitem', tabindex: '0', class: x.date === d.today ? 'today' : null, 'data-tip': tip, 'aria-label': tip },
           h('div', { class: 'plot', 'aria-hidden': 'true' }, h('b', null, x.gross ? nfmt(narrow ? 0 : 1).format(x.gross / Math.pow(10, dec()) / 1000) : ''), h('i')),
           h('span', { 'aria-hidden': 'true' }, dtf({ day: 'numeric', month: 'numeric' }).format(new Date(x.date + 'T12:00:00Z'))));
-        col.style.setProperty('--h', String(Math.max(1.5, Math.round(x.gross * 1000 / max) / 10)));
+        col.style.setProperty('--h', String(Math.max(1.5, Math.round(x.gross * 1000 / max) / 10)));   // per cent of the plot area
         return col; }));
-      const week = h('section', { class: 'card pane' }, h('h2', null, T('u.week'), h('span', { class: 'muted small' }, T('last7'))), bars);
-      main.append(h('div', { class: 'dash-grid' }, h('div', { class: 'dg-main' }, decide, week), h('div', { class: 'dg-side' }, tanks)));
+      main.append(h('div', { class: 'grid2' },
+        sec(T('tanks'), d.tanks.length ? h('div', { class: 'tanks' }, d.tanks.map(tankViz)) : h('p', { class: 'muted' }, T('addFirst'))),
+        sec(T('last7'), bars)));
+      if (recent.length) main.append(sec(T('recentSales'), h('div', { class: 'feed' }, recent.map((s, i) => { const it = h('div', { class: 'it' }, h('div', { class: 'dot ' + s.pay_type }, icon('sales', 18)),
+        h('div', { class: 'grow' }, h('b', null, s.pump_name, ' · ', s.fuel_name), h('div', { class: 'muted small' }, ftime(s.created_at), ' · ', vol(s.quantity_ml, 0), s.customer_name ? ' · ' + s.customer_name : '')),
+        s.voided_at ? h('span', { class: 'struck' }, money(s.gross)) : h('span', { class: 'amt' }, money(s.gross))); it.style.setProperty('--i', i); return it; }))));
     },
     async sales(main) {
       if (!S.pumps.length) return main.append(sec(null, h('p', { class: 'muted' }, T('addFirst'))));
@@ -832,16 +815,13 @@ window.FPFMT = (function () {
       const ck = h('input', { id: 'cKind', maxlength: 40, list: 'dlCustKind' }), cr = h('input', { id: 'cRegion', maxlength: 60 });   // G-20
       const nm = h('input', { id: 'cName' }), ph = h('input', { id: 'cPhone', inputmode: 'tel' }), cl = h('input', { id: 'cLimit', inputmode: 'decimal' }), ct = h('input', { id: 'cTerms', inputmode: 'numeric', value: '30' }), co = h('input', { id: 'cOpen', inputmode: 'decimal' }), pm = sel('pMethod', [['cash', T('mCash')], ['bank', T('mBank')]]), pc = window.FP.partyPick(S.customers, { type: 'customer', id: 'pCust' }), pa = h('input', { id: 'pAmt', inputmode: 'decimal' });
       if (S.stmt && S.customers.find(c => c.id === S.stmt) && F_STMT && await F_STMT(main, 'customer')) return;
-      /* 0.64: the entry forms open in a side panel from the toolbar; the list comes first */
-      const addForm = h('form', { class: 'card', autocomplete: 'off', onsubmit: guard(async (e) => { e.preventDefault(); await api('POST', sp('/customers'), { name: nm.value, phone: ph.value || undefined, kind: ck.value || undefined, region: cr.value || undefined, ...(cl.value.trim() ? { credit_limit: num(cl.value, (v) => parseDec(v, dec())) } : {}), terms_days: +ct.value || 0, ...(co.value.trim() ? { opening_balance: num(co.value, (v) => parseDec(v, dec())) } : {}) }); await refresh(); }) },
-        h('div', { class: 'grid' }, field(T('name'), nm), field(T('phone'), ph), cd('customer.edit') && field(T('creditLimit'), cl), field(T('termsDays'), ct), cd('customer.edit') && field(T('openingBal'), co), field(T('custKind'), ck), field(T('custRegion'), cr),
-          h('datalist', { id: 'dlCustKind' }, [...new Set(S.customers.map((c) => c.kind).filter(Boolean))].map((k) => h('option', { value: k })))));
-      const payForm = S.customers.length ? h('form', { class: 'card', autocomplete: 'off', onsubmit: guard(async (e) => { e.preventDefault(); if (!pc.value) throw new Error(T('pickCustomer')); await api('POST', sp('/payments'), { customer_id: +pc.value, amount: num(pa.value, (v) => parseDec(v, dec())), method: pm.value }); toast(T('saved')); await refresh(); }) },
-        h('div', { class: 'grid' }, field(T('customer'), pc), field(T('amount'), pa), field(T('method'), pm))) : null;
-      const openAdd = () => window.FP.panel(T('addCust'), addForm, { save: T('add') }), openPay = () => window.FP.panel(T('pay'), payForm, { save: T('save') });
-      const canAdd = cd('customer.create'), canPay = !!payForm && cd('payment.create');
-      main.append(S.customers.length && window.FP.partyList ? window.FP.partyList('customer', S.customers, (id) => { S.stmt = id; render(); }, { main, primary: canAdd ? [T('addCust'), openAdd] : null, secondary: canPay ? [[T('pay'), openPay]] : [] })
-        : sec(T('cust'), empty(T('emptyParties'), cd('customer.create') ? T('emptyPartiesHint') : null, canAdd ? h('button', { class: 'btn', type: 'button', onclick: openAdd }, T('addCust')) : null)));
+      const stm = '';   // the old inline statement is shown by F_STMT now ('' appends nothing; null used to print «null»)
+      main.append(S.customers.length && window.FP.partyList ? window.FP.partyList('customer', S.customers, (id) => { S.stmt = id; render(); }) : sec(T('cust'), empty(T('emptyParties'), cd('customer.create') ? T('emptyPartiesHint') : null)),
+        stm && sec(T('stmt') + ': ' + stm.customer.name, table([T('date'), T('desc'), T('debit'), T('creditCol'), T('balance'), ''], stm.entries.map(e => [fdate(e.date), e.kind === 'opening' ? T('openingBal') : e.kind === 'sale' ? T('saleRow', { f: e.fuel_name, q: vol(e.quantity_ml) }) : e.kind === 'journal' ? T('src.' + e.source) + (e.ref_no ? ' ' + e.ref_no : '') + (e.note ? ' — ' + e.note : '') : T('payRow') + (e.note ? ' — ' + e.note : ''), e.debit ? money(e.debit) : '', e.credit ? money(e.credit) : '',
+          e.voided ? h('span', { class: 'muted' }, T('voided')) : h('b', null, money(e.balance)), e.kind === 'payment' && !e.voided && cd('payment.void') ? voidBtn(() => `/payments/${e.id}/void`) : ''])), h('div', { class: 'row' }, h('b', null, T('totalDue'), ': ', money(stm.balance)), h('button', { class: 'btn gold-btn', onclick: (ev) => printNode(T('stmt') + ': ' + stm.customer.name, ev.target.closest('section')) }, '⎙ ', T('printPdf')), h('button', { class: 'btn ghost sm', onclick: () => { S.stmt = null; render(); } }, T('closeBtn')))),
+        h('div', { class: 'grid2' }, h('form', { class: 'card', autocomplete: 'off', onsubmit: guard(async (e) => { e.preventDefault(); await api('POST', sp('/customers'), { name: nm.value, phone: ph.value || undefined, kind: ck.value || undefined, region: cr.value || undefined, ...(cl.value.trim() ? { credit_limit: num(cl.value, (v) => parseDec(v, dec())) } : {}), terms_days: +ct.value || 0, ...(co.value.trim() ? { opening_balance: num(co.value, (v) => parseDec(v, dec())) } : {}) }); await refresh(); }) }, h('h2', null, T('addCust')), h('div', { class: 'grid' }, field(T('name'), nm), field(T('phone'), ph), cd('customer.edit') && field(T('creditLimit'), cl), field(T('termsDays'), ct), cd('customer.edit') && field(T('openingBal'), co), field(T('custKind'), ck), field(T('custRegion'), cr),
+            h('datalist', { id: 'dlCustKind' }, [...new Set(S.customers.map((c) => c.kind).filter(Boolean))].map((k) => h('option', { value: k })))), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('add')))),
+          S.customers.length ? h('form', { class: 'card', autocomplete: 'off', onsubmit: guard(async (e) => { e.preventDefault(); if (!pc.value) throw new Error(T('pickCustomer')); await api('POST', sp('/payments'), { customer_id: +pc.value, amount: num(pa.value, (v) => parseDec(v, dec())), method: pm.value }); toast(T('saved')); await refresh(); }) }, h('h2', null, T('pay')), h('div', { class: 'grid' }, field(T('customer'), pc), field(T('amount'), pa), field(T('method'), pm)), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, T('save')))) : null));
     },
     async rep(main) {
       const t = todayIso(), from = h('input', { id: 'rFrom', type: 'date', value: S.repFrom || t.slice(0, 8) + '01' }), to = h('input', { id: 'rTo', type: 'date', value: S.repTo || t }), out = h('div', { class: 'stack' });
@@ -1099,7 +1079,7 @@ window.FPFMT = (function () {
       }
     }).observe(document.body, { childList: true });
     /* unsaved entries: typed by the person into a form of the screen (not search boxes), forgotten once the form is sent */
-    document.addEventListener('input', (e) => { const i = e.target; if (!e.isTrusted || !i || !i.closest) return; const f = i.closest('#main form, .panel form'); if (f && i.type !== 'search') KB.dirty = f; }, true);
+    document.addEventListener('input', (e) => { const i = e.target; if (!e.isTrusted || !i || !i.closest) return; const f = i.closest('#main form'); if (f && i.type !== 'search') KB.dirty = f; }, true);
     document.addEventListener('submit', (e) => { if (KB.dirty === e.target) KB.dirty = null; }, true);
     addEventListener('beforeunload', (e) => { if (KB.dirty && KB.dirty.isConnected) { e.preventDefault(); e.returnValue = ''; } });
     document.addEventListener('keydown', (e) => {
