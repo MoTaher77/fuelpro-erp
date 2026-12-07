@@ -1,5 +1,9 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-08 — 0.63.1: 0.64.0 (layout pass, ADR-61) reverted at the owner's request
+- After merge: `sudo fuelpro-update` (no migration; cache v91). On the laptop `git pull`.
+- The owner rejected the 0.64.0 design («التصميم الزباله»; the phone dashboard screenshot). Do NOT redo it unasked. Ask what exactly was wrong (phone dashboard? header? bottom bar?) before any UI work. The code is still in Git history (commit d380e57 and its parents).
+
 ## 2026-12-07 — 0.63.0 UX/UI pass (ADR-60) — on branch `ccr-1cc9b0ca-13djxj`, PR open, NOT merged until the owner says «ادمج»
 - After merge: `sudo fuelpro-update` (no migration; service-worker cache v89, so phones and the laptop pick up the new screens on their next load). On the laptop: ship as usual (KI-02).
 - Owner, to try: Ctrl+K on the laptop (or «بحث» in the phone's bottom bar) → type part of a customer's name → Enter opens the statement; the dashboard's week chart now follows the sales; turn the phone's data off for a moment to see the offline strip. On a laptop narrower than 1440 px the light/dark switch is in the side menu's account group («المظهر»); below 1280 px «التفضيلات» and the user's name are there too, and below 1100 px Excel.
