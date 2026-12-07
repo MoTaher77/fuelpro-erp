@@ -107,6 +107,22 @@ window.FPFMT = (function () {
     kbSave: ['حفظ النموذج الذي تكتب فيه', 'Save the form you are typing in', 'Enregistrer le formulaire en cours'], kbPrint: ['طباعة المستند أو الشاشة', 'Print the document or the screen', 'Imprimer le document ou l’écran'],
     kbClose: ['إغلاق النافذة أو القائمة', 'Close the dialog or the menu', 'Fermer la fenêtre ou le menu'], kbSearch: ['الانتقال إلى البحث', 'Go to the search box', 'Aller à la recherche'],
     kbNew: ['إدخال جديد: أول حقل في النموذج', 'New entry: the first field of the form', 'Nouvelle saisie : premier champ du formulaire'], kbNext: ['الحقل التالي (في آخر حقل: حفظ)', 'Next field (on the last one: save)', 'Champ suivant (au dernier : enregistrer)'],
+    /* 0.63 UX pass: quick jump, skip link, connection strip, empty states, the dashboard's cash / credit split */
+    skipMain: ['تخطَّ إلى المحتوى', 'Skip to content', 'Aller au contenu'], jump: ['الانتقال السريع', 'Quick jump', 'Accès rapide'], bnJump: ['بحث', 'Search', 'Chercher'],
+    jumpPh: ['اكتب اسم شاشة أو عميل أو مورد', 'Type a screen, a customer or a supplier', 'Tapez un écran, un client ou un fournisseur'],
+    jumpActs: ['إدخال جديد', 'New entry', 'Nouvelle saisie'], jumpScreens: ['الشاشات', 'Screens', 'Écrans'], jumpCust: ['كشف حساب عميل', 'Customer statement', 'Relevé client'], jumpSupp: ['كشف حساب مورد', 'Supplier statement', 'Relevé fournisseur'],
+    jumpNone: ['لا شيء يطابق ما كتبت. جرّب جزءاً من الاسم أو رقم الحساب.', 'Nothing matches what you typed. Try part of the name or the account number.', 'Rien ne correspond à votre saisie. Essayez une partie du nom ou le numéro de compte.'],
+    jumpCount: ['النتائج: {n}', 'Results: {n}', 'Résultats : {n}'], jumpMove: ['للتنقل', 'to move', 'pour naviguer'], jumpGo: ['للفتح', 'to open', 'pour ouvrir'], jumpEsc: ['للإغلاق', 'to close', 'pour fermer'],
+    kbJump: ['الانتقال السريع إلى شاشة أو كشف حساب', 'Quick jump to a screen or a statement', 'Accès rapide à un écran ou un relevé'],
+    offline: ['لا اتصال بالإنترنت. لا يمكن الحفظ حتى يعود الاتصال، وما كتبته يبقى في الشاشة.', 'You are offline. Nothing can be saved until the connection is back; what you typed stays on the screen.', 'Hors ligne. Rien ne peut être enregistré avant le retour de la connexion ; votre saisie reste à l’écran.'],
+    online: ['عاد الاتصال. يمكنك الحفظ الآن.', 'Back online. You can save now.', 'Connexion rétablie. Vous pouvez enregistrer.'],
+    cashToday: ['نقدي اليوم', 'Cash today', 'Comptant du jour'], creditToday: ['آجل اليوم', 'Credit today', 'Crédit du jour'],
+    emptySales: ['لا مبيعات مسجّلة في هذا اليوم', 'No sales recorded on this day', 'Aucune vente enregistrée ce jour'],
+    emptySalesHint: ['سجّل أول عملية من النموذج أعلاه، أو اختر يوماً آخر.', 'Record the first sale with the form above, or pick another day.', 'Saisissez la première vente avec le formulaire ci-dessus, ou choisissez un autre jour.'],
+    toSaleForm: ['إلى نموذج البيع', 'Go to the sale form', 'Aller au formulaire de vente'],
+    emptyVch: ['لا سندات في هذه الفترة', 'No vouchers in this period', 'Aucune pièce sur cette période'],
+    emptyVchHint: ['وسّع الفترة أو غيّر النوع أو الصندوق، أو أنشئ سنداً جديداً.', 'Widen the period or change the type or the box, or create a voucher.', 'Élargissez la période ou changez le type ou la caisse, ou créez une pièce.'],
+    emptyParties: ['لا حسابات هنا بعد', 'No accounts here yet', 'Aucun compte pour l’instant'], emptyPartiesHint: ['أضف أول حساب من النموذج أدناه.', 'Add the first one with the form below.', 'Ajoutez le premier avec le formulaire ci-dessous.'],
     kbHelp: ['هذه القائمة', 'This list', 'Cette liste'], unsavedQ: ['في هذه الشاشة بيانات لم تُحفظ بعد. هل تتركها؟', 'This screen has entries that are not saved yet. Leave it?', 'Des saisies de cet écran ne sont pas enregistrées. Le quitter ?']
   };
   Object.assign(D, window.FP_I18N || {});
@@ -171,7 +187,18 @@ window.FPFMT = (function () {
   let fieldSeq = 0;   // a box without an id still gets one, so its label is tied to it (screen readers, tapping the label)
   const field = (label, input) => { if (input && input.tagName && !input.id) input.id = 'fld-' + (++fieldSeq); return h('div', null, h('label', { for: input.id }, label), input); };
   const sel = (id, opts, cur) => h('select', { id }, opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(cur) }, l)));
-  const toast = (m, kind) => { const t = document.getElementById('toast'); t.replaceChildren(h('span', { class: kind || '' }, m)); t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 4500); };
+  /* 0.63: the toast comes and goes (hidden is display:none), so a screen reader never heard «saved». One polite live region stays in
+     the page and repeats each toast's words; it is emptied first, so the same words twice are said twice. */
+  const announce = (msg) => {
+    let r = document.getElementById('sr-live');
+    if (!r) { r = h('div', { id: 'sr-live', class: 'sr-only', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' }); document.body.append(r); }
+    r.textContent = ''; clearTimeout(announce.t); announce.t = setTimeout(() => { r.textContent = msg; }, 80);
+  };
+  const toast = (m, kind) => { const t = document.getElementById('toast'); t.replaceChildren(h('span', { class: kind || '' }, m)); t.hidden = false; announce(t.textContent.trim()); clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 4500); };
+  /* 0.63: an empty list says what is missing and what to do next (the next step as a button), instead of a bare «no data» */
+  const empty = (title, hint, ...actions) => { const acts = actions.flat().filter(Boolean);
+    return h('div', { class: 'empty' }, h('span', { class: 'empty-ic', 'aria-hidden': 'true' }, icon('inbox', 28)), h('p', { class: 'empty-t' }, title), hint ? h('p', { class: 'empty-h' }, hint) : null,
+      acts.length ? h('div', { class: 'row' }, acts) : null); };
   /* an empty table says so inside its frame, instead of a lone header row */
   const table = (heads, rows) => h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, heads.map(x => h('th', null, x)))),
     h('tbody', null, rows.length ? rows.map(r => h('tr', null, r.map(c => h('td', null, c)))) : h('tr', { class: 'empty-row' }, h('td', { colspan: heads.length, class: 'muted' }, T('noData'))))));
@@ -435,7 +462,9 @@ window.FPFMT = (function () {
     users: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM12 11a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8 16a4 4 0 0 1 8 0', audit: 'M9 6h12M9 12h12M9 18h12M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',
     day: 'M4 5h16v15H4zM4 9h16M8 3v4M16 3v4M8 13h3M8 16h6', col: 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6', box: 'M3 7h18v12H3zM3 11h18M7 15h3M16 4l-4 3-4-3', jbook: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6', yc: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4M12 15v2', close: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4M9 15l2 2 4-4', revrep: 'M10 4a6 6 0 1 0 0 12a6 6 0 0 0 0-12zM15 15l5 5M7 10h6',
     mread: 'M4 18a8 8 0 1 1 16 0M12 18l4-6M8 14h.01M7 10h.01M12 8h.01M17 10h.01', mpost: 'M6 3h9l4 4v14H6zM14 3v5h5M9 14l2 2 4-4',
-    emp: 'M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 20v-2a4 4 0 0 0-3-3.9M16 2.1a4 4 0 0 1 0 7.8', menu: 'M3 6h18M3 12h18M3 18h18', chev: 'M6 9l6 6 6-6', xls: 'M4 4h16v16H4zM4 9h16M9 9v11M8 13l3 4M11 13l-3 4', theme: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z', out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9'
+    emp: 'M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 20v-2a4 4 0 0 0-3-3.9M16 2.1a4 4 0 0 1 0 7.8', menu: 'M3 6h18M3 12h18M3 18h18', chev: 'M6 9l6 6 6-6', xls: 'M4 4h16v16H4zM4 9h16M9 9v11M8 13l3 4M11 13l-3 4', theme: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z', out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
+    search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3', offline: 'M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.7M19 13a10 10 0 0 0-2-1.5M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8a15 15 0 0 0-11.3-3.8M12 20h.01',
+    inbox: 'M22 12h-6l-2 3h-4l-2-3H2M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z'
   };
   const icon = (k, size = 20) => { const v = document.createElementNS(NS, 'svg'); v.setAttribute('viewBox', '0 0 24 24'); v.setAttribute('width', size); v.setAttribute('height', size); v.setAttribute('aria-hidden', 'true');
     const p = document.createElementNS(NS, 'path'); p.setAttribute('d', PATHS[k] || PATHS.menu); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '1.8'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round'); v.append(p); return v; };
@@ -475,8 +504,10 @@ window.FPFMT = (function () {
   }
   const signOut = guard(async () => { await api('POST', '/api/auth/logout'); S.user = null; authScreen(); });
   async function render() {
-    applyPrefs(); const main = h('main', { id: 'main' });
+    applyPrefs(); const main = h('main', { id: 'main', tabindex: '-1' });   // -1: the skip link can put the focus here
+    const fieldWas = ((a) => a && a.id && a.closest && a.closest('#main') && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) ? a.id : null)(document.activeElement);   // a save from a field: back to it
     const sideTop = document.querySelector('.side')?.scrollTop || 0;      // keep the menu where it was when a screen is opened
+    const firstDraw = !root.querySelector('.layout');                     // after sign-in or a reload the focus stays put: the first Tab is the skip link's
     const tabs = allowedTabs(); if (!tabs.includes(S.tab)) S.tab = tabs[0] || 'dash';
     if (location.hash !== '#' + S.tab) history.replaceState(null, '', '#' + S.tab);
     const here = hubOf(S.tab);
@@ -503,29 +534,43 @@ window.FPFMT = (function () {
       h('div', { class: 'ttl' }, here ? h('nav', { class: 'crumbs', 'aria-label': T('crumbs') }, h('span', null, T(here[0])), h('span', { 'aria-hidden': 'true' }, ' / '), h('span', { 'aria-current': 'page' }, T(here[3]))) : null,
         h('h1', null, T(S.tab), h('span', { class: 'muted small' }, ' · ', S.st ? S.st.name : ''))),
       h('div', { class: 'tools' },
+        /* on a laptop the name gives way first, then «Ctrl K» (app.css): aria-label and title keep it for a screen reader and a pointer */
+        h('button', { class: 'btn ghost sm wide jumpbtn', type: 'button', 'aria-haspopup': 'dialog', 'aria-keyshortcuts': 'Control+K', 'aria-label': T('jump'), title: T('jump'), onclick: () => quickJump() }, icon('search', 18), h('span', { class: 'jl' }, T('jump')), h('kbd', { dir: 'ltr', 'aria-hidden': 'true' }, 'Ctrl K')),
         S.stations.length > 1 && h('select', { id: 'stSel', class: 'compact', 'aria-label': T('station'), onchange: guard(async (e) => { S.sid = +e.target.value; await loadBase(); render(); }) }, S.stations.map(s => h('option', { value: s.id, selected: s.id === S.sid }, s.name))),
         cd('report.read') ? h('button', { id: 'bell', class: 'iconbtn bell', 'aria-label': T('alerts'), title: T('alerts'), onclick: () => window.FP.showAlerts && window.FP.showAlerts() }, icon('bell'), h('span', { id: 'bellN', class: 'bell-n' })) : null,
         h('button', { class: 'btn ghost sm xl', title: T('xlsxHelp'), onclick: exportScreen }, '⇩ Excel'),
         h('button', { class: 'iconbtn theme', 'aria-label': T('theme'), title: T('theme'), onclick: toggleTheme }, icon('theme')),
-        h('button', { class: 'btn ghost sm wide', onclick: prefsDialog }, T('prefs')),
-        h('button', { class: 'btn ghost sm wide', onclick: accountDialog }, S.user.name),
+        h('button', { class: 'btn ghost sm wide top-acct', onclick: prefsDialog }, T('prefs')),   // also in the menu's «account» group: a narrow laptop drops them from the bar
+        h('button', { class: 'btn ghost sm wide top-acct', onclick: accountDialog }, S.user.name),
         h('button', { class: 'iconbtn out', 'aria-label': T('signOut'), title: T('signOut'), onclick: signOut }, icon('out'))));
     const bottom = h('nav', { class: 'bottom', 'aria-label': T('menu') }, ['dash', 'sales', 'shift'].filter(k => tabs.includes(k)).map(k => h('a', { href: '#' + k, 'aria-current': S.tab === k ? 'page' : null, title: T(k) }, icon(k, 22), D['bn.' + k] ? T('bn.' + k) : T(k))),   // short names: one line each
+      h('button', { type: 'button', class: 'bn-jump', 'aria-haspopup': 'dialog', onclick: () => quickJump() }, icon('search', 22), T('bnJump')),   // 0.63: find a screen or a statement in one tap
       h('a', { href: '#', onclick: (e) => { e.preventDefault(); openMenu(); } }, icon('menu', 22), T('more')));
     side.append(h('div', { class: 'grp' }, T('account')), h('a', { href: '#', onclick: (e) => { e.preventDefault(); closeMenu(); accountDialog(); } }, icon('users'), h('span', null, S.user.name)), h('a', { href: '#', onclick: (e) => { e.preventDefault(); closeMenu(); prefsDialog(); } }, icon('setup'), h('span', null, T('prefs'))), h('a', { href: '#', onclick: (e) => { e.preventDefault(); closeMenu(); KB.help(); } }, icon('setup'), h('span', null, T('kb'))),
       /* on the phone these leave the crowded top bar and live here (app.css: .ph-only) */
-      h('a', { href: '#', class: 'ph-only', onclick: (e) => { e.preventDefault(); closeMenu(); exportScreen(); } }, icon('xls'), h('span', null, 'Excel')),
-      h('a', { href: '#', class: 'ph-only', onclick: (e) => { e.preventDefault(); toggleTheme(); } }, icon('theme'), h('span', null, T('theme'))),
+      h('a', { href: '#', class: 'ph-only xl', onclick: (e) => { e.preventDefault(); closeMenu(); exportScreen(); } }, icon('xls'), h('span', null, 'Excel')),   // .xl: shown from 1099 px down (app.css)
+      h('a', { href: '#', class: 'ph-only th', onclick: (e) => { e.preventDefault(); toggleTheme(); } }, icon('theme'), h('span', null, T('theme'))),   // .th: shown from 1439 px down (app.css)
       h('a', { href: '#', class: 'ph-only', onclick: (e) => { e.preventDefault(); closeMenu(); signOut(); } }, icon('out'), h('span', null, T('signOut'))));
     const skel = h('main', { class: 'skel', 'aria-busy': 'true' }, h('div', { class: 'sk h1' }), h('div', { class: 'row4' }, h('div', { class: 'sk' }), h('div', { class: 'sk' }), h('div', { class: 'sk' }), h('div', { class: 'sk' })), h('div', { class: 'sk big' }));
     countNow = !countedTabs.has(S.tab); countedTabs.add(S.tab);
     const view = (async () => { try { await VIEWS[S.tab](main); } catch (e) { toast(e.message); } })();   // the data loads while the page changes
     /* the hub's screens as tabs under the title (links: each keeps its address); one screen = no bar */
     const subnav = here && here[2].length > 1 ? h('nav', { class: 'subnav', 'aria-label': T(here[3]) }, here[2].map(k => h('a', { href: '#' + k, 'aria-current': S.tab === k ? 'page' : null }, T(k)))) : null;
-    await viewTransition(() => { root.replaceChildren(h('div', { class: 'layout' }, side, h('div', { class: 'content' }, top, subnav, skel)), scrim, bottom); side.scrollTop = sideTop; placeInk(side); });
+    /* 0.63: the first Tab stop skips the menu (WCAG 2.4.1); it goes to the screen, not to an address (#main is no screen) */
+    const skip = h('a', { class: 'skip', href: '#main', onclick: (e) => { e.preventDefault(); const mm = document.getElementById('main'); if (mm) mm.focus(); } }, T('skipMain'));
+    await viewTransition(() => { root.replaceChildren(skip, h('div', { class: 'layout' }, side, h('div', { class: 'content' }, top, subnav, skel)), scrim, bottom); side.scrollTop = sideTop; placeInk(side); syncNet(); });
     await view;
     if (!skel.isConnected) return;                        // another navigation replaced this screen meanwhile
     skel.replaceWith(main); fitTables(main); animateIn(main);   // columns fitted before the first paint: no jump (CLS 0)
+    /* 0.63: the link or button that changed the screen is gone with the old page, so the focus fell back to the page itself and the
+       next Tab started at the top of the menu. It now lands on the new screen's title (a screen reader says where it is) — only when
+       nothing else holds it: an open dialog or a field keeps its focus. */
+    const fa = document.activeElement;
+    if (!firstDraw && (!fa || fa === document.body) && !document.querySelector('.modal')) {
+      const back = fieldWas && document.getElementById(fieldWas);   // Enter in a form's last field saved it: the same field of the fresh form, ready for the next entry
+      if (back && main.contains(back) && !back.disabled && back.offsetParent !== null) back.focus({ preventScroll: true });
+      else { const t1 = document.querySelector('.top h1'); if (t1) { t1.tabIndex = -1; t1.focus({ preventScroll: true }); } }
+    }
     if (window.FP && window.FP.bellRefresh) window.FP.bellRefresh();
   }
   /* entrance: sections rise one after another (30 ms apart, eight at most); fills take their size at once and grow by a
@@ -576,6 +621,83 @@ window.FPFMT = (function () {
       el.style.setProperty('--mx', Math.round(ev.clientX - (rtl ? r.right : r.left)) + 'px'); el.style.setProperty('--my', Math.round(ev.clientY - r.top) + 'px');
     }); }, { passive: true });
   }
+  /* 0.63: the station's network drops now and then. While the browser is offline a strip under the title says so — it rides with the
+     sticky title bar on every screen — and when the connection is back a toast says saving works again. Display only. */
+  const netBar = h('div', { class: 'netbar', role: 'status' }, icon('offline', 18), h('span'));
+  function syncNet() {
+    const top = document.querySelector('.top'); netBar.lastChild.textContent = T('offline');
+    if (navigator.onLine === false && top) { if (netBar.parentElement !== top) top.append(netBar); } else netBar.remove();
+  }
+  addEventListener('offline', () => { syncNet(); announce(T('offline')); });
+  addEventListener('online', () => { const was = netBar.isConnected; syncNet(); if (was) toast(T('online')); });
+
+  /* 0.63 quick jump (Ctrl+K, «الانتقال السريع» in the title bar, «بحث» in the phone bar): every screen this user may open, the «new …»
+     entries, and every customer and supplier (Enter opens the statement). Found in any of the three languages and in any spelling of
+     hamza / taa marbuta / alef maqsura (F.normAr, the customer search's own rule). Display only: it moves between screens. */
+  let jumpSupp = null;   // { sid, list }: the suppliers as last read for the palette (customers are already in S)
+  function quickJump() {
+    if (!S.user || document.querySelector('.modal')) return;
+    const norm = (s) => (window.FP.normAr ? window.FP.normAr(s) : String(s ?? '').toLowerCase().trim());
+    const all3 = (k) => (D[k] ? D[k].join(' ') : k);
+    const items = [], GROUPS = ['jumpActs', 'jumpScreens', 'jumpCust', 'jumpSupp'], LIMIT = { jumpActs: 4, jumpScreens: 8, jumpCust: 6, jumpSupp: 6 };
+    const add = (grp, label, sub, ic, run, more) => items.push({ grp, label, sub, ic, run, hay: norm([label, sub, more].join(' ')) });
+    const go = (k, set) => () => {   // unsaved entries ask first, as any other way of leaving the screen does (the same screen redrawn included)
+      if (KB.dirty && KB.dirty.isConnected && !confirm(T('unsavedQ'))) return;
+      KB.dirty = null; m.remove(); if (set) set(); if (S.tab === k) render(); else location.hash = '#' + k; };
+    if (cd('sale.create') && canOpen('sales')) add('jumpActs', T('newSale'), T('sales'), 'sales', go('sales'), all3('newSale') + ' ' + all3('newSaleBtn'));
+    if (cd('voucher.create') && canOpen('vch')) {
+      add('jumpActs', T('newReceipt'), T('vch'), 'vch', go('vch', () => { S.vTab = 'receipt'; }), all3('newReceipt'));
+      add('jumpActs', T('newPayment'), T('vch'), 'vch', go('vch', () => { S.vTab = 'payment'; }), all3('newPayment'));
+    }
+    for (const k of allowedTabs()) { const hb = hubOf(k);
+      add('jumpScreens', T(k), hb ? T(hb[3] !== k ? hb[3] : hb[0]) : '', PATHS[k] ? k : (hb ? hb[1] : 'menu'),
+        go(k, () => { if (k === 'cust') S.stmt = null; if (k === 'supp') S.suppStmt = null; if (k === 'vch') S.vTab = 'list'; }), all3(k) + (hb ? ' ' + all3(hb[3]) : '')); }
+    const party = (grp, p, k, key) => add(grp, p.name, [p.ref, p.phone].filter(Boolean).join(' · '), k, go(k, () => { S[key] = p.id; }), String(p.id));
+    if (canOpen('cust')) for (const c of S.customers || []) party('jumpCust', c, 'cust', 'stmt');
+    const find = (q) => {
+      const n = norm(q), words = n ? n.split(' ') : [];
+      if (!words.length) return items.filter(it => it.grp === 'jumpActs' || it.grp === 'jumpScreens');   // nothing typed: the entries and every screen, a map of the system
+      const per = {};
+      return items.map((it, i) => ({ it, i, l: norm(it.label) })).filter(x => words.every(w => x.it.hay.includes(w)))
+        .map(x => ({ ...x, r: x.l.startsWith(n) ? 0 : (' ' + x.l).includes(' ' + words[0]) ? 1 : 2 }))
+        .sort((a, b) => GROUPS.indexOf(a.it.grp) - GROUPS.indexOf(b.it.grp) || a.r - b.r || a.i - b.i)
+        .filter(x => (per[x.it.grp] = (per[x.it.grp] || 0) + 1) <= LIMIT[x.it.grp]).map(x => x.it);
+    };
+    const lid = 'jl' + Math.random().toString(36).slice(2, 8);
+    const inp = h('input', { type: 'search', class: 'jump-in', placeholder: T('jumpPh'), 'aria-label': T('jump'), role: 'combobox', 'aria-expanded': 'true', 'aria-controls': lid,
+      'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'go' });
+    const list = h('div', { id: lid, class: 'jump-list', role: 'listbox', 'aria-label': T('jump') }), none = h('p', { class: 'jump-none', hidden: true }, T('jumpNone'));
+    const count = h('p', { class: 'sr-only', role: 'status', 'aria-live': 'polite' });
+    const keys = h('p', { class: 'jump-keys', 'aria-hidden': 'true' }, h('kbd', null, '↑↓'), ' ', T('jumpMove'), h('kbd', null, 'Enter'), ' ', T('jumpGo'), h('kbd', null, 'Esc'), ' ', T('jumpEsc'));
+    let shown = [], active = -1;
+    const opts = () => [...list.querySelectorAll('[role=option]')];
+    const mark = (i, scroll = true) => { const os = opts(); active = os.length ? (i + os.length) % os.length : -1;
+      os.forEach((o, k) => o.setAttribute('aria-selected', String(k === active)));
+      if (active >= 0) { inp.setAttribute('aria-activedescendant', os[active].id); if (scroll) os[active].scrollIntoView({ block: 'nearest' }); } else inp.removeAttribute('aria-activedescendant'); };
+    const draw = () => {
+      shown = find(inp.value); const groups = [];
+      shown.forEach((it, i) => { let g = groups[groups.length - 1];
+        if (!g || g.key !== it.grp) { const hid = lid + '-g' + groups.length; g = { key: it.grp, el: h('div', { role: 'group', 'aria-labelledby': hid }, h('div', { id: hid, class: 'jump-g', role: 'presentation' }, T(it.grp))) }; groups.push(g); }
+        g.el.append(h('div', { id: lid + '-' + i, role: 'option', 'aria-selected': 'false', class: 'jump-o', 'data-i': i }, h('span', { class: 'jump-ic', 'aria-hidden': 'true' }, icon(it.ic, 18)),
+          h('span', { class: 'jump-l' }, it.label), it.sub ? h('span', { class: 'jump-s' }, it.sub) : null)); });
+      list.replaceChildren(...groups.map(g => g.el)); none.hidden = shown.length > 0; count.textContent = T('jumpCount', { n: shown.length }); mark(0);
+    };
+    inp.addEventListener('input', draw);
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mark(active + (e.key === 'ArrowDown' ? 1 : -1)); return; }
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); const it = shown[active]; if (it) it.run(); }
+    });
+    list.addEventListener('click', (e) => { const o = e.target.closest('[role=option]'); if (o) shown[+o.dataset.i].run(); });
+    list.addEventListener('pointermove', (e) => { const o = e.target.closest('[role=option]'); if (o) { const i = opts().indexOf(o); if (i !== active) mark(i, false); } });   // the pointer marks, it does not scroll the list under itself
+    const m = modal(T('jump'), h('div', { class: 'jump' }, inp, list, none, count, keys)); m.classList.add('jump-modal');
+    draw();
+    if (canOpen('supp')) {   // the last list at once, a fresh one a moment later (a supplier added since is found); what was typed meanwhile is matched again
+      const fill = (sups) => { if (!m.isConnected) return; for (let i = items.length - 1; i >= 0; i--) if (items[i].grp === 'jumpSupp') items.splice(i, 1);
+        for (const s of sups) party('jumpSupp', s, 'supp', 'suppStmt'); if (inp.value.trim()) draw(); };
+      const sid = S.sid; if (jumpSupp && jumpSupp.sid === sid) fill(jumpSupp.list);
+      api('GET', sp('/suppliers')).then((sups) => { jumpSupp = { sid, list: sups }; fill(sups); }, () => {});
+    }
+  }
   function toggleTheme() {
     const flip = () => { P.theme = isDark() ? 'light' : 'dark'; applyPrefs(); };
     if (document.startViewTransition && !calm()) return viewTransition(flip);
@@ -608,13 +730,26 @@ window.FPFMT = (function () {
           cd('shift.open', 'shift.approve') ? h('button', { class: 'btn ghost', onclick: go('shift') }, T('shift')) : null,
           cd('report.read') ? h('button', { class: 'btn ghost', onclick: go('fin') }, T('fin')) : null)));
       const kpi = (ic, k, n, fmt, gold) => h('div', { class: 'kpi' + (gold ? ' g' : '') }, h('div', { class: 'ic' }, icon(ic, 24)), h('div', null, h('div', { class: 'k' }, k), countUp(h('div', { class: 'v' }), n, fmt)));
-      main.append(h('div', { class: 'kpis' }, kpi('sales', T('salesToday'), d.sales.gross, money), kpi('inv', T('volToday'), d.sales.qty, (v) => vol(v, 0)),
+      /* 0.63: the hero already gives today's total, count and litres; the tiles under it used to repeat the total and the litres.
+         They now split the day: what came in cash (the box) and what went on credit (the customers' accounts). */
+      const cash = d.sales.cash || 0;
+      main.append(h('div', { class: 'kpis' }, kpi('box', T('cashToday'), cash, money), kpi('acct', T('creditToday'), d.sales.gross - cash, money),
         kpi('exp', T('expToday'), d.expenses, money, true), kpi('cust', T('recv'), d.receivables, money, true)));
-      const max = Math.max(1, ...d.series.map(x => x.gross)), series = P.lang === 'ar' ? d.series.slice().reverse() : d.series;
+      /* 0.63: a bar's height is its share of the week's best day. Its value and its date used to share one column with it, so a tall
+         bar was squeezed into the room they left and every good day drew at the same height (5,286 as tall as 3,949). The bar now has
+         the plot area to itself and its value rides on its top. Each day takes the focus (Tab, or a tap) to show its date, amount and
+         litres, and a screen reader reads the week as a list. */
+      const max = Math.max(1, ...d.series.map(x => x.gross)), series = P.lang === 'ar' ? d.series.slice().reverse() : d.series, narrow = matchMedia('(max-width:480px)').matches;
+      const bars = h('div', { class: 'bars', role: 'list', 'aria-label': T('last7') }, series.map(x => {
+        const tip = `${fdate(x.date)} · ${money(x.gross)} · ${vol(x.qty_ml, 0)}`;
+        const col = h('div', { role: 'listitem', tabindex: '0', class: x.date === d.today ? 'today' : null, 'data-tip': tip, 'aria-label': tip },
+          h('div', { class: 'plot', 'aria-hidden': 'true' }, h('b', null, x.gross ? nfmt(narrow ? 0 : 1).format(x.gross / Math.pow(10, dec()) / 1000) : ''), h('i')),
+          h('span', { 'aria-hidden': 'true' }, dtf({ day: 'numeric', month: 'numeric' }).format(new Date(x.date + 'T12:00:00Z'))));
+        col.style.setProperty('--h', String(Math.max(1.5, Math.round(x.gross * 1000 / max) / 10)));   // per cent of the plot area
+        return col; }));
       main.append(h('div', { class: 'grid2' },
         sec(T('tanks'), d.tanks.length ? h('div', { class: 'tanks' }, d.tanks.map(tankViz)) : h('p', { class: 'muted' }, T('addFirst'))),
-        sec(T('last7'), h('div', { class: 'bars' }, series.map(x => { const i = h('i'); i.style.height = Math.max(1.5, Math.round(x.gross * 100 / max)) + '%';
-          return h('div', { class: x.date === d.today ? 'today' : null, 'data-tip': `${fdate(x.date)} · ${money(x.gross)} · ${vol(x.qty_ml, 0)}` }, h('b', null, x.gross ? nfmt(matchMedia('(max-width:480px)').matches ? 0 : 1).format(x.gross / Math.pow(10, dec()) / 1000) : ''), i, h('span', null, dtf({ day: 'numeric', month: 'numeric' }).format(new Date(x.date + 'T12:00:00Z')))); })))));
+        sec(T('last7'), bars)));
       if (recent.length) main.append(sec(T('recentSales'), h('div', { class: 'feed' }, recent.map((s, i) => { const it = h('div', { class: 'it' }, h('div', { class: 'dot ' + s.pay_type }, icon('sales', 18)),
         h('div', { class: 'grow' }, h('b', null, s.pump_name, ' · ', s.fuel_name), h('div', { class: 'muted small' }, ftime(s.created_at), ' · ', vol(s.quantity_ml, 0), s.customer_name ? ' · ' + s.customer_name : '')),
         s.voided_at ? h('span', { class: 'struck' }, money(s.gross)) : h('span', { class: 'amt' }, money(s.gross))); it.style.setProperty('--i', i); return it; }))));
@@ -681,7 +816,7 @@ window.FPFMT = (function () {
       const nm = h('input', { id: 'cName' }), ph = h('input', { id: 'cPhone', inputmode: 'tel' }), cl = h('input', { id: 'cLimit', inputmode: 'decimal' }), ct = h('input', { id: 'cTerms', inputmode: 'numeric', value: '30' }), co = h('input', { id: 'cOpen', inputmode: 'decimal' }), pm = sel('pMethod', [['cash', T('mCash')], ['bank', T('mBank')]]), pc = window.FP.partyPick(S.customers, { type: 'customer', id: 'pCust' }), pa = h('input', { id: 'pAmt', inputmode: 'decimal' });
       if (S.stmt && S.customers.find(c => c.id === S.stmt) && F_STMT && await F_STMT(main, 'customer')) return;
       const stm = '';   // the old inline statement is shown by F_STMT now ('' appends nothing; null used to print «null»)
-      main.append(S.customers.length && window.FP.partyList ? window.FP.partyList('customer', S.customers, (id) => { S.stmt = id; render(); }) : sec(T('cust'), h('p', { class: 'muted' }, T('noData'))),
+      main.append(S.customers.length && window.FP.partyList ? window.FP.partyList('customer', S.customers, (id) => { S.stmt = id; render(); }) : sec(T('cust'), empty(T('emptyParties'), cd('customer.create') ? T('emptyPartiesHint') : null)),
         stm && sec(T('stmt') + ': ' + stm.customer.name, table([T('date'), T('desc'), T('debit'), T('creditCol'), T('balance'), ''], stm.entries.map(e => [fdate(e.date), e.kind === 'opening' ? T('openingBal') : e.kind === 'sale' ? T('saleRow', { f: e.fuel_name, q: vol(e.quantity_ml) }) : e.kind === 'journal' ? T('src.' + e.source) + (e.ref_no ? ' ' + e.ref_no : '') + (e.note ? ' — ' + e.note : '') : T('payRow') + (e.note ? ' — ' + e.note : ''), e.debit ? money(e.debit) : '', e.credit ? money(e.credit) : '',
           e.voided ? h('span', { class: 'muted' }, T('voided')) : h('b', null, money(e.balance)), e.kind === 'payment' && !e.voided && cd('payment.void') ? voidBtn(() => `/payments/${e.id}/void`) : ''])), h('div', { class: 'row' }, h('b', null, T('totalDue'), ': ', money(stm.balance)), h('button', { class: 'btn gold-btn', onclick: (ev) => printNode(T('stmt') + ': ' + stm.customer.name, ev.target.closest('section')) }, '⎙ ', T('printPdf')), h('button', { class: 'btn ghost sm', onclick: () => { S.stmt = null; render(); } }, T('closeBtn')))),
         h('div', { class: 'grid2' }, h('form', { class: 'card', autocomplete: 'off', onsubmit: guard(async (e) => { e.preventDefault(); await api('POST', sp('/customers'), { name: nm.value, phone: ph.value || undefined, kind: ck.value || undefined, region: cr.value || undefined, ...(cl.value.trim() ? { credit_limit: num(cl.value, (v) => parseDec(v, dec())) } : {}), terms_days: +ct.value || 0, ...(co.value.trim() ? { opening_balance: num(co.value, (v) => parseDec(v, dec())) } : {}) }); await refresh(); }) }, h('h2', null, T('addCust')), h('div', { class: 'grid' }, field(T('name'), nm), field(T('phone'), ph), cd('customer.edit') && field(T('creditLimit'), cl), field(T('termsDays'), ct), cd('customer.edit') && field(T('openingBal'), co), field(T('custKind'), ck), field(T('custRegion'), cr),
@@ -820,17 +955,22 @@ window.FPFMT = (function () {
   /* phones: a wide table (5 columns or more, no fields to type in) reads as cards — one card a row, «column: value» lines —
      so amounts are never off the side of the screen. Each cell is labelled with its column title here; app.css does the
      rest under 600 px (screen only: paper and wide screens keep the table). Cells spanning columns keep no label. */
+  /* 0.63: a column title may carry data-card: «title» = that cell heads the card (the name, in bold, without a label);
+     «skip» = not a line of the card (a row counter means nothing on a card). Only single-column cells take the role. */
   function cardify(t) {
     if (t.dataset.cardRows === String(t.rows.length) || t.closest('#print, .tw-print, .modal') || !t.tHead) return;
     const head = t.tHead.rows[t.tHead.rows.length - 1]; if (!head) return;
-    const titles = []; let ci = 0; for (const c of head.cells) { for (let k = 0; k < (c.colSpan || 1); k++) titles[ci + k] = k ? '' : c.textContent.replace(/\s+/g, ' ').trim(); ci += c.colSpan || 1; }
+    const titles = [], roles = []; let ci = 0;
+    for (const c of head.cells) { for (let k = 0; k < (c.colSpan || 1); k++) { titles[ci + k] = k ? '' : c.textContent.replace(/\s+/g, ' ').trim(); roles[ci + k] = k ? '' : (c.dataset.card || ''); } ci += c.colSpan || 1; }
     if (titles.length < 5 || t.querySelector('tbody input, tbody select, tbody textarea')) { delete t.dataset.cards; return; }
     const taken = [];
     [...t.tBodies, ...(t.tFoot ? [t.tFoot] : [])].forEach(sec => [...sec.rows].forEach((r) => { const ri = r.rowIndex; let c = 0;
       r.classList.toggle('card-cont', !!(taken[ri] && taken[ri][0]));   // a line under a spanning cell (the rest of one journal entry) joins the card above
       for (const cell of r.cells) { while (taken[ri] && taken[ri][c]) c++;
         for (let dr = 0; dr < (cell.rowSpan || 1); dr++) for (let dc = 0; dc < (cell.colSpan || 1); dc++) (taken[ri + dr] ||= [])[c + dc] = true;
-        if ((cell.colSpan || 1) === 1 && titles[c]) cell.dataset.label = titles[c]; else delete cell.dataset.label;
+        const one = (cell.colSpan || 1) === 1;
+        if (one && roles[c]) cell.dataset.card = roles[c]; else delete cell.dataset.card;
+        if (one && titles[c] && roles[c] !== 'title') cell.dataset.label = titles[c]; else delete cell.dataset.label;
         cell.toggleAttribute('data-blank', !cell.textContent.trim() && !cell.querySelector('button, a, input, select, img, svg')); c += cell.colSpan || 1; } }));
     t.dataset.cards = '1'; t.dataset.cardRows = String(t.rows.length);
   }
@@ -886,7 +1026,8 @@ window.FPFMT = (function () {
       rows.length ? table([T('time'), T('pump'), T('fuel'), T('qty') + ` (${uLbl()})`, T('price', { u: uLbl() }), T('vat'), T('total'), T('payType'), ''], rows.map(s => [ftime(s.created_at), s.pump_name, s.fuel_name, volNum(s.quantity_ml), priceShow(s.price_e4), money(s.vat),
         s.voided_at ? h('span', { class: 'struck' }, money(s.gross)) : h('b', null, money(s.gross), s.discount ? h('small', { class: 'muted' }, ' (' + T('discount') + ' ' + money(s.discount) + ')') : ''), s.voided_at ? h('span', { class: 'muted' }, T('voided')) : h('span', { class: 'pill ' + s.pay_type }, T(s.pay_type) + (s.customer_name ? ' · ' + s.customer_name : '')), h('div', { class: 'row' }, h('button', { class: 'btn ghost sm', onclick: () => printReceipt(s) }, T('receipt')),
         !s.voided_at && s.pay_type === 'credit' && s.customer_id && window.FP.sendMsg ? h('button', { class: 'btn ghost sm wa-mini', title: T('msgCustomer'), 'aria-label': T('msgCustomer'), onclick: () => window.FP.sendMsg('sale', s.id) }, window.FP.waIcon()) : '',
-        !s.voided_at && cd('sale.void') ? voidBtn(() => `/sales/${s.id}/void`) : '')])) : h('p', { class: 'muted' }, T('noData')),
+        !s.voided_at && cd('sale.void') ? voidBtn(() => `/sales/${s.id}/void`) : '')]))
+        : empty(T('emptySales'), T('emptySalesHint'), h('button', { class: 'btn ghost', type: 'button', onclick: () => { const f = document.getElementById('sClose'); if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); } } }, T('toSaleForm'))),
       rows.length ? h('p', { class: 'hint' }, T('total'), ': ', h('b', null, money(live.reduce((a, r) => a + r.gross, 0))), ' · ', vol(live.reduce((a, r) => a + r.quantity_ml, 0))) : '');
   }
 
@@ -921,7 +1062,7 @@ window.FPFMT = (function () {
       if (b) b.click(); else m.remove();
     }
     function help() {
-      const rows = [['Ctrl + S', 'kbSave'], ['Ctrl + P', 'kbPrint'], ['Esc', 'kbClose'], ['/', 'kbSearch'], ['Alt + N', 'kbNew'], ['Enter', 'kbNext'], ['?', 'kbHelp']];
+      const rows = [['Ctrl + K', 'kbJump'], ['Ctrl + S', 'kbSave'], ['Ctrl + P', 'kbPrint'], ['Esc', 'kbClose'], ['/', 'kbSearch'], ['Alt + N', 'kbNew'], ['Enter', 'kbNext'], ['?', 'kbHelp']];
       modal(T('kb'), h('div', { class: 'tw' }, h('table', { 'data-fit': 'off' }, h('thead', null, h('tr', null, h('th', null, T('kbKey')), h('th', null, T('kbDoes')))),
         h('tbody', null, rows.map(([k, d]) => h('tr', null, h('td', null, h('kbd', { dir: 'ltr' }, k)), h('td', null, T(d))))))));
     }
@@ -946,6 +1087,8 @@ window.FPFMT = (function () {
       if (e.key === 'Escape') { if (m) { e.preventDefault(); closeTop(m); return; } const sd = document.querySelector('.side.open'); if (sd) { e.preventDefault(); const sc = document.querySelector('.scrim'); if (sc) sc.click(); } return; }
       if (e.key === 'Tab' && m) { const fs = focusables(m); if (!fs.length) return; const i = fs.indexOf(a);
         if (e.shiftKey && (i <= 0)) { e.preventDefault(); fs[fs.length - 1].focus(); } else if (!e.shiftKey && (i === fs.length - 1 || i < 0)) { e.preventDefault(); fs[0].focus(); } return; }
+      /* 0.63: Ctrl+K from anywhere, a field included (Chrome would put the focus in its address bar): the quick jump */
+      if (ctrl && !e.altKey && !e.shiftKey && (e.code === 'KeyK' || e.key === 'k' || e.key === 'K')) { if (!m && S.user && document.querySelector('.top')) { e.preventDefault(); quickJump(); } return; }
       if (ctrl && !e.altKey && (e.code === 'KeyS' || e.key === 's')) { const f = saveForm(scope() || document); e.preventDefault(); if (f) f.requestSubmit(); return; }
       if (ctrl && !e.altKey && (e.code === 'KeyP' || e.key === 'p')) { const b = printBtn(scope() || document); if (b) { e.preventDefault(); b.click(); } return; }
       if (e.altKey && !ctrl && e.code === 'KeyN') { const f = [...(scope() || document).querySelectorAll('form')].filter(shown).map(x => [...x.querySelectorAll(FIELD)].find(shown)).find(Boolean); if (f) { e.preventDefault(); f.focus(); } return; }
@@ -991,5 +1134,5 @@ window.FPFMT = (function () {
   /** A date range as words: «من … إلى …» (an arrow would point backwards in Arabic); `f` formats each date (default: the screen's date format). */
   const period = (from, to, f = fdate) => `${T('from')} ${f(from)} ${T('to')} ${f(to)}`;
   window.FP = { h, T, D, P, S, api, paperCheck, askChecks, period, sp, guard, toast, field, sel, table, stat, sec, modal, askReason, voidBtn, refresh, render, loadBase, cd, money, vol, volNum, volMl, parseDec, dec, memoText,
-    fdate, fdt, ftime, todayIso, num, volFree: (ml) => priceFree(ml), priceShow, priceE4, uLbl, nfmt, dtf, csv, printNode, fitTables, icon, VIEWS, boot, countUp, statN, tankViz, animateIn };
+    fdate, fdt, ftime, todayIso, num, volFree: (ml) => priceFree(ml), priceShow, priceE4, uLbl, nfmt, dtf, csv, printNode, fitTables, icon, VIEWS, boot, countUp, statN, tankViz, animateIn, empty, announce };
 })();

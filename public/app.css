@@ -134,9 +134,9 @@ main{display:flex;flex-direction:column;gap:16px;padding-block:24px 48px;padding
   .top select.compact{max-width:30vw;min-height:44px;padding-inline:8px}
   .top .iconbtn{width:44px;height:44px}
   main{padding-bottom:104px;gap:16px}
-  .bottom{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;inset-inline:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:20;background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
-    border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-lg);padding:4px}
-  .bottom a{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;font-size:var(--fs-13);color:var(--muted);text-decoration:none;border-radius:12px}
+  .bottom{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);position:fixed;inset-inline:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:20;background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-lg);padding:4px}   /* as many equal places as the user's items (0.63: «بحث» joined them) */
+  .bottom :is(a,button){position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;font:inherit;font-size:var(--fs-13);color:var(--muted);text-decoration:none;border-radius:12px;background:none;border:0;cursor:pointer;min-width:0}
   .bottom a[aria-current=page]{color:var(--accent);font-weight:700;background:var(--accent-soft)}
   .bottom a[aria-current=page] svg{transform:translateY(-1px) scale(1.08)}
   .bottom svg{transition:transform .3s var(--ease)}
@@ -245,14 +245,23 @@ tr.click{cursor:pointer}
 .low-pill::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--bad);animation:pulse 1.6s infinite}
 
 /* bar chart */
-.bars{display:flex;gap:12px;align-items:end;height:190px;padding-top:32px}
-.bars div{position:relative;flex:1;display:flex;flex-direction:column;justify-content:end;align-items:center;height:100%;font-size:13px;color:var(--muted);min-width:0}
-.bars i{display:block;width:62%;max-width:46px;background:linear-gradient(180deg,var(--accent2),var(--accent));border-radius:8px 8px 8px 8px;min-height:3px;transform-origin:bottom;animation:grow var(--dur) var(--ease) backwards;transition:transform .2s}
-.bars div:nth-child(2) i{animation-delay:.05s}.bars div:nth-child(3) i{animation-delay:.1s}.bars div:nth-child(4) i{animation-delay:.15s}.bars div:nth-child(5) i{animation-delay:.2s}.bars div:nth-child(6) i{animation-delay:.25s}.bars div:nth-child(7) i{animation-delay:.3s}
-.bars div.today i{background:var(--gold)}
-.bars div:hover i{filter:brightness(1.15) saturate(1.2)}
-.bars div[data-tip]:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% - 18px);white-space:nowrap;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;padding:4px 12px;border-radius:8px;box-shadow:var(--shadow-lg);animation:pop var(--dur-fast) ease both;z-index:3}
-.bars span{white-space:nowrap;margin-top:8px}.bars b{font-size:var(--fs-13);color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+/* 0.63: each day is a column (a list item a keyboard can reach); its bar is --h % of the plot's height, set by app.js from the
+   day's sales, and the figure sits on top of the bar. (Before, the bar's own height was a percentage of a column that shrank it:
+   every day looked almost the same height whatever it sold.) */
+.bars{display:flex;gap:12px;align-items:stretch;height:200px;padding-top:24px}
+.bars > div{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;height:100%;font-size:13px;color:var(--muted);min-width:0;border-radius:8px}
+.bars .plot{position:relative;flex:1;min-height:0;width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.bars i{display:block;width:62%;max-width:46px;height:calc(var(--h, 0) * 1%);background:linear-gradient(180deg,var(--accent2),var(--accent));border-radius:8px 8px 8px 8px;min-height:3px;transform-origin:bottom;animation:grow var(--dur) var(--ease) backwards;transition:transform .2s}
+.bars > div:nth-child(2) i{animation-delay:.05s}.bars > div:nth-child(3) i{animation-delay:.1s}.bars > div:nth-child(4) i{animation-delay:.15s}.bars > div:nth-child(5) i{animation-delay:.2s}.bars > div:nth-child(6) i{animation-delay:.25s}.bars > div:nth-child(7) i{animation-delay:.3s}
+.bars > div.today i{background:var(--gold)}
+.bars > div:hover i{filter:brightness(1.15) saturate(1.2)}
+/* the day in full (date · sales · litres) on hover, on keyboard focus and on a tap; wraps on a phone, and the outer days open inwards */
+.bars > div[data-tip]:is(:hover,:focus)::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 2px);width:max-content;max-width:min(240px,60vw);white-space:normal;text-align:center;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;padding:4px 12px;border-radius:8px;box-shadow:var(--shadow-lg);animation:pop var(--dur-fast) ease both;z-index:3;pointer-events:none}
+.bars > div[data-tip]:nth-child(-n+2)::after{inset-inline-start:0}
+.bars > div[data-tip]:nth-last-child(-n+2)::after{inset-inline-end:0}
+.bars span{white-space:nowrap;margin-top:8px}
+.bars b{position:absolute;bottom:calc(var(--h, 0) * 1% + 4px);inset-inline:0;text-align:center;white-space:nowrap;font-size:var(--fs-13);color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.bars > div[data-tip]:is(:hover,:focus) b{opacity:0}   /* its tooltip says the same figure in full: no half-covered label under it */
 .feed{display:flex;flex-direction:column}
 .feed .it{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px dashed var(--line);animation:rise var(--dur) var(--ease) backwards;animation-delay:calc(var(--i,0) * 60ms)}
 .feed .it:last-child{border-bottom:0}
@@ -781,13 +790,13 @@ body{font-size:var(--fs-15)}
 @media (max-width:380px){
   .grid:not(:has(> label, > .field, > div > input, > div > select, > div > textarea)){grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2)}   /* figures two by two; forms stay one column */
   .grid:has(> label, > .field, > div > input, > div > select, > div > textarea){grid-template-columns:minmax(0,1fr)}
-  .bottom a{font-size:var(--fs-13);padding-inline:2px}
+  .bottom :is(a,button){font-size:var(--fs-13);padding-inline:2px}
   .top .iconbtn{width:44px;height:44px}
 }
 /* phones held sideways: keep the bottom bar out of the way */
 @media (max-width:900px) and (max-height:480px) and (orientation:landscape){
   .bottom{inset-inline:auto;inset-inline-end:10px;width:min(360px,60vw)}
-  .bottom a{flex-direction:row;gap:8px;padding:8px 8px}
+  .bottom :is(a,button){flex-direction:row;gap:8px;padding:8px 8px}
   main{padding-bottom:72px}
 }
 /* touch screens: no hover lift, bigger targets */
@@ -876,7 +885,7 @@ a.btn.wa-go.sm{min-height:36px;padding:4px 12px;font-size:13px;border-radius:8px
     .top .tools .xl,.top .tools .iconbtn.theme,.top .tools .iconbtn.out{display:none}
     .side .ph-only{display:flex}
     .top select.compact{max-width:42vw;text-overflow:ellipsis}
-    .bottom a{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .bottom :is(a,button){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   }
   /* a narrow phone: the screen title may take two lines instead of being cut after a few letters, and the station picker gives it room */
   @media (max-width:420px){
@@ -1045,8 +1054,8 @@ kbd{display:inline-block;min-width:2.2em;padding:var(--sp-1) var(--sp-2);border:
   /* the week's bars: lit from above with a gold cap; today in brushed gold */
   .bars i{position:relative;overflow:hidden;box-shadow:inset 0 1px 0 color-mix(in srgb,var(--white) 30%,transparent),0 10px 18px -12px color-mix(in srgb,var(--accent) 80%,transparent)}
   .bars i::after{content:"";position:absolute;inset-inline:0;top:0;height:3px;border-radius:8px 8px 0 0;background:var(--gold2);opacity:.9}
-  .bars div.today i{background:var(--metal)}
-  .bars div.today i::after{content:none}
+  .bars > div.today i{background:var(--metal)}
+  .bars > div.today i::after{content:none}
 
   /* tanks: a glass tube; the liquid moves (public/motion.css) */
   .tankviz{border-color:color-mix(in srgb,var(--gold) 30%,var(--line2));box-shadow:inset 0 -12px 22px -10px color-mix(in srgb,var(--black) 18%,transparent),inset 6px 0 12px -8px color-mix(in srgb,var(--white) 55%,transparent),0 14px 28px -18px color-mix(in srgb,var(--black) 45%,transparent)}
@@ -1069,3 +1078,73 @@ kbd{display:inline-block;min-width:2.2em;padding:var(--sp-1) var(--sp-2);border:
   }
 }
 @media (forced-colors:active){.hero .big{color:CanvasText;background:none}}
+
+/* =====================================================================================================
+   0.63 — UX pass (docs/UI-AUDIT.md «0.63»): a way past the menu, quick jump, the offline strip, empty states that say what to do,
+   phone cards headed by a name. The same tokens, face and motion as the rest (ADR-43, ADR-47).
+   ===================================================================================================== */
+/* the keyboard's first stop: past the menu to the screen itself; hidden until it has focus */
+.skip{position:fixed;top:var(--sp-2);inset-inline-start:var(--sp-2);z-index:var(--z-toast);padding:var(--sp-2) var(--sp-4);border-radius:var(--r-sm);background:var(--accent);color:var(--accent-ink);font-weight:700;text-decoration:none;box-shadow:var(--shadow-lg);transform:translateY(-200%);transition:transform var(--dur-fast) var(--ease)}
+.skip:focus{transform:none}
+/* read aloud, never seen (the status line of saves, the palette's count) */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+/* where focus lands after a move (tabindex=-1, set by the app): no ring, nothing there to press */
+#main:focus,.top h1:focus{outline:none}
+
+/* the title bar's quick jump: reads as a search box, works as a button (Ctrl K) */
+.top .jumpbtn{display:inline-flex;align-items:center;gap:var(--sp-2);color:var(--muted);font-weight:600}
+.top .jumpbtn svg{flex:none}
+.top .jumpbtn kbd{min-width:0;padding:2px var(--sp-1);margin-inline-start:var(--sp-1)}
+/* a laptop (901–1439 px: a 1366 screen, or a 1920 one at 125–150 %): the screen's title stays whole and the tools give way in steps;
+   whatever leaves the bar is still in the side menu */
+@media (min-width:901px) and (max-width:1439px){.top .jumpbtn .jl,.top .tools .iconbtn.theme{display:none}.side .ph-only.th{display:flex}}   /* the magnifier and «Ctrl K» stay; light/dark moves into the menu */
+@media (min-width:901px) and (max-width:1279px){.top .tools .top-acct{display:none}}   /* preferences and the account: the menu's «account» group */
+@media (min-width:901px) and (max-width:1099px){.top .jumpbtn kbd,.top .tools .xl{display:none}.side .ph-only.xl{display:flex}}   /* Excel moves into the menu, as on the phone */
+
+/* offline: one quiet line under the title, in the warning colour of .note.warn; it leaves when the connection is back */
+.netbar{order:9;flex:1 0 100%;display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);border-radius:var(--r-sm);font-size:var(--fs-13);color:var(--ink);
+  background:color-mix(in srgb,var(--warn) 14%,var(--surface));border:1px solid color-mix(in srgb,var(--warn) 45%,var(--line));animation:fade var(--dur) ease both}
+.netbar svg{flex:none;color:var(--warn)}
+.top:has(> .netbar){flex-wrap:wrap}
+
+/* quick jump: a palette near the top of the screen (where the eye already is, and above a phone's keyboard) */
+.jump-modal{align-items:flex-start;padding-top:min(12vh,96px)}
+.jump-modal > .card{max-width:600px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:var(--sp-3)}
+.jump-modal > .card > h2{grid-column:1;grid-row:1;margin:0}
+.jump-modal > .card > .row{grid-column:2;grid-row:1;margin:0}
+.jump-modal > .card > .jump{grid-column:1 / -1;grid-row:2;margin-top:var(--sp-3)}
+.jump{display:flex;flex-direction:column;gap:var(--sp-2);min-width:0}
+.jump-in{min-height:48px;font-size:var(--fs-17);background:var(--surface)}
+.jump-list{max-height:min(52vh,440px);overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px}
+.jump-list:empty{display:none}
+.jump-g{padding:var(--sp-2) var(--sp-3) var(--sp-1);font-size:var(--fs-13);font-weight:700;color:var(--muted)}
+.jump-o{display:flex;align-items:center;gap:var(--sp-3);min-height:44px;padding:var(--sp-1) var(--sp-3);border-radius:var(--r-sm);border-inline-start:3px solid transparent;cursor:pointer}
+.jump-o[aria-selected=true]{background:var(--accent-soft);border-inline-start-color:var(--gold)}
+.jump-ic{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:var(--r-sm);background:var(--surface2);color:var(--accent)}
+.jump-o[aria-selected=true] .jump-ic{background:var(--surface)}
+.jump-l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-15);font-weight:700}
+.jump-s{flex:0 1 auto;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-13);color:var(--muted)}
+.jump-none{margin:0;padding:var(--sp-4) var(--sp-3);text-align:center;color:var(--muted);font-size:var(--fs-15)}
+.jump-keys{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1);margin:0;font-size:var(--fs-13);color:var(--muted)}
+.jump-keys kbd:not(:first-child){margin-inline-start:var(--sp-3)}
+@media (hover:none){.jump-keys{display:none}}   /* a touch screen has no arrow keys to explain */
+@media (max-width:600px){
+  .jump-modal{padding:0}
+  .jump-modal > .card{border-radius:0 0 12px 12px;max-height:none;padding-top:calc(var(--sp-4) + env(safe-area-inset-top,0px));padding-bottom:var(--sp-4);animation:pop var(--dur-fast) var(--ease) both}
+  .jump-list{max-height:min(44vh,360px)}   /* the keyboard takes the lower half */
+}
+
+/* empty: what is missing, and the next step (a button when there is one) */
+.empty{display:flex;flex-direction:column;align-items:center;gap:var(--sp-2);padding:var(--sp-5) var(--sp-4);text-align:center;border:1px dashed var(--line2);border-radius:var(--r-md);background:color-mix(in srgb,var(--surface2) 55%,transparent)}
+.empty-ic{display:grid;place-items:center;width:48px;height:48px;border-radius:var(--r-pill);background:var(--accent-soft);color:var(--accent)}
+.empty-t{margin:0;font-size:var(--fs-17);font-weight:700;color:var(--ink)}
+.empty-h{margin:0;max-width:44ch;font-size:var(--fs-13);color:var(--muted)}
+.empty .row{justify-content:center;margin-top:var(--sp-2)}
+
+/* phone cards (cardify): a column marked «title» heads the card in bold without a label; a «skip» column (a row counter) is not a line */
+@media screen and (max-width:600px){
+  table[data-cards] td[data-card=skip]{display:none!important}
+  table[data-cards] tr:has(> td[data-card=title]){display:flex;flex-direction:column}
+  table[data-cards] tr:has(> td[data-card=title]) > td{border-top:1px dashed var(--line)}
+  table[data-cards] tr:has(> td[data-card=title]) > td[data-card=title]{order:-1;border-top:0;justify-content:flex-start;text-align:start;padding-bottom:var(--sp-2);font-size:var(--fs-17)}
+}
