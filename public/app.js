@@ -724,43 +724,50 @@ window.FPFMT = (function () {
   /* ---------- views ---------- */
   const VIEWS = {
     async dash(main) {
-      const [d, recent, cur] = await Promise.all([api('GET', sp('/dashboard')), api('GET', sp(`/sales?date=${todayIso()}&limit=6`)), api('GET', sp('/shifts/current')).catch(() => ({ shift: null }))]);
-      const hr = +FPFMT.dt('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: S.st.timezone }).format(new Date());
+      /* 0.64: no banner. Order: the figures strip, what needs a decision, the tanks, the week. Everything comes from data the server already gives. */
+      const canRep = cd('report.read'), today = todayIso();
+      const [d, cur, al, sm] = await Promise.all([api('GET', sp('/dashboard')), api('GET', sp('/shifts/current')).catch(() => ({ shift: null })),
+        canRep ? api('GET', sp('/alerts')).catch(() => null) : null, canRep ? api('GET', sp(`/summary?from=${today}&to=${today}`)).catch(() => null) : null]);
       const go = (k) => () => { location.hash = '#' + k; };
-      const big = countUp(h('div', { class: 'big' }), d.sales.gross, money);
-      main.append(h('section', { class: 'hero' },
-        h('div', { class: 'hero-grid' },
-          h('div', null, h('div', { class: 'hello' }, T(hr < 12 ? 'goodMorning' : 'goodEvening'), '، ', S.user.name), h('h2', null, S.st.name),
-            h('div', { class: 'sub' }, dtf({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(todayIso() + 'T12:00:00Z')), ' ',
-              cur.shift ? h('span', { class: 'live' }, h('i'), T('liveShift', { n: cur.shift.id })) : null)),
-          h('div', null, h('div', { class: 'hello' }, T('salesToday')), big, h('div', { class: 'sub' }, T('txCount', { n: nfmt(0).format(d.sales.n) }), ' · ', vol(d.sales.qty, 0)))),
-        h('div', { class: 'actions' }, cd('sale.create') ? h('button', { class: 'btn gold', onclick: go('sales') }, T('newSaleBtn')) : null,
-          cd('shift.open', 'shift.approve') ? h('button', { class: 'btn ghost', onclick: go('shift') }, T('shift')) : null,
-          cd('report.read') ? h('button', { class: 'btn ghost', onclick: go('fin') }, T('fin')) : null)));
-      const kpi = (ic, k, n, fmt, gold) => h('div', { class: 'kpi' + (gold ? ' g' : '') }, h('div', { class: 'ic' }, icon(ic, 24)), h('div', null, h('div', { class: 'k' }, k), countUp(h('div', { class: 'v' }), n, fmt)));
-      /* 0.63: the hero already gives today's total, count and litres; the tiles under it used to repeat the total and the litres.
-         They now split the day: what came in cash (the box) and what went on credit (the customers' accounts). */
-      const cash = d.sales.cash || 0;
-      main.append(h('div', { class: 'kpis' }, kpi('box', T('cashToday'), cash, money), kpi('acct', T('creditToday'), d.sales.gross - cash, money),
-        kpi('exp', T('expToday'), d.expenses, money, true), kpi('cust', T('recv'), d.receivables, money, true)));
-      /* 0.63: a bar's height is its share of the week's best day. Its value and its date used to share one column with it, so a tall
-         bar was squeezed into the room they left and every good day drew at the same height (5,286 as tall as 3,949). The bar now has
-         the plot area to itself and its value rides on its top. Each day takes the focus (Tab, or a tap) to show its date, amount and
-         litres, and a screen reader reads the week as a list. */
+      main.dataset.screen = 'dash';
+      const y = d.series[d.series.length - 2], yg = y ? y.gross : 0;
+      const vs = yg > 0 && d.sales.gross > 0 ? Math.round((d.sales.gross - yg) * 100 / yg) : null;
+      const late = al && al.alerts.find(a => a.kind === 'late_customers');
+      const cell = (tab, k, v, note, cls) => h('a', { class: 'cell ' + (cls || ''), href: '#' + tab }, h('span', { class: 'k' }, k), h('b', { class: 'v num' }, v), h('span', { class: 'n' }, note));
+      const margin = sm ? sm.gross_margin : null;
+      main.append(h('div', { class: 'strip', role: 'group', 'aria-label': T('dash') },
+        cell('sales', T('salesToday'), countUp(h('span'), d.sales.gross, money), [vol(d.sales.qty, 0), ' · ', T('txCount', { n: nfmt(0).format(d.sales.n) }), vs != null ? ' · ' + (vs >= 0 ? '▲ ' : '▼ ') + T('u.vsYest', { p: nfmt(0).format(Math.abs(vs)) }) : ''], vs != null && vs < 0 ? 'warn' : ''),
+        cell('box', T('u.cashSales'), money(d.sales.cash || 0), T('creditToday') + ': ' + money(d.sales.gross - (d.sales.cash || 0))),
+        cell('cust', T('recv'), money(d.receivables), late ? T('u.overdue90') + ': ' + money(late.amount) : T('expToday') + ': ' + money(d.expenses), late ? 'bad' : ''),
+        canRep ? cell('fin', T('u.margin'), margin != null ? money(margin) : T('u.noSummary'), margin != null && sm.totals.net ? T('u.ofSales', { p: nfmt(1).format(margin * 100 / sm.totals.net) }) : '') : null));
+      /* what needs a decision: the smart alerts (src/alerts.js), one line and one button each */
+      const rows = al ? al.alerts.slice(0, 5) : [];
+      const line = (a) => (window.FP.alertLine ? window.FP.alertLine(a) : '');
+      const decide = canRep ? h('section', { class: 'card pane' }, h('h2', null, T('u.decide'), al && al.alerts.length > 5 ? h('button', { class: 'linkbtn', type: 'button', onclick: () => window.FP.showAlerts && window.FP.showAlerts() }, T('u.showAll')) : null),
+        rows.length ? h('ul', { class: 'decide' }, rows.map(a => h('li', { class: 'sev-' + a.severity },
+          h('span', { class: 'dot', 'aria-hidden': 'true' }), h('div', { class: 'tx' }, h('b', null, T('al.' + a.kind), a.n > 1 ? ` (${a.n})` : ''), h('span', { class: 'muted' }, line(a))),
+          h('a', { class: 'btn ghost sm', href: '#' + a.tab }, T(a.tab))))) : h('p', { class: 'note good' }, T(al ? 'u.allClear' : 'u.loadFail'))) : null;
+      const fuelCls = (n) => /ديزل|diesel|gasoil|gazole|سولار/i.test(n || '') ? 'dsl' : /غاز|gas\b|lpg/i.test(n || '') ? 'gas' : 'pet';
+      const tanks = h('section', { class: 'card pane' }, h('h2', null, T('u.tanksT'), h('span', { class: 'muted small' }, T('u.reorder'))),
+        d.tanks.length ? h('ul', { class: 'tk' }, d.tanks.map(t => { const minPct = t.capacity_ml ? Math.min(100, t.min_ml * 100 / t.capacity_ml) : 0;
+          const cov = t.days_left != null ? Math.floor(t.days_left) : null;
+          const g = h('div', { class: 'gauge ' + fuelCls(t.fuel_name), role: 'img', 'aria-label': `${t.name} ${t.pct}%` }, h('i', { 'data-w': Math.min(100, t.pct) }), minPct ? h('u', { style: `inset-inline-start:${minPct}%`, title: T('u.reorder') }) : null);
+          return h('li', null, h('div', { class: 'tk-h' }, h('b', null, h('span', { class: 'fd ' + fuelCls(t.fuel_name), 'aria-hidden': 'true' }), t.name),
+            cov != null ? h('span', { class: 'pill ' + (cov <= 3 || t.low ? 'bad' : cov <= 7 ? 'warn' : 'ok') }, T('u.covers', { n: cov })) : null), g,
+            h('div', { class: 'tk-f muted' }, h('span', { class: 'num' }, T('u.ofCap', { a: vol(t.level_ml, 0), b: vol(t.capacity_ml, 0) })), h('span', { class: 'num' }, nfmt(0).format(t.pct) + '%'))); }))
+          : h('p', { class: 'muted' }, T('addFirst')),
+        cur.shift ? h('div', { class: 'shiftline' }, h('span', { class: 'live' }, h('i'), T('liveShift', { n: cur.shift.id })), cd('shift.open', 'shift.approve') ? h('button', { class: 'btn ghost sm', type: 'button', onclick: go('shift') }, T('shift')) : null) : null);
+      /* the week: a bar's height is its share of the best day; each day takes the focus to show date, amount and litres */
       const max = Math.max(1, ...d.series.map(x => x.gross)), series = P.lang === 'ar' ? d.series.slice().reverse() : d.series, narrow = matchMedia('(max-width:480px)').matches;
-      const bars = h('div', { class: 'bars', role: 'list', 'aria-label': T('last7') }, series.map(x => {
+      const bars = h('div', { class: 'bars', role: 'list', 'aria-label': T('u.week') }, series.map(x => {
         const tip = `${fdate(x.date)} · ${money(x.gross)} · ${vol(x.qty_ml, 0)}`;
         const col = h('div', { role: 'listitem', tabindex: '0', class: x.date === d.today ? 'today' : null, 'data-tip': tip, 'aria-label': tip },
           h('div', { class: 'plot', 'aria-hidden': 'true' }, h('b', null, x.gross ? nfmt(narrow ? 0 : 1).format(x.gross / Math.pow(10, dec()) / 1000) : ''), h('i')),
           h('span', { 'aria-hidden': 'true' }, dtf({ day: 'numeric', month: 'numeric' }).format(new Date(x.date + 'T12:00:00Z'))));
-        col.style.setProperty('--h', String(Math.max(1.5, Math.round(x.gross * 1000 / max) / 10)));   // per cent of the plot area
+        col.style.setProperty('--h', String(Math.max(1.5, Math.round(x.gross * 1000 / max) / 10)));
         return col; }));
-      main.append(h('div', { class: 'grid2' },
-        sec(T('tanks'), d.tanks.length ? h('div', { class: 'tanks' }, d.tanks.map(tankViz)) : h('p', { class: 'muted' }, T('addFirst'))),
-        sec(T('last7'), bars)));
-      if (recent.length) main.append(sec(T('recentSales'), h('div', { class: 'feed' }, recent.map((s, i) => { const it = h('div', { class: 'it' }, h('div', { class: 'dot ' + s.pay_type }, icon('sales', 18)),
-        h('div', { class: 'grow' }, h('b', null, s.pump_name, ' · ', s.fuel_name), h('div', { class: 'muted small' }, ftime(s.created_at), ' · ', vol(s.quantity_ml, 0), s.customer_name ? ' · ' + s.customer_name : '')),
-        s.voided_at ? h('span', { class: 'struck' }, money(s.gross)) : h('span', { class: 'amt' }, money(s.gross))); it.style.setProperty('--i', i); return it; }))));
+      const week = h('section', { class: 'card pane' }, h('h2', null, T('u.week'), h('span', { class: 'muted small' }, T('last7'))), bars);
+      main.append(h('div', { class: 'dash-grid' }, h('div', { class: 'dg-main' }, decide, week), h('div', { class: 'dg-side' }, tanks)));
     },
     async sales(main) {
       if (!S.pumps.length) return main.append(sec(null, h('p', { class: 'muted' }, T('addFirst'))));
