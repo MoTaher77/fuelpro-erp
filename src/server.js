@@ -23,6 +23,7 @@ const PR = require('./payroll');
 const RD = require('./readings');
 const auth = require('./auth');
 const { HttpError, notFound } = require('./errors');
+const { requestId, makeRequestLog, nowMs } = require('./reqlog');
 
 const PUBLIC = path.join(__dirname, '..', 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
@@ -31,8 +32,15 @@ const zlib = require('node:zlib');
 const HAS_ZLIB = typeof zlib.gzip === 'function' && typeof zlib.brotliCompress === 'function';   // the Artifact page has no zlib
 const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.svg', '.json', '.webmanifest']);
 
-function createApp({ registration = String(process.env.REGISTRATION || 'open').toLowerCase(), dbPath = process.env.DB_PATH || path.join(__dirname, '..', 'data', 'fuelpro.db'), secureCookie = process.env.COOKIE_SECURE === '1', trustProxy = process.env.TRUST_PROXY === '1', mailer = createMailer(), appUrl = process.env.APP_URL || `http://localhost:${process.env.PORT || 3000}`, waSender, waFetch, tgPoller } = {}) {
+/** The host of an Origin header, or null when it is not a URL at all (`Origin: null` is sent by sandboxed pages and some redirects: it is cross-origin, not an error). */
+function hostOf(origin) { try { return new URL(origin).host; } catch { return null; } }
+/** A route parameter, percent-decoded; a malformed «%» is the caller's mistake (400), not the server's (it used to be a 500). */
+function decodeParam(v) { try { return decodeURIComponent(v); } catch { throw new HttpError(400, 'BAD_REQUEST', 'Malformed URL'); } }
+
+function createApp({ registration = String(process.env.REGISTRATION || 'open').toLowerCase(), dbPath = process.env.DB_PATH || path.join(__dirname, '..', 'data', 'fuelpro.db'), secureCookie = process.env.COOKIE_SECURE === '1', trustProxy = process.env.TRUST_PROXY === '1', mailer = createMailer(), appUrl = process.env.APP_URL || `http://localhost:${process.env.PORT || 3000}`, waSender, waFetch, tgPoller, log = null } = {}) {
   const db = openDb(dbPath);
+  /* one JSON line per request that matters (src/reqlog.js); `log` is a function(line) or { write, mode, slowMs }; none = silent (tests, scripts) */
+  const reqLog = log ? makeRequestLog(typeof log === 'function' ? log : log.write, typeof log === 'function' ? {} : log) : null;
   const BK = require('./backup');
   const backupTimer = BK.schedule(db, dbPath);
   /* the WhatsApp sender runs beside a real database (not the in-memory test ones unless a test asks) */
@@ -46,7 +54,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   const route = (method, pattern, handler, opts = {}) => {
     const keys = [];
     const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$');
-    routes.push({ method, re, keys, handler, public: !!opts.public, maxBody: opts.maxBody, raw: !!opts.raw });
+    routes.push({ method, re, keys, handler, pattern, public: !!opts.public, maxBody: opts.maxBody, raw: !!opts.raw });
   };
   const id = (v) => { const n = Number(v); if (!Number.isSafeInteger(n) || n < 1) throw new HttpError(400, 'VALIDATION', 'Invalid id'); return n; };
 
@@ -386,13 +394,21 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   }
 
   const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, 'http://x');
+    /* 0.61.3 (KI-40): every answer carries X-Request-Id and, if it is worth a line, one JSON line is written when the answer is complete.
+       (The in-page Artifact edition has a minimal `res` without these methods: both are skipped there.) */
+    const rec = { id: requestId(req.headers), t0: nowMs(), method: req.method, route: null };
+    if (typeof res.setHeader === 'function') res.setHeader('X-Request-Id', rec.id);
+    if (reqLog && typeof res.once === 'function') res.once('close', () => reqLog(rec, res));
     /* behind a proxy: Cloudflare's own CF-Connecting-IP (clients cannot forge it), else the last X-Forwarded-For hop the proxy added */
     const xff = String(req.headers['x-forwarded-for'] || '').split(',').map(x => x.trim()).filter(Boolean);
-    const ip = (trustProxy ? (req.headers['cf-connecting-ip'] || xff[xff.length - 1]) : null) || req.socket.remoteAddress || '';
+    const ip = (trustProxy ? (req.headers['cf-connecting-ip'] || xff[xff.length - 1]) : null) || req.socket.remoteAddress || ''; rec.ip = ip;
     try {
+      /* this parse used to sit OUTSIDE the try: one unauthenticated request for «//[» threw inside an async handler, nobody caught it, and
+         Node ended the whole server process (measured 2026-12-06). Now it is a 400 like any other bad request. */
+      let url; try { url = new URL(req.url, 'http://x'); } catch { throw new HttpError(400, 'BAD_REQUEST', 'Malformed request target'); }
       if (!url.pathname.startsWith('/api/') && url.pathname !== '/healthz') {
         if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+        rec.static = true;   // app files: not logged unless the server failed (a bot probing /wp-login.php is Caddy's line, not ours)
         return serveStatic(req, res, url.pathname, url.search);
       }
       let matched = null;
@@ -400,13 +416,13 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
         const m = r.re.exec(url.pathname);
         if (m) { if (r.method === req.method) { matched = { r, m }; break; } else matched = matched || { wrongMethod: true }; }
       }
-      if (!matched) throw notFound('Route');
-      if (matched.wrongMethod) throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
-      const { r, m } = matched;
+      if (!matched) { rec.path = url.pathname; throw notFound('Route'); }
+      if (matched.wrongMethod) { rec.path = url.pathname; throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed'); }
+      const { r, m } = matched; rec.route = r.pattern;
       const mutating = req.method !== 'GET' && req.method !== 'HEAD';
       if (mutating) {   // CSRF: same-origin only + JSON only (cookies are SameSite=Strict as well)
         const origin = req.headers.origin;
-        if (origin && new URL(origin).host !== req.headers.host) throw new HttpError(403, 'CSRF', 'Cross-origin request blocked');
+        if (origin && hostOf(origin) !== req.headers.host) throw new HttpError(403, 'CSRF', 'Cross-origin request blocked');
         const ct = String(req.headers['content-type'] || '');
         if (!ct.startsWith('application/json') && Number(req.headers['content-length'] || 0) > 0) throw new HttpError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Use application/json');
       }
@@ -415,14 +431,16 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
       const token = parseCookies(req.headers.cookie)[COOKIE];
       const out = { headers: {} };
       const ctx = {
-        p: Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])])),
+        p: Object.fromEntries(r.keys.map((k, i) => [k, decodeParam(m[i + 1])])),
         q: Object.fromEntries(url.searchParams), body, raw: rawBody, headers: req.headers, ip, token, ua: String(req.headers['user-agent'] || '').slice(0, 300),
         setSession: (t) => { out.headers['Set-Cookie'] = `${COOKIE}=${t}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${7 * 24 * 3600}${secureCookie ? '; Secure' : ''}`; },
         clearSession: () => { out.headers['Set-Cookie'] = `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${secureCookie ? '; Secure' : ''}`; }
       };
-      if (!r.public) ctx.user = auth.loadSession(db, token);
+      if (!r.public) { ctx.user = auth.loadSession(db, token); rec.user = ctx.user.id; rec.org = ctx.user.org_id; }
+      if (/^\d{1,12}$/.test(ctx.p.sid || '')) rec.sid = Number(ctx.p.sid);
       let result = r.handler(ctx);
       if (result && typeof result.then === 'function') result = await result;   // the WhatsApp test calls Meta
+      if (mutating && result && result.body && result.body.duplicate === true) rec.replay = true;   // an idempotent repeat answered with the first document (ADR-58)
       if (result.text !== undefined) {   // a plain answer (Meta's webhook check echoes hub.challenge as it is)
         res.writeHead(result.status || 200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...secHeaders() });
         return res.end(String(result.text));
@@ -430,14 +448,18 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
       if (result.file) {   // a download (backups): stream the file
         const st = fs.statSync(result.file);
         res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': st.size, 'Content-Disposition': `attachment; filename="${path.basename(result.file)}"`, 'Cache-Control': 'no-store', ...secHeaders() });
-        return fs.createReadStream(result.file).pipe(res);
+        const rs = fs.createReadStream(result.file); rs.on('error', () => res.destroy()); return rs.pipe(res);   // a file that vanished mid-download must not end the process
       }
       send(res, result.status || 200, result.body, out.headers, req);
     } catch (e) {
-      if (e instanceof HttpError) return send(res, e.status, { error: { code: e.code, message: e.message, ...(e.extra ? { details: e.extra } : {}) } });
-      if (e && /constraint/i.test(String(e.message))) return send(res, 409, { error: { code: 'CONSTRAINT', message: 'The change violates a data integrity rule' } });
-      console.error('Unhandled error:', e);
-      send(res, 500, { error: { code: 'INTERNAL', message: 'Internal error' } });
+      try {   // nothing in here may throw: this handler is async, and a rejection nobody catches ends the process
+        if (res.headersSent) return res.destroy();
+        if (e instanceof HttpError) { rec.code = e.code; return send(res, e.status, { error: { code: e.code, message: e.message, ...(e.extra ? { details: e.extra } : {}) } }); }
+        if (e && /constraint/i.test(String(e.message))) { rec.code = 'CONSTRAINT'; rec.reason = e.message; return send(res, 409, { error: { code: 'CONSTRAINT', message: 'The change violates a data integrity rule', request_id: rec.id } }); }
+        rec.code = 'INTERNAL'; rec.reason = `${e && e.name}: ${e && e.message}`;
+        console.error(`Unhandled error [${rec.id}]:`, e);
+        send(res, 500, { error: { code: 'INTERNAL', message: 'Internal error', request_id: rec.id } });
+      } catch { try { res.destroy(); } catch { /* the connection is gone */ } }
     }
   });
   server.on('close', () => { if (backupTimer) clearInterval(backupTimer); if (stopWa) stopWa(); if (stopTg) stopTg(); WEB.stopAll(db); });
@@ -448,7 +470,8 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
 }
 
 if (require.main === module) {
-  const { server, warmStatic } = createApp();
+  const logMode = String(process.env.REQUEST_LOG || 'default').toLowerCase();   // default: writes, failures and slow answers | all | off
+  const { server, warmStatic } = createApp({ log: logMode === 'off' ? null : { write: (line) => process.stdout.write(line + '\n'), mode: logMode === 'all' ? 'all' : 'default', slowMs: Number(process.env.SLOW_MS) || 1000 } });
   if (!process.env.SMTP_HOST) console.warn('[mail] SMTP_HOST is not set: password-reset emails are printed to this log instead of being sent.');
   if (!process.env.APP_URL) console.warn('[mail] APP_URL is not set: reset links will point to http://localhost. Set APP_URL=https://your-domain.');
   if (!['open', 'first', 'closed'].includes(String(process.env.REGISTRATION || 'open').toLowerCase())) console.warn('[auth] REGISTRATION must be open, first or closed; treating an unknown value as open.');

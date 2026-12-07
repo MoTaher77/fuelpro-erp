@@ -246,7 +246,7 @@ window.FPFMT = (function () {
     }
     const text = await res.text(); let json; try { json = text ? JSON.parse(text) : undefined; } catch { json = undefined; }
     if (idem && (res.ok || (json && json.error && json.error.code === 'IDEMPOTENCY_KEY_CONFLICT'))) idemKeys.delete(path);   // saved (or replayed), or the key is another request's: the next save gets a new one
-    if (!res.ok) { const e = (json && json.error) || { code: 'ERR', message: res.statusText }; const err = new Error(D['err.' + e.code] ? T('err.' + e.code) : e.message); err.code = e.code; err.details = e.details; throw err; }
+    if (!res.ok) { const e = (json && json.error) || { code: 'ERR', message: res.statusText }; const err = new Error((D['err.' + e.code] ? T('err.' + e.code) : e.message) + (e.request_id ? ' [' + e.request_id + ']' : '')); err.code = e.code; err.details = e.details; err.request_id = e.request_id; throw err; }   // a 500 names its request id: one line in the server log
     return json;
   }
   const sp = (p) => `/api/stations/${S.sid}${p}`;
