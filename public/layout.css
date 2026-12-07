@@ -1,0 +1,65 @@
+/* FuelPro 0.64 — compact layout (owner's brief, 2026-12-07): data from the first line of the screen.
+   Loaded after app.css, so these rules win. Colours come from the theme variables only (the four palettes follow);
+   the scales below are the owner's: space 4/8/12/16/20/24, radius 6/8/10, heights 28/36/40 (44 on touch), type 12/13/14/17/22. */
+:root{
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:20px;--s6:24px;
+  --rad-sm:6px;--rad:8px;--rad-lg:10px;
+  --h-row:28px;--h-tool:36px;--h-form:40px;--h-top:52px;--touch:44px;
+  --t-12:12px;--t-13:13px;--t-14:14px;--t-17:17px;--t-22:22px;
+  --tr-h:40px;--tr-h-rep:32px;                  /* table row: lists 40, reports 30–32 */
+  --st-ok:var(--ok);--st-warn:var(--warn);--st-bad:var(--bad);
+  --st-ok-bg:#e6f2eb;--st-warn-bg:#fbefd6;--st-bad-bg:#fbe9e7;
+  --fuel-petrol:#1f5fa8;--fuel-diesel:#d0661a;--fuel-gas:#18a08c;
+  --warn:#7f5300;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--st-ok-bg:#12301f;--st-warn-bg:#352a0c;--st-bad-bg:#3a1713;--fuel-petrol:#6aa6ec;--fuel-diesel:#f09a5a;--fuel-gas:#4fd1bd;--warn:#e6b45a}}
+:root[data-theme=dark]{--st-ok-bg:#12301f;--st-warn-bg:#352a0c;--st-bad-bg:#3a1713;--fuel-petrol:#6aa6ec;--fuel-diesel:#f09a5a;--fuel-gas:#4fd1bd;--warn:#e6b45a}
+
+/* figures: equal-width digits, the sign stays on its side of the number */
+.num,td.num,th.num,td.f-num,.strip .v,.kpi b,.stat .v{font-variant-numeric:tabular-nums}
+.num,td.num{unicode-bidi:isolate;direction:ltr;text-align:end}
+
+/* ---------- the header: ONE line, 52 px ---------- */
+.top{height:var(--h-top);min-height:var(--h-top);padding-block:0;gap:var(--s3);flex-wrap:nowrap}
+.top h1.ttl{flex:none;margin:0;font-size:var(--t-17);line-height:1.2;max-width:34vw}
+.top .tools{margin-inline-start:auto;flex:none;gap:var(--s2)}
+.top .iconbtn{width:var(--h-tool);height:var(--h-tool);border-radius:var(--rad)}
+.top .btn.sm{min-height:var(--h-tool);padding-block:0;border-radius:var(--rad)}
+.top .subnav{flex:1 1 auto;min-width:0;align-self:stretch;margin:0;padding:0;gap:var(--s1);background:none;border:0;overflow-x:auto;scrollbar-width:none}
+.top .subnav a{min-height:0;height:100%;padding-inline:var(--s3);font-size:var(--t-14);border-bottom:2px solid transparent;margin:0;white-space:nowrap}
+.top .subnav a[aria-current=page]{border-bottom-color:var(--gold)}
+.top .tabsbtn{display:none}
+.top .uwrap{position:relative}
+.top .umbtn{display:inline-flex;align-items:center;gap:var(--s2);max-width:200px}
+.top .umbtn .uav{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:var(--t-12);font-weight:700}
+.top .umbtn .un{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.umenu{position:absolute;inset-inline-end:0;top:calc(100% + var(--s1));z-index:var(--z-modal);min-width:200px;padding:var(--s1);background:var(--surface);border:1px solid var(--line);border-radius:var(--rad-lg);box-shadow:var(--shadow-lg)}
+.umenu button{display:flex;align-items:center;width:100%;min-height:var(--h-tool);padding:0 var(--s3);font:inherit;font-size:var(--t-14);text-align:start;color:var(--ink);background:none;border:0;border-radius:var(--rad-sm);cursor:pointer}
+.umenu button:hover,.umenu button:focus-visible{background:var(--accent-soft)}
+.umenu button.danger{color:var(--bad)}
+.top .crumbs{display:none}
+
+/* the page: tighter frame, narrower menu on a laptop */
+@media (min-width:901px){
+  .layout{grid-template-columns:224px minmax(0,1fr)}
+  main{padding-block:var(--s3) var(--s6);gap:var(--s3)}
+  .top .umbtn .un{display:inline}
+}
+@media (min-width:901px) and (max-width:1099px){.top .umbtn .un{display:none}}
+.skel .sk.h1{height:56px}.skel .row4 .sk{height:64px}.skel .sk.big{height:220px}
+
+/* the phone: the screen's other tabs open from the title */
+@media (max-width:900px){
+  .top{gap:var(--s2)}
+  .top h1.ttl{max-width:none;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .top .tabsbtn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--touch);height:var(--touch);margin-inline-start:calc(var(--s2) * -1);border:0;background:none;color:var(--muted);cursor:pointer}
+  .top .tabsbtn svg{transition:transform var(--dur-fast) var(--ease)}
+  .top.tabs-open .tabsbtn svg{transform:rotate(180deg)}
+  .top .subnav{display:none;position:absolute;inset-inline:0;top:100%;flex-direction:column;height:auto;align-self:auto;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:var(--shadow-lg);padding:var(--s1) var(--s3);overflow:visible}
+  .top.tabs-open .subnav{display:flex}
+  .top .subnav a{height:var(--touch);border-bottom:0;border-inline-start:3px solid transparent;padding-inline:var(--s3)}
+  .top .subnav a[aria-current=page]{border-inline-start-color:var(--gold);background:var(--accent-soft)}
+  .top .umbtn{padding-inline:var(--s2)}.top .umbtn .un,.top .umbtn svg{display:none}
+  .top .iconbtn,.top .umbtn,.top .jumpbtn{min-width:var(--touch);height:var(--touch)}
+  .umenu button{min-height:var(--touch)}
+}

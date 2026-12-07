@@ -529,20 +529,30 @@ window.FPFMT = (function () {
       const bytes = X.build({ sheets, title: T(S.tab) });
       const a2 = h('a', { href: URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), download: `${T(S.tab)} ${todayIso()}.xlsx` });
       document.body.append(a2); a2.click(); setTimeout(() => { URL.revokeObjectURL(a2.href); a2.remove(); }, 1000); };
+    /* 0.64: one 52 px line — title, the hub's screens as tabs beside it, then search, alerts and the user's menu. The page's name appears once. */
+    const subnav = here && here[2].length > 1 ? h('nav', { class: 'subnav', id: 'subnav', 'aria-label': T(here[3]) }, here[2].map(k => h('a', { href: '#' + k, 'aria-current': S.tab === k ? 'page' : null }, T(k)))) : null;
+    const uMenu = h('div', { class: 'umenu', id: 'umenu', role: 'menu', hidden: true },
+      h('button', { type: 'button', role: 'menuitem', onclick: () => { closeU(); prefsDialog(); } }, T('prefs')),
+      h('button', { type: 'button', role: 'menuitem', onclick: () => { closeU(); accountDialog(); } }, S.user.name),
+      h('button', { type: 'button', role: 'menuitem', onclick: () => { toggleTheme(); } }, T('theme')),
+      h('button', { type: 'button', role: 'menuitem', title: T('xlsxHelp'), onclick: () => { closeU(); exportScreen(); } }, 'Excel'),
+      h('button', { type: 'button', role: 'menuitem', class: 'danger', onclick: () => { closeU(); signOut(); } }, T('signOut')));
+    const uBtn = h('button', { class: 'btn ghost sm umbtn', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-controls': 'umenu', title: S.user.name, onclick: (e) => { e.stopPropagation(); if (uMenu.hidden) openU(); else closeU(); } },
+      h('span', { class: 'uav', 'aria-hidden': 'true' }, [...(S.user.name || '?')][0]), h('span', { class: 'un' }, S.user.name), icon('chev', 14));
+    function closeU() { uMenu.hidden = true; uBtn.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', closeU); }
+    function openU() { uMenu.hidden = false; uBtn.setAttribute('aria-expanded', 'true'); setTimeout(() => document.addEventListener('click', closeU), 0); uMenu.querySelector('button')?.focus(); }
+    uMenu.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeU(); uBtn.focus(); } });
     const top = h('div', { class: 'top' },
       h('button', { class: 'iconbtn menubtn', 'aria-label': T('menu'), onclick: openMenu }, icon('menu')),
-      h('div', { class: 'ttl' }, here ? h('nav', { class: 'crumbs', 'aria-label': T('crumbs') }, h('span', null, T(here[0])), h('span', { 'aria-hidden': 'true' }, ' / '), h('span', { 'aria-current': 'page' }, T(here[3]))) : null,
-        h('h1', null, T(S.tab), h('span', { class: 'muted small' }, ' · ', S.st ? S.st.name : ''))),
+      h('h1', { class: 'ttl' }, T(S.tab)),
+      subnav ? h('button', { class: 'tabsbtn', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'subnav', 'aria-label': T(here[3]), onclick: (e) => { const o = top.classList.toggle('tabs-open'); e.currentTarget.setAttribute('aria-expanded', String(o)); } }, icon('chev', 16)) : null,
+      subnav,
       h('div', { class: 'tools' },
-        /* on a laptop the name gives way first, then «Ctrl K» (app.css): aria-label and title keep it for a screen reader and a pointer */
+        /* the name gives way first on a narrow laptop (app.css): aria-label and title keep it for a screen reader and a pointer */
         h('button', { class: 'btn ghost sm wide jumpbtn', type: 'button', 'aria-haspopup': 'dialog', 'aria-keyshortcuts': 'Control+K', 'aria-label': T('jump'), title: T('jump'), onclick: () => quickJump() }, icon('search', 18), h('span', { class: 'jl' }, T('jump')), h('kbd', { dir: 'ltr', 'aria-hidden': 'true' }, 'Ctrl K')),
         S.stations.length > 1 && h('select', { id: 'stSel', class: 'compact', 'aria-label': T('station'), onchange: guard(async (e) => { S.sid = +e.target.value; await loadBase(); render(); }) }, S.stations.map(s => h('option', { value: s.id, selected: s.id === S.sid }, s.name))),
         cd('report.read') ? h('button', { id: 'bell', class: 'iconbtn bell', 'aria-label': T('alerts'), title: T('alerts'), onclick: () => window.FP.showAlerts && window.FP.showAlerts() }, icon('bell'), h('span', { id: 'bellN', class: 'bell-n' })) : null,
-        h('button', { class: 'btn ghost sm xl', title: T('xlsxHelp'), onclick: exportScreen }, '⇩ Excel'),
-        h('button', { class: 'iconbtn theme', 'aria-label': T('theme'), title: T('theme'), onclick: toggleTheme }, icon('theme')),
-        h('button', { class: 'btn ghost sm wide top-acct', onclick: prefsDialog }, T('prefs')),   // also in the menu's «account» group: a narrow laptop drops them from the bar
-        h('button', { class: 'btn ghost sm wide top-acct', onclick: accountDialog }, S.user.name),
-        h('button', { class: 'iconbtn out', 'aria-label': T('signOut'), title: T('signOut'), onclick: signOut }, icon('out'))));
+        h('div', { class: 'uwrap' }, uBtn, uMenu)));
     const bottom = h('nav', { class: 'bottom', 'aria-label': T('menu') }, ['dash', 'sales', 'shift'].filter(k => tabs.includes(k)).map(k => h('a', { href: '#' + k, 'aria-current': S.tab === k ? 'page' : null, title: T(k) }, icon(k, 22), D['bn.' + k] ? T('bn.' + k) : T(k))),   // short names: one line each
       h('button', { type: 'button', class: 'bn-jump', 'aria-haspopup': 'dialog', onclick: () => quickJump() }, icon('search', 22), T('bnJump')),   // 0.63: find a screen or a statement in one tap
       h('a', { href: '#', onclick: (e) => { e.preventDefault(); openMenu(); } }, icon('menu', 22), T('more')));
@@ -554,11 +564,9 @@ window.FPFMT = (function () {
     const skel = h('main', { class: 'skel', 'aria-busy': 'true' }, h('div', { class: 'sk h1' }), h('div', { class: 'row4' }, h('div', { class: 'sk' }), h('div', { class: 'sk' }), h('div', { class: 'sk' }), h('div', { class: 'sk' })), h('div', { class: 'sk big' }));
     countNow = !countedTabs.has(S.tab); countedTabs.add(S.tab);
     const view = (async () => { try { await VIEWS[S.tab](main); } catch (e) { toast(e.message); } })();   // the data loads while the page changes
-    /* the hub's screens as tabs under the title (links: each keeps its address); one screen = no bar */
-    const subnav = here && here[2].length > 1 ? h('nav', { class: 'subnav', 'aria-label': T(here[3]) }, here[2].map(k => h('a', { href: '#' + k, 'aria-current': S.tab === k ? 'page' : null }, T(k)))) : null;
     /* 0.63: the first Tab stop skips the menu (WCAG 2.4.1); it goes to the screen, not to an address (#main is no screen) */
     const skip = h('a', { class: 'skip', href: '#main', onclick: (e) => { e.preventDefault(); const mm = document.getElementById('main'); if (mm) mm.focus(); } }, T('skipMain'));
-    await viewTransition(() => { root.replaceChildren(skip, h('div', { class: 'layout' }, side, h('div', { class: 'content' }, top, subnav, skel)), scrim, bottom); side.scrollTop = sideTop; placeInk(side); syncNet(); });
+    await viewTransition(() => { root.replaceChildren(skip, h('div', { class: 'layout' }, side, h('div', { class: 'content' }, top, skel)), scrim, bottom); side.scrollTop = sideTop; placeInk(side); syncNet(); });
     await view;
     if (!skel.isConnected) return;                        // another navigation replaced this screen meanwhile
     skel.replaceWith(main); fitTables(main); animateIn(main);   // columns fitted before the first paint: no jump (CLS 0)
