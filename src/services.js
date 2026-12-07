@@ -644,8 +644,10 @@ function voidDelivery(db, user, sid, id, reason) {
     L.post(db, { org_id: user.org_id, station_id: sid, date: d.business_date, source: 'stock_fix', source_id: d.id, user_id: user.id, memo: 'Stock value correction on delivery void', lines: L.inventoryFix(-d.net, moved) });
   }, { expectJournal: (d) => d.net + d.vat > 0 });
 }
+/* ADR-59 (KI-41): the stock screen's own «or» (SCREEN_PERMS.stock in public/app.js). Purchase cost and supplier of every delivery are not for plain `read`. */
+const DELIVERY_VIEW = ['delivery.create', 'adjust.create', 'report.read'];
 function listDeliveries(db, user, sid, q) {
-  station(db, user, sid); const { limit, before } = pageArgs(q);
+  needAny(user, DELIVERY_VIEW); station(db, user, sid); const { limit, before } = pageArgs(q);
   return db.prepare('SELECT d.*, t.name tank_name FROM deliveries d JOIN tanks t ON t.id=d.tank_id WHERE d.station_id=? AND d.id<? ORDER BY d.id DESC LIMIT ?').all(sid, before, limit);
 }
 function createAdjustment(db, user, sid, b) {
@@ -684,7 +686,7 @@ function createExpense(db, user, sid, b) {
 }
 function voidExpense(db, user, sid, id, reason) { return voidRow(db, user, sid, 'expenses', id, reason, 'expense.void'); }
 function listExpenses(db, user, sid, q) {
-  station(db, user, sid); const { limit, before } = pageArgs(q);
+  need(user, 'expense.create'); station(db, user, sid); const { limit, before } = pageArgs(q);   // the expenses screen's rule (SCREEN_PERMS.exp); the totals stay in the reports (report.read)
   const from = V.date(q.from, 'from', { optional: true }) || '0000-01-01', to = V.date(q.to, 'to', { optional: true }) || '9999-12-31';
   const bd = beforeDate(db, 'expenses', before, 'station_id=?', sid);
   return db.prepare('SELECT * FROM expenses WHERE station_id=? AND business_date BETWEEN ? AND ? AND (business_date<? OR (business_date=? AND id<?)) ORDER BY business_date DESC, id DESC LIMIT ?').all(sid, from, to, bd, bd, before, limit);

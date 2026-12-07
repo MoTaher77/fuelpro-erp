@@ -189,7 +189,7 @@ function createApp({ registration = String(process.env.REGISTRATION || 'open').t
   route('GET', '/api/stations/:sid/price-history', (c) => ({ body: B.priceHistory(db, c.user, st(c)) }));
   route('GET', '/api/brand', (c) => ({ body: B.getBrand(db, c.user) }));
   route('PATCH', '/api/brand', (c) => ({ body: B.setBrand(db, c.user, c.body) }));
-  route('GET', '/api/boxes', (c) => ({ body: B.boxes(db, c.user) }));
+  route('GET', '/api/boxes', (c) => ({ body: B.listBoxes(db, c.user) }));
   route('GET', '/api/stations/:sid/vouchers', (c) => ({ body: B.listVouchers(db, c.user, st(c), c.q) }));
   route('GET', '/api/stations/:sid/vouchers/:id', (c) => ({ body: B.getVoucher(db, c.user, st(c), id(c.p.id)) }));
   route('POST', '/api/stations/:sid/vouchers', (c) => { const r = B.createVoucher(db, c.user, st(c), c.body); if (!r.duplicate) WA.afterDoc(db, c.user, st(c), 'voucher', r.id); return made(r); });
