@@ -7,7 +7,7 @@ const { tx } = require('./db');
 const { bad, conflict, notFound } = require('./errors');
 const { divRound } = require('./money');
 const S = require('./services');
-const { need, audit, scoped, tzToday, resolveDate, pageArgs, openShift, station } = S;
+const { need, needAny, audit, scoped, tzToday, resolveDate, pageArgs, openShift, station } = S;
 
 /* documents that already appear on a party statement by themselves */
 const DOC_SOURCES = { customer: ['sale', 'payment', 'customer_opening', 'migration'], supplier: ['delivery', 'supplier_payment', 'supplier_opening', 'migration'] };
@@ -136,6 +136,9 @@ function boxes(db, user) {
   need(user, 'read'); L.ensureChart(db, user.org_id);
   return db.prepare("SELECT id, code, name_ar, name_en, box, sys, currency FROM accounts WHERE org_id=? AND active=1 AND is_group=0 AND (box IS NOT NULL OR sys IN('cash','bank')) ORDER BY code").all(user.org_id);
 }
+/** GET /api/boxes — the list the voucher form posts into. It is the vouchers screen's (SCREEN_PERMS.vch = journal.read) and whoever may post a voucher.
+    `boxes()` itself stays open to the reports that list the boxes for themselves (report.read); only this entry point is narrowed (ADR-59, KI-41). */
+function listBoxes(db, user) { needAny(user, ['journal.read', 'voucher.create']); return boxes(db, user); }
 function voucherWithLines(db, v) {
   return { ...v, lines: db.prepare(`SELECT l.*, a.code, a.name_ar, a.name_en,
       CASE l.party_type WHEN 'customer' THEN (SELECT name FROM customers WHERE id=l.party_id) WHEN 'supplier' THEN (SELECT name FROM suppliers WHERE id=l.party_id) END party_name
@@ -546,4 +549,4 @@ function periodize(st, q) {
   return { ...st, from, to, opening, entries: rows, balance: closing, total_debit: live.reduce((s, e) => s + e.debit, 0), total_credit: live.reduce((s, e) => s + e.credit, 0) };
 }
 
-module.exports = { stockMonthly, rateOn, listCurrencies, saveCurrency, setRate, revaluation, listAssets, saveAsset, runDepreciation, salesRegister, salesBill, purchases, purchaseDetail, profitByMonth, priceHistory, getBrand, setBrand, periodize, DOC_SOURCES, partyExtras, partyExtrasMany, accountTree, createAccount, updateAccount, checkLine, boxes, listVouchers, getVoucher, createVoucher, voidVoucher, shiftVoucherCash, meterSheet };
+module.exports = { stockMonthly, rateOn, listCurrencies, saveCurrency, setRate, revaluation, listAssets, saveAsset, runDepreciation, salesRegister, salesBill, purchases, purchaseDetail, profitByMonth, priceHistory, getBrand, setBrand, periodize, DOC_SOURCES, partyExtras, partyExtrasMany, accountTree, createAccount, updateAccount, checkLine, boxes, listBoxes, listVouchers, getVoucher, createVoucher: S.once('voucher', 'voucher.create', createVoucher), voidVoucher, shiftVoucherCash, meterSheet };

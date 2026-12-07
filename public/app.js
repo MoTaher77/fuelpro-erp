@@ -81,7 +81,8 @@ window.FPFMT = (function () {
     'err.INSUFFICIENT_STOCK': ['الكمية أكبر من رصيد الخزان. سجّل التوريد أو الجرد أولاً.', 'Quantity exceeds tank stock. Record the delivery or a stock count first.', "La quantité dépasse le stock. Enregistrez d'abord la livraison ou un inventaire."],
     'err.METER_NOT_INCREASING': ['القراءة الحالية يجب أن تكون أكبر من السابقة', 'The current reading must be greater than the previous one', "L'index actuel doit être supérieur au précédent"],
     'err.PRICE_NOT_SET': ['حدّد سعر الوقود أولاً من الإعداد', 'Set the fuel price in Setup first', "Définissez d'abord le prix du carburant"],
-    'err.OVERPAYMENT': ['الدفعة أكبر من رصيد العميل', 'The payment is larger than the balance', 'Le paiement dépasse le solde'], 'err.EXCEEDS_CAPACITY': ['الكمية تتجاوز سعة الخزان', 'The delivery exceeds the tank capacity', 'La livraison dépasse la capacité'],
+    'err.OVERPAYMENT': ['الدفعة أكبر من رصيد العميل', 'The payment is larger than the balance', 'Le paiement dépasse le solde'],
+    'err.IDEMPOTENCY_KEY_CONFLICT': ['ربما حُفظت محاولة سابقة من هذا النموذج بمبلغ أو بيانات مختلفة — راجع القائمة ثم احفظ من جديد إن لزم', 'An earlier attempt of this form may already be saved with different details — check the list, then save again if needed', 'Une tentative précédente de ce formulaire est peut-être déjà enregistrée avec d’autres données — vérifiez la liste, puis enregistrez à nouveau si besoin'], 'err.EXCEEDS_CAPACITY': ['الكمية تتجاوز سعة الخزان', 'The delivery exceeds the tank capacity', 'La livraison dépasse la capacité'],
     'err.BAD_CREDENTIALS': ['البريد أو كلمة المرور غير صحيحة', 'Email or password is incorrect', 'E-mail ou mot de passe incorrect'], 'err.TOO_MANY_ATTEMPTS': ['محاولات كثيرة. حاول لاحقاً.', 'Too many attempts. Try again later.', 'Trop de tentatives. Réessayez plus tard.'],
     'err.BAD_NUMBER': ['رقم غير صالح (تحقق من الخانات العشرية)', 'Invalid number (check the decimals)', 'Nombre invalide (vérifiez les décimales)'], 'err.STOCK_ALREADY_SOLD': ['بيع جزء من هذه الكمية. استخدم الجرد للتصحيح.', 'Part of this delivery was sold. Use a stock count to correct.', 'Une partie a déjà été vendue. Utilisez un inventaire.'],
     'err.WEAK_PASSWORD': ['كلمة المرور ضعيفة (10 أحرف على الأقل)', 'Password too weak (10+ characters)', 'Mot de passe trop faible (10 caractères min.)'], 'err.EMAIL_TAKEN': ['هذا البريد مسجّل مسبقاً', 'This email is already registered', 'Cet e-mail est déjà enregistré'],
@@ -220,9 +221,20 @@ window.FPFMT = (function () {
       }
     }
   }
+  /* 0.62.0 (ADR-58): a document that costs money carries a key per «save», so pressing save again after a lost reply cannot post it twice:
+     the server answers the second request with the first document (`duplicate: true`). The key is kept until the server confirms the save
+     — or says the key belongs to a different request — and an error that created nothing keeps it (the same key is accepted again).
+     Sales, readings and postings send their own `cid` as client_id; the paths below are the ones that had none. */
+  const IDEM_RE = /\/stations\/\d+\/(payments|vouchers|expenses|deliveries|adjustments|cash-moves|transfers|supplier-payments|employee-moves|payroll)$/;
+  const idemKeys = new Map();
+  const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 14));
   async function api(method, path, body) {
     const read = method === 'GET';
-    let res;
+    let res, idem = null;
+    if (method === 'POST' && body && typeof body === 'object' && body.client_id === undefined && IDEM_RE.test(path)) {
+      idem = idemKeys.get(path); if (!idem) idemKeys.set(path, idem = newKey());
+      body = { ...body, client_id: idem };
+    }
     for (let i = 0; ; i++) {
       try { res = await fetch(path, { method, headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }); }
       catch { if (read && i < NET_RETRY.length) { await new Promise(r => setTimeout(r, NET_RETRY[i])); continue; } throw netError(!read); }
@@ -233,7 +245,8 @@ window.FPFMT = (function () {
       break;
     }
     const text = await res.text(); let json; try { json = text ? JSON.parse(text) : undefined; } catch { json = undefined; }
-    if (!res.ok) { const e = (json && json.error) || { code: 'ERR', message: res.statusText }; const err = new Error(D['err.' + e.code] ? T('err.' + e.code) : e.message); err.code = e.code; err.details = e.details; throw err; }
+    if (idem && (res.ok || (json && json.error && json.error.code === 'IDEMPOTENCY_KEY_CONFLICT'))) idemKeys.delete(path);   // saved (or replayed), or the key is another request's: the next save gets a new one
+    if (!res.ok) { const e = (json && json.error) || { code: 'ERR', message: res.statusText }; const err = new Error((D['err.' + e.code] ? T('err.' + e.code) : e.message) + (e.request_id ? ' [' + e.request_id + ']' : '')); err.code = e.code; err.details = e.details; err.request_id = e.request_id; throw err; }   // a 500 names its request id: one line in the server log
     return json;
   }
   const sp = (p) => `/api/stations/${S.sid}${p}`;

@@ -15,7 +15,7 @@ const L = require('../src/ledger');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const EMAIL = arg('email'), DAYS = Number(arg('days', 365)), CUR = arg('currency');
 if (!EMAIL) { console.error('Usage: node scripts/fill-year.js --email you@example.com [--days 365] [--currency YER]'); process.exit(1); }
-const db = openDb(process.env.DB_PATH || path.join(__dirname, '..', 'data', 'demo.db'));
+const db = openDb(process.env.DB_PATH || path.join(__dirname, '..', 'data', 'demo.db'), 'normal');   // demo data: see seed-demo.js
 
 const u = db.prepare("SELECT * FROM users WHERE email=? AND role='owner'").get(EMAIL);
 if (!u) { console.error(`No owner account with e-mail ${EMAIL}`); process.exit(1); }

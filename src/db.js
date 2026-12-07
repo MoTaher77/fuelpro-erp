@@ -624,6 +624,23 @@ ALTER TABLE wa_settings ADD COLUMN web_daily INTEGER NOT NULL DEFAULT 150 CHECK(
 ALTER TABLE wa_outbox ADD COLUMN via TEXT CHECK(via IS NULL OR via IN('cloud','web'));
 ALTER TABLE wa_outbox ADD COLUMN no_cloud INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE msg_attempts ADD COLUMN via TEXT CHECK(via IS NULL OR via IN('cloud','web'));
+`,
+/* v30 (0.62.0): one key per money document (ADR-58). The screen sends `client_id` (one random key per «save», like the sales' own);
+   the server remembers, in the same transaction as the document, who used it, for what kind of document, a hash of the request and
+   the answer, so a second «save» after a lost reply gets the FIRST answer back instead of a second payment / voucher / expense /
+   delivery. Additive only: no existing table changes. A key is forgotten after 60 days (pruned when a new key is stored). */
+`
+CREATE TABLE IF NOT EXISTS idem_keys(
+  station_id INTEGER NOT NULL REFERENCES stations(id),
+  client_id  TEXT NOT NULL,
+  kind       TEXT NOT NULL,
+  user_id    INTEGER NOT NULL REFERENCES users(id),
+  req_hash   TEXT NOT NULL,
+  response   TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY(station_id, client_id)
+);
+CREATE INDEX IF NOT EXISTS idem_keys_at ON idem_keys(created_at);
 `
 ];
 
@@ -655,9 +672,15 @@ function pumpMachines(db) {
   }
 }
 
-function openDb(path) {
+/* How hard a commit is pushed to the disk (KI-42, ADR-59). With WAL, NORMAL keeps the file consistent after a power cut but the last answered
+   commits can be gone; FULL syncs the log on every commit, so «saved» on the screen is on the disk. DB_SYNC=normal|full — anything else
+   (a typo) is FULL: a durability setting must never get weaker by accident. */
+const SYNC_MODES = { normal: 'NORMAL', full: 'FULL' };
+const syncMode = (v) => SYNC_MODES[String(v || '').trim().toLowerCase()] || 'FULL';
+
+function openDb(path, sync = process.env.DB_SYNC) {
   const db = new DatabaseSync(path);
-  db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA synchronous=NORMAL;');
+  db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA synchronous=${syncMode(sync)};`);
   let v = db.prepare('PRAGMA user_version').get().user_version;
   for (; v < MIGRATIONS.length; v++) {
     const m = typeof MIGRATIONS[v] === 'string' ? { sql: MIGRATIONS[v] } : MIGRATIONS[v];

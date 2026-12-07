@@ -1,6 +1,6 @@
 # DATABASE-SCHEMA — FuelPro
 Engine: SQLite (built-in `node:sqlite`), WAL, foreign keys on. One file per install (`DB_PATH`, default `data/fuelpro.db`).
-Migrations: `MIGRATIONS` array in `src/db.js`, applied at startup inside a transaction, tracked by `PRAGMA user_version` (= **19**, VERIFIED 2026-11-27; v17 = employees, employee_moves, payroll_runs, payroll_lines; v18 = employees.legacy_account_id; v19 = `login_events` (sign-in history: org_id, user_id, at UTC, kind login/logout/failed/signed_out, reason, ip, device; kept 365 days) + `sessions.device`).
+Migrations: `MIGRATIONS` array in `src/db.js`, applied at startup inside a transaction, tracked by `PRAGMA user_version` (= **30**, VERIFIED 2026-12-07; the generated file below is exact for every table — v20–v29 are listed in CLAUDE.md §3, **v30 (0.62.0) = `idem_keys`**; v17 = employees, employee_moves, payroll_runs, payroll_lines; v18 = employees.legacy_account_id; v19 = `login_events` (sign-in history: org_id, user_id, at UTC, kind login/logout/failed/signed_out, reason, ip, device; kept 365 days) + `sessions.device`).
 Migration 3 rebuilt `users` with SQLite's 12-step procedure and opened the books from existing balances (tested: "upgrade from a v2 database").
 
 **Full column list (generated, always exact): [DATABASE-SCHEMA.generated.md](DATABASE-SCHEMA.generated.md)** — refresh with
@@ -15,6 +15,7 @@ Migration 3 rebuilt `users` with SQLite's 12-step procedure and opened the books
 | Parties | `customers`, `suppliers`, `supplier_payments` |
 | Stock ledger | `stock_moves` |
 | Accounting | `accounts`, `journals`, `journal_lines`, `vouchers`, `voucher_lines`, `currencies`, `exchange_rates`, `fixed_assets` |
+| Idempotency (v30, 0.62.0, ADR-58) | `idem_keys(station_id, client_id, kind, user_id, req_hash, response, created_at)`, PRIMARY KEY (station_id, client_id): one row per money document made with a `client_id` (payment, voucher, supplier payment, expense, delivery, stock count, cash move, transfer, employee move, payroll run); `response` is the first answer, `req_hash` the SHA-256 of the canonical request body; rows older than 60 days are deleted by the next insert. It is not a business table: no balance or report reads it, and sales / meter readings / daily postings keep their own `client_id` column |
 
 ## Indexes that carry the reports (v16, 0.26.0 — VERIFIED)
 `jl_journal_cover(journal_id, account_id, debit, credit)`, `jl_account_cover(account_id, journal_id, debit, credit)`,
@@ -60,3 +61,4 @@ Parties on journal lines: `party_type` + `party_id` (customer/supplier).
 
 ## Transactions
 `tx(db, fn)` in `src/db.js`: `BEGIN IMMEDIATE` at the outer level, `SAVEPOINT` when nested; any throw rolls everything back.
+Durability (0.62.0, ADR-59): `PRAGMA synchronous=FULL` by default — with WAL it syncs the log on every commit, so a save that was answered survives a power cut (`NORMAL`, used before, keeps the file consistent but may lose the last commits). `DB_SYNC=normal` returns to it; `scripts/bench-sync.js` measures the difference on a given disk.
