@@ -2,7 +2,7 @@
 
 ## 2026-12-07 — 0.63.0 UX/UI pass (ADR-60) — on branch `ccr-1cc9b0ca-13djxj`, PR open, NOT merged until the owner says «ادمج»
 - After merge: `sudo fuelpro-update` (no migration; service-worker cache v89, so phones and the laptop pick up the new screens on their next load). On the laptop: ship as usual (KI-02).
-- Owner, to try: Ctrl+K on the laptop (or «بحث» in the phone's bottom bar) → type part of a customer's name → Enter opens the statement; the dashboard's week chart now follows the sales; turn the phone's data off for a moment to see the offline strip.
+- Owner, to try: Ctrl+K on the laptop (or «بحث» in the phone's bottom bar) → type part of a customer's name → Enter opens the statement; the dashboard's week chart now follows the sales; turn the phone's data off for a moment to see the offline strip. On a laptop narrower than 1440 px the light/dark switch is in the side menu's account group («المظهر»); below 1280 px «التفضيلات» and the user's name are there too, and below 1100 px Excel.
 - Next UX steps if wanted: sortable column titles with a server order per list (KI-48); a `fuelpro-ui-critic` round on the new screens; try the palette with a real phone keyboard.
 - Still the owner's: KI-43, KI-45, ADR-57 (unchanged by this release).
 

@@ -707,3 +707,43 @@ test('phone (0.63): «بحث» in the bottom bar opens the quick jump at the top
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('laptop widths (0.63): every screen title fits whole in the title bar, in all three languages; a tool that leaves the bar is in the side menu', async () => {
+  const { ctx, page, errors } = await signedIn({ width: 1440, height: 800 });
+  const hrefs = (sel) => page.$$eval(sel, (as) => as.map((a) => a.getAttribute('href').slice(1)).filter((k) => /^[a-z]+$/.test(k)));
+  const tabs = [];   // every screen: the menu's sections and their tabs
+  for (const hub of await hrefs('aside.side a[href^="#"]')) {
+    if (hub !== 'dash') await openTab(page, hub);
+    for (const k of [hub, ...await hrefs('nav.subnav a[href^="#"]')]) if (!tabs.includes(k)) tabs.push(k);
+  }
+  assert.ok(tabs.length >= 20, 'all the screens: ' + tabs.join(','));
+  for (const lang of ['ar', 'en', 'fr']) {
+    await page.evaluate((l) => { localStorage.setItem('prefs', JSON.stringify({ ...window.FP.P, lang: l })); }, lang);
+    await page.reload(); await page.waitForSelector('main#main');
+    for (const width of [901, 1024, 1100, 1280, 1366, 1440]) {   // 1366 at 100 %, 1920 at 150 % = 1280, 1366 at 125 % = 1093, a tablet = 1024
+      await page.setViewportSize({ width, height: 800 });
+      const m = await page.evaluate((ks) => {
+        const h1 = document.querySelector('.top h1'), t = h1.firstChild, keep = t.textContent, r = document.createRange(), cut = [];
+        for (const k of ks) { t.textContent = window.FP.T(k); r.selectNodeContents(t); if (r.getBoundingClientRect().width > h1.clientWidth + 1) cut.push(t.textContent); }
+        t.textContent = keep;
+        return { cut, room: h1.clientWidth, wraps: [...document.querySelectorAll('.top .tools > *')].filter((b) => b.offsetParent && b.getBoundingClientRect().height > 48).length,
+          sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 };
+      }, tabs);
+      assert.deepEqual(m.cut, [], `${lang} ${width}px: titles cut short in ${m.room}px`);
+      assert.equal(m.wraps, 0, `${lang} ${width}px: no tool of the title bar wraps onto a second line`);
+      assert.equal(m.sideways, false, `${lang} ${width}px: the page does not scroll sideways`);
+    }
+  }
+  // at 1024 px the bar keeps the search, the station, the alerts and sign-out; light/dark, Excel, preferences and the account are one click away in the menu
+  await page.setViewportSize({ width: 1024, height: 800 });
+  const shown = await page.evaluate(() => ({ side: [...document.querySelectorAll('aside.side a')].filter((a) => a.offsetParent).map((a) => a.textContent.trim()),
+    jump: [document.querySelector('.top .jumpbtn').getAttribute('aria-label'), !!document.querySelector('.top .jumpbtn').offsetParent], want: ['theme', 'prefs'].map((k) => window.FP.T(k)), user: window.FP.S.user.name, name: window.FP.T('jump') }));
+  for (const t of [...shown.want, 'Excel', shown.user]) assert.ok(shown.side.includes(t), `«${t}» is in the menu at 1024 px`);
+  assert.deepEqual(shown.jump, [shown.name, true], 'the narrow search button keeps its name for a screen reader');
+  // at 1440 px light/dark is back in the bar and not twice in the menu
+  await page.setViewportSize({ width: 1440, height: 800 });
+  assert.equal(await page.evaluate(() => [...document.querySelectorAll('aside.side a')].filter((a) => a.offsetParent && a.textContent.trim() === window.FP.T('theme')).length), 0);
+  assert.ok(await page.locator('.top .iconbtn.theme').isVisible());
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

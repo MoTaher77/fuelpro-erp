@@ -1094,6 +1094,11 @@ kbd{display:inline-block;min-width:2.2em;padding:var(--sp-1) var(--sp-2);border:
 .top .jumpbtn{display:inline-flex;align-items:center;gap:var(--sp-2);color:var(--muted);font-weight:600}
 .top .jumpbtn svg{flex:none}
 .top .jumpbtn kbd{min-width:0;padding:2px var(--sp-1);margin-inline-start:var(--sp-1)}
+/* a laptop (901–1439 px: a 1366 screen, or a 1920 one at 125–150 %): the screen's title stays whole and the tools give way in steps;
+   whatever leaves the bar is still in the side menu */
+@media (min-width:901px) and (max-width:1439px){.top .jumpbtn .jl,.top .tools .iconbtn.theme{display:none}.side .ph-only.th{display:flex}}   /* the magnifier and «Ctrl K» stay; light/dark moves into the menu */
+@media (min-width:901px) and (max-width:1279px){.top .tools .top-acct{display:none}}   /* preferences and the account: the menu's «account» group */
+@media (min-width:901px) and (max-width:1099px){.top .jumpbtn kbd,.top .tools .xl{display:none}.side .ph-only.xl{display:flex}}   /* Excel moves into the menu, as on the phone */
 
 /* offline: one quiet line under the title, in the warning colour of .note.warn; it leaves when the connection is back */
 .netbar{order:9;flex:1 0 100%;display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);border-radius:var(--r-sm);font-size:var(--fs-13);color:var(--ink);

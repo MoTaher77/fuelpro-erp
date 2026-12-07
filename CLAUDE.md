@@ -48,7 +48,7 @@ Front end stays vanilla JS, no framework/build (ADR-24); SQLite stays the engine
 npm ci                   # installs pg + dev tools (lock file committed); not needed just to run the SQLite app
 npm run lint             # eslint (errors fail CI)
 npm test                 # node:test, 239 pass + 1 skipped (PostgreSQL), ~26 s in the cloud container (it was ~135 s until 0.62.1: KI-47, a 120 s timer in src/waweb.js that was never cancelled), in-memory DBs — must stay green (the PDF-drawing tests skip where @napi-rs/canvas is not installed)
-npm run test:e2e         # Playwright on a seeded demo DB, 25 tests (24 + 1 skipped: the visual baseline needs the same Chromium build), ~75 s
+npm run test:e2e         # Playwright on a seeded demo DB, 26 tests (25 + 1 skipped: the visual baseline needs the same Chromium build), ~75 s
 npm run typecheck        # tsc on files marked // @ts-check
 npm start                # PORT=3000, DB_PATH=./data/fuelpro.db by default
 DB_PATH=/tmp/demo.db DEMO_PASSWORD=... node scripts/seed-demo.js --days 365   # throwaway demo DB
@@ -71,7 +71,7 @@ Windows: `start-fuelpro-online.bat` (project root, online via Cloudflare tunnel)
 - UI strings: dictionary `D` in `public/app.js` + `window.FP_I18N` in `public/i18n-erp.js`; each key = `[ar, en, fr]`.
 - New screen = `F.VIEWS.<key>` + an entry in `NAV` (`public/app.js`) + i18n keys + icon.
 - Tables get auto-fit column classes (`fitTables`); print through `printNode` / `F.printDoc`.
-- An empty list is `F.empty(title, hint, ...buttons)`, never a bare «noData» line; a phone card's heading / skipped column is `data-card="title|skip"` on its `th`; a view does not move the focus itself — `render()` does (ADR-60: the field again after Enter-save, else the new title, but not on the first draw, whose first Tab is the skip link).
+- An empty list is `F.empty(title, hint, ...buttons)`, never a bare «noData» line; a phone card's heading / skipped column is `data-card="title|skip"` on its `th`; a view does not move the focus itself — `render()` does (ADR-60: the field again after Enter-save, else the new title, but not on the first draw, whose first Tab is the skip link). Every screen title stays whole in the title bar from 901 px in ar/en/fr (e2e «laptop widths»): a new title-bar tool needs its own step in the laptop rules at the jump section of `public/app.css`.
 - Add a test in `test/*.test.js` for every accounting rule you touch; record a CHANGELOG entry.
 - A creator of a money document that a screen can send twice is exported as `S.once(kind, perm, fn)` and takes an optional `client_id` (ADR-58). A route that lists records needs the permission of the screen that shows them (`S.needAny`, ADR-57 / ADR-59), never plain `read` alone. The server logs one JSON line per write, failure or slow answer with an `X-Request-Id` (`src/reqlog.js`): never put a body, query, name or amount in it.
 

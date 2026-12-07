@@ -534,21 +534,22 @@ window.FPFMT = (function () {
       h('div', { class: 'ttl' }, here ? h('nav', { class: 'crumbs', 'aria-label': T('crumbs') }, h('span', null, T(here[0])), h('span', { 'aria-hidden': 'true' }, ' / '), h('span', { 'aria-current': 'page' }, T(here[3]))) : null,
         h('h1', null, T(S.tab), h('span', { class: 'muted small' }, ' · ', S.st ? S.st.name : ''))),
       h('div', { class: 'tools' },
-        h('button', { class: 'btn ghost sm wide jumpbtn', type: 'button', 'aria-haspopup': 'dialog', 'aria-keyshortcuts': 'Control+K', onclick: () => quickJump() }, icon('search', 18), h('span', null, T('jump')), h('kbd', { dir: 'ltr', 'aria-hidden': 'true' }, 'Ctrl K')),
+        /* on a laptop the name gives way first, then «Ctrl K» (app.css): aria-label and title keep it for a screen reader and a pointer */
+        h('button', { class: 'btn ghost sm wide jumpbtn', type: 'button', 'aria-haspopup': 'dialog', 'aria-keyshortcuts': 'Control+K', 'aria-label': T('jump'), title: T('jump'), onclick: () => quickJump() }, icon('search', 18), h('span', { class: 'jl' }, T('jump')), h('kbd', { dir: 'ltr', 'aria-hidden': 'true' }, 'Ctrl K')),
         S.stations.length > 1 && h('select', { id: 'stSel', class: 'compact', 'aria-label': T('station'), onchange: guard(async (e) => { S.sid = +e.target.value; await loadBase(); render(); }) }, S.stations.map(s => h('option', { value: s.id, selected: s.id === S.sid }, s.name))),
         cd('report.read') ? h('button', { id: 'bell', class: 'iconbtn bell', 'aria-label': T('alerts'), title: T('alerts'), onclick: () => window.FP.showAlerts && window.FP.showAlerts() }, icon('bell'), h('span', { id: 'bellN', class: 'bell-n' })) : null,
         h('button', { class: 'btn ghost sm xl', title: T('xlsxHelp'), onclick: exportScreen }, '⇩ Excel'),
         h('button', { class: 'iconbtn theme', 'aria-label': T('theme'), title: T('theme'), onclick: toggleTheme }, icon('theme')),
-        h('button', { class: 'btn ghost sm wide', onclick: prefsDialog }, T('prefs')),
-        h('button', { class: 'btn ghost sm wide', onclick: accountDialog }, S.user.name),
+        h('button', { class: 'btn ghost sm wide top-acct', onclick: prefsDialog }, T('prefs')),   // also in the menu's «account» group: a narrow laptop drops them from the bar
+        h('button', { class: 'btn ghost sm wide top-acct', onclick: accountDialog }, S.user.name),
         h('button', { class: 'iconbtn out', 'aria-label': T('signOut'), title: T('signOut'), onclick: signOut }, icon('out'))));
     const bottom = h('nav', { class: 'bottom', 'aria-label': T('menu') }, ['dash', 'sales', 'shift'].filter(k => tabs.includes(k)).map(k => h('a', { href: '#' + k, 'aria-current': S.tab === k ? 'page' : null, title: T(k) }, icon(k, 22), D['bn.' + k] ? T('bn.' + k) : T(k))),   // short names: one line each
       h('button', { type: 'button', class: 'bn-jump', 'aria-haspopup': 'dialog', onclick: () => quickJump() }, icon('search', 22), T('bnJump')),   // 0.63: find a screen or a statement in one tap
       h('a', { href: '#', onclick: (e) => { e.preventDefault(); openMenu(); } }, icon('menu', 22), T('more')));
     side.append(h('div', { class: 'grp' }, T('account')), h('a', { href: '#', onclick: (e) => { e.preventDefault(); closeMenu(); accountDialog(); } }, icon('users'), h('span', null, S.user.name)), h('a', { href: '#', onclick: (e) => { e.preventDefault(); closeMenu(); prefsDialog(); } }, icon('setup'), h('span', null, T('prefs'))), h('a', { href: '#', onclick: (e) => { e.preventDefault(); closeMenu(); KB.help(); } }, icon('setup'), h('span', null, T('kb'))),
       /* on the phone these leave the crowded top bar and live here (app.css: .ph-only) */
-      h('a', { href: '#', class: 'ph-only', onclick: (e) => { e.preventDefault(); closeMenu(); exportScreen(); } }, icon('xls'), h('span', null, 'Excel')),
-      h('a', { href: '#', class: 'ph-only', onclick: (e) => { e.preventDefault(); toggleTheme(); } }, icon('theme'), h('span', null, T('theme'))),
+      h('a', { href: '#', class: 'ph-only xl', onclick: (e) => { e.preventDefault(); closeMenu(); exportScreen(); } }, icon('xls'), h('span', null, 'Excel')),   // .xl: shown from 1099 px down (app.css)
+      h('a', { href: '#', class: 'ph-only th', onclick: (e) => { e.preventDefault(); toggleTheme(); } }, icon('theme'), h('span', null, T('theme'))),   // .th: shown from 1439 px down (app.css)
       h('a', { href: '#', class: 'ph-only', onclick: (e) => { e.preventDefault(); closeMenu(); signOut(); } }, icon('out'), h('span', null, T('signOut'))));
     const skel = h('main', { class: 'skel', 'aria-busy': 'true' }, h('div', { class: 'sk h1' }), h('div', { class: 'row4' }, h('div', { class: 'sk' }), h('div', { class: 'sk' }), h('div', { class: 'sk' }), h('div', { class: 'sk' })), h('div', { class: 'sk big' }));
     countNow = !countedTabs.has(S.tab); countedTabs.add(S.tab);
