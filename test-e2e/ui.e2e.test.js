@@ -288,10 +288,13 @@ test('meter readings then the daily posting, as in the old system: machine numbe
   const pumps = await page.evaluate(async (s) => (await fetch(`/api/stations/${s}/readings/pumps`)).json(), sid);
   const p1 = pumps.find((p) => p.fuel_id === pumps[0].fuel_id);
   await openTab(page, 'mread'); await page.waitForSelector('main#main input.m');
-  const row = page.locator('main#main .lines tbody tr').first();
-  await row.locator('input.m').fill(String(p1.machine_no)); await row.locator('input.m').press('Enter');
+  /* 0.64: one row per pump, the previous reading already there; only the current reading is typed */
+  const mine = pumps.filter((p) => p.machine_no);
+  assert.equal(await page.locator('main#main .lines tbody tr').count(), mine.length, 'a row for every pump');
+  const row = page.locator('main#main .lines tbody tr').nth(mine.findIndex((p) => p.id === p1.id));
+  assert.equal(await page.locator('main#main .savebar button[type=submit]').isDisabled(), true, 'nothing typed: the save button is off, and says why');
   await row.locator('input.cu').fill(String((p1.prev_ml + 300000) / 1000)); await row.locator('input.cu').press('Enter');
-  assert.equal(await page.locator('main#main .lines tbody tr').count(), 2, 'Enter on the last field opens a new line');
+  assert.equal(await page.locator('main#main .savebar button[type=submit]').isDisabled(), false, 'a valid reading turns the save button on');
   assert.match(await row.locator('td').nth(5).textContent(), /300/, 'the difference is computed');
   await page.locator('main#main form.card button[type=submit]').click();
   await page.waitForSelector('.modal'); await page.evaluate(() => document.querySelectorAll('.modal').forEach((m) => m.remove()));

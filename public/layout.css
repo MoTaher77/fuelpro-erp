@@ -214,3 +214,21 @@ main .tw th{white-space:nowrap}
 main .tw:not(.fill) thead th{position:static}
 .panel-body form > .row:last-child:has(button[type=submit]){display:none}
 .panel-body .tabs{display:none}
+
+/* ---------- entry pages: fields in a row, one table of lines, a save bar that stays at the bottom ---------- */
+.tb.fields{align-items:flex-end}
+.tb.fields > div{flex:0 0 auto}
+.tb.fields input{width:auto;min-width:130px}
+.tb.fields input[type=date]{width:160px}
+.tbhint{flex:1 1 100%;margin:0;font-size:var(--t-12);color:var(--muted)}
+.entry{display:flex;flex-direction:column;gap:var(--s2);padding-bottom:0}
+.savebar{position:sticky;bottom:0;z-index:var(--z-sticky);display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);margin:0 calc(var(--s4) * -1);padding:var(--s2) var(--s4);background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -6px 16px -12px rgba(0,0,0,.25)}
+.savebar .sb-sum{flex:1 1 auto;font-size:var(--t-13);min-width:0}
+.savebar .sb-msg{flex:0 1 auto;font-size:var(--t-12);color:var(--muted)}.savebar .sb-msg.bad{color:var(--bad);font-weight:700}
+.savebar .btn{min-height:var(--h-form);height:var(--h-form);padding-block:0}
+.savebar .btn[type=submit]:disabled{opacity:.55}
+.lines input{height:var(--h-tool);min-height:var(--h-tool)}
+.lines td{padding-block:var(--s1)}
+@media (max-width:900px){body:has(.savebar) .bottom{display:none}main:has(.savebar){padding-bottom:var(--s4)}.savebar{margin-inline:calc(var(--s3) * -1)}}
+main > .tabs{padding:2px;border-radius:var(--rad-lg);flex:none}
+main > .tabs button{min-height:32px;padding:0 var(--s3);font-size:var(--t-13);border-radius:var(--rad)}
