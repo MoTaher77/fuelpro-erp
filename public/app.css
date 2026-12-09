@@ -1148,3 +1148,93 @@ kbd{display:inline-block;min-width:2.2em;padding:var(--sp-1) var(--sp-2);border:
   table[data-cards] tr:has(> td[data-card=title]) > td{border-top:1px dashed var(--line)}
   table[data-cards] tr:has(> td[data-card=title]) > td[data-card=title]{order:-1;border-top:0;justify-content:flex-start;text-align:start;padding-bottom:var(--sp-2);font-size:var(--fs-17)}
 }
+
+/* ======================================================================================================================
+   0.65 — one design system (owner, 2026-12-09: «واجهات نظام عالمي… تجاوز كل القواعد السابقة في التصميم»). It comes last so
+   it wins over the layers above: one control height, one card, one figure tile, one table, calm type. Colours stay the
+   theme tokens, so dark mode, the palettes and print follow. Print is untouched (screen only).
+   ====================================================================================================================== */
+@media screen{
+  body{--ctl:40px;--ctl-sm:32px}
+  body{font-weight:500;font-size:var(--fs-15);line-height:1.55;-webkit-font-smoothing:antialiased}
+  h1,h2,h3,strong,b{font-weight:700}
+
+  /* surfaces: one flat card, a hairline and a soft shadow; no lit edges, gradient frames or pointer light */
+  .card,.stat,.kpi,.an-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
+  .card::before,.an-card::before,.kpi::after,.kpi::before,.stat::before,.stat::after{content:none}
+  .card{padding:var(--sp-5)}
+  .card:hover,.stat:hover,.kpi:hover{transform:none;box-shadow:var(--shadow);border-color:var(--line)}
+  h2{font-size:var(--fs-17);margin:0 0 var(--sp-4)}
+  h2::before{width:3px;height:16px;box-shadow:none;background:var(--gold)}
+
+  /* figure tiles: label above, figure below, one look on every screen */
+  .stat{padding:var(--sp-4);border-inline-start:1px solid var(--line)}
+  .stat .k,.kpi .k{font-size:var(--fs-13);font-weight:600;color:var(--muted)}
+  .stat .v{font-size:var(--fs-24);font-weight:700;line-height:1.25;margin-top:var(--sp-1)}
+  .kpi{padding:var(--sp-4);gap:var(--sp-3)}
+  .kpi .v{font-size:var(--fs-20);font-weight:700}
+  .kpi .ic,.kpi.g .ic{width:40px;height:40px;border-radius:var(--r-sm);box-shadow:none}
+  .kpi .ic{background:var(--accent-soft)}.kpi.g .ic{background:var(--gold-soft)}
+  .xtile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:var(--sp-4);box-shadow:var(--shadow)}
+  .xtile span{font-weight:600}.xtile b{font-weight:700}
+  .xtile.gold,.xtile.red{border-color:var(--line)}
+  button.btn.wa-btn,a.btn.wa-go,.mn-btn{box-shadow:none}
+
+  /* fields: the card's own surface, one height, one radius */
+  label{font-size:var(--fs-13);font-weight:600;color:var(--muted);margin-bottom:var(--sp-1)}
+  input,select,textarea{min-height:var(--ctl);border-radius:var(--r-sm);background:var(--surface);padding:var(--sp-1) var(--sp-3);font-weight:500}
+  textarea{padding-block:var(--sp-2)}
+  input::placeholder,textarea::placeholder{color:color-mix(in srgb,var(--muted) 80%,transparent);font-weight:500}
+  label:has(> input[type=checkbox]),label:has(> input[type=radio]){display:inline-flex;align-items:center;min-height:var(--ctl);margin:0;font-size:var(--fs-13);color:var(--ink)}
+
+  /* buttons: one height next to the fields; primary is flat emerald, secondary an outline, small ones for rows of a table */
+  button.btn,a.btn,button.btn.wa-btn,a.btn.wa-go{min-height:var(--ctl);padding:var(--sp-1) var(--sp-4);border-radius:var(--r-sm);font-size:var(--fs-15);font-weight:700;
+    display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-2);white-space:nowrap;box-shadow:none}
+  button.btn:not(.ghost):not(.gold):not(.gold-btn):not(.danger):not(.mn-item):not(.wa-btn),a.btn:not(.ghost):not(.gold):not(.gold-btn):not(.wa-go){background:var(--accent);box-shadow:none}
+  button.btn:not(.ghost):not(.gold):not(.gold-btn):not(.danger):not(.mn-item):not(.wa-btn):hover:not(:disabled){background:var(--accent2)}
+  button.btn.ghost,a.btn.ghost,.iconbtn{background:var(--surface);box-shadow:none}
+  button.btn.ghost:hover,a.btn.ghost:hover{background:var(--surface2);border-color:var(--line2)}
+  button.btn.gold,.btn.gold-btn,a.btn.gold,a.btn.gold-btn,.hero .actions .btn.gold{background:var(--surface);border:1px solid var(--gold);color:var(--gold-strong);box-shadow:none}
+  button.btn.gold:hover,.btn.gold-btn:hover,a.btn.gold:hover,a.btn.gold-btn:hover{background:var(--gold-soft)}
+  @media (hover:hover){button.btn:hover:not(:disabled),a.btn:hover{transform:none}}
+  input,select,textarea{box-shadow:none}
+  input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+  button.btn.sm{min-height:var(--ctl);padding:var(--sp-1) var(--sp-3);font-size:var(--fs-13);border-radius:var(--r-sm)}
+  td button.btn,td button.btn.sm,td a.btn{min-height:var(--ctl-sm);padding:0 var(--sp-3);font-size:var(--fs-13)}
+  td:has(> button.btn){white-space:nowrap}
+  .row{gap:var(--sp-3)}
+
+  /* top bar: every tool the same 40 px */
+  .top{padding-block:var(--sp-3)}
+  .top h1{font-weight:700}
+  .top .tools button.btn,.top .tools select,.iconbtn{min-height:var(--ctl);height:var(--ctl);border-radius:var(--r-sm)}
+  .iconbtn{width:var(--ctl)}
+  .iconbtn:hover{transform:none;box-shadow:none;border-color:var(--line2);background:var(--surface2)}
+  .top kbd{font-size:var(--fs-13);font-weight:600;padding:0 var(--sp-1);border:1px solid var(--line2);border-radius:var(--r-sm);background:var(--surface2)}
+
+  /* tables: calm rows separated by a hairline, titles in quiet caps, figures in tabular digits */
+  table{font-size:var(--fs-15);font-weight:500}
+  th{font-size:var(--fs-13);font-weight:600;color:var(--muted);background:var(--surface2);border-inline-end:0;border-bottom:1px solid var(--line2);padding:var(--sp-2) var(--sp-3);vertical-align:bottom}
+  td{border-inline-end:0;border-bottom:1px solid var(--line);padding:var(--sp-2) var(--sp-3);height:44px}
+  tbody tr:nth-child(even) td{background:transparent}
+  tbody tr:hover td{background:color-mix(in srgb,var(--accent) 4%,var(--surface))}
+  td.num,th.num,td.f-num{font-weight:600}
+  tfoot td,tr.total td,tr.tot td{font-weight:700;background:var(--surface2);border-top:1px solid var(--line2)}
+  .tw{border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface)}
+  table.stmt{font-weight:500}table.stmt td.bal{font-weight:700}
+
+  /* tabs inside a screen: a segmented control (the page tabs above stay underlined) */
+  .tabs{background:var(--surface2);box-shadow:none;border:1px solid var(--line);border-radius:var(--r-md);padding:var(--sp-1);gap:var(--sp-1)}
+  .tabs button{border-radius:var(--r-sm);padding:var(--sp-1) var(--sp-4);min-height:var(--ctl-sm);font-weight:600}
+  .tabs button[aria-selected=true]{background:var(--surface);color:var(--accent);box-shadow:var(--shadow)}
+  .subnav a{font-weight:600}
+
+  /* pills: one size */
+  .pill{font-size:var(--fs-13);font-weight:600;padding:0 var(--sp-2);line-height:1.8}
+}
+@media screen and (min-width:901px){.top .tools select{width:auto;max-width:240px;padding-inline:var(--sp-3)}}
+/* touch screens and phones: 44 px targets stay the rule */
+@media screen and (max-width:900px),screen and (hover:none){
+  body{--ctl:44px;--ctl-sm:44px}
+  .card{padding:var(--sp-4)}
+}
