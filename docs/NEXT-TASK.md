@@ -1,5 +1,11 @@
 # NEXT-TASK — where to resume
 
+## 2026-12-09 — 0.65.0 one design system (ADR-62) — branch `claude/exciting-goldberg-s3ze2u`, NOT merged until the owner says «ادمج»
+- After merge: `sudo fuelpro-update` (no migration; cache v92). On the laptop `git pull` and ship as usual (KI-02).
+- Owner to check on the phone and laptop: customers, vouchers, boxes, setup. Layout and the phone dashboard are unchanged; only the look (heights, tiles, tables, buttons, weights) is unified.
+- To undo: delete the block «0.65 — one design system» at the end of `public/app.css` and bump `CACHE`.
+- Printing: untouched (the layer is `@media screen` only).
+
 ## 2026-12-08 — 0.63.1: 0.64.0 (layout pass, ADR-61) reverted at the owner's request
 - After merge: `sudo fuelpro-update` (no migration; cache v91). On the laptop `git pull`; check that `Downloads\fuelpro.zip` is not the 0.64.0 build (KI-02).
 - The owner rejected the 0.64.0 design (the phone dashboard). Do NOT redo it unasked. Ask what exactly was wrong before any UI work. The code stays in Git history (merge d380e57).
